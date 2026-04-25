@@ -1,3 +1,4 @@
+from django.conf import settings
 from ninja_extra import NinjaExtraAPI
 from ninja_jwt.controller import NinjaJWTDefaultController
 
@@ -11,3 +12,8 @@ api = NinjaExtraAPI(
 
 api.register_controllers(NinjaJWTDefaultController)
 api.register_controllers(AuthController)
+
+
+@api.get('/config', auth=None, tags=['Config'])
+def get_config(request):
+    return {'allow_registration': getattr(settings, 'ALLOW_REGISTRATION', False)}

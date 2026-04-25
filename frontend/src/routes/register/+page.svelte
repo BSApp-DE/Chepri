@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { auth } from '$lib/stores/auth.svelte';
+	import { appConfig } from '$lib/stores/config.svelte';
 	import { goto } from '$app/navigation';
 	import { APIError } from '$lib/api/client';
-	import { ALLOW_REGISTRATION } from '$lib/config';
 
 	let username = $state('');
 	let email = $state('');
@@ -11,9 +11,11 @@
 	let error = $state<string | null>(null);
 	let success = $state(false);
 
-	if (!ALLOW_REGISTRATION) {
-		goto('/login');
-	}
+	$effect(() => {
+		if (appConfig.loaded && !appConfig.allowRegistration) {
+			goto('/login');
+		}
+	});
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();

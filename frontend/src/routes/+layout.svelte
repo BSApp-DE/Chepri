@@ -1,14 +1,15 @@
 <script lang="ts">
 	import favicon from '$lib/assets/favicon.svg';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { appConfig } from '$lib/stores/config.svelte';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
-	import { ALLOW_REGISTRATION } from '$lib/config';
 
 	let { children } = $props();
 
 	onMount(() => {
 		auth.init();
+		appConfig.load();
 	});
 
 	function logout() {
@@ -29,7 +30,7 @@
 			<button onclick={logout}>Logout</button>
 		{:else}
 			<a href="/login">Login</a>
-			{#if ALLOW_REGISTRATION}
+			{#if appConfig.allowRegistration}
 				<a href="/register" class="btn-primary">Register</a>
 			{/if}
 		{/if}

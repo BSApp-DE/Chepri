@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { auth } from '$lib/stores/auth.svelte';
+	import { appConfig } from '$lib/stores/config.svelte';
 	import { goto } from '$app/navigation';
 	import { APIError } from '$lib/api/client';
-	import { ALLOW_REGISTRATION } from '$lib/config';
 
 	let username = $state('');
 	let password = $state('');
@@ -57,7 +57,7 @@
 				{auth.loading ? 'Logging in…' : 'Login'}
 			</button>
 		</form>
-		{#if ALLOW_REGISTRATION}
+		{#if appConfig.allowRegistration}
 			<p class="hint">No account yet? <a href="/register">Register</a></p>
 		{/if}
 	</div>
