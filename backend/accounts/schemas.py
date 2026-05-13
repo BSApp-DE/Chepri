@@ -1,6 +1,22 @@
 from pydantic import BaseModel, model_validator
 
 
+class UpdateProfileSchema(BaseModel):
+    email: str | None = None
+
+
+class ChangePasswordSchema(BaseModel):
+    current_password: str
+    new_password: str
+    new_password_confirm: str
+
+    @model_validator(mode='after')
+    def passwords_match(self) -> 'ChangePasswordSchema':
+        if self.new_password != self.new_password_confirm:
+            raise ValueError('Passwords do not match')
+        return self
+
+
 class RegisterSchema(BaseModel):
     username: str
     email: str
@@ -19,5 +35,7 @@ class UserSchema(BaseModel):
     username: str
     email: str
     is_staff: bool
+    groups: list[str] = []
+    permissions: list[str] = []
 
     model_config = {'from_attributes': True}

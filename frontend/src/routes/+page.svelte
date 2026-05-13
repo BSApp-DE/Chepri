@@ -1,41 +1,32 @@
 <script lang="ts">
+	import { _ } from 'svelte-i18n';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { Container } from '@sveltestrap/sveltestrap';
 </script>
 
-<div class="page">
-	{#if auth.isAuthenticated}
-		<h1>Welcome, {auth.user?.username}!</h1>
-		<p>You are logged in.</p>
-	{:else}
-		<h1>Welcome to WebApp</h1>
-		<p>Please <a href="/login">login</a> to continue.</p>
-	{/if}
+<div class="home-page">
+	<Container class="text-center">
+		{#if auth.isAuthenticated}
+			<h1 class="display-5 mb-2">
+				{$_('home.welcome_user', { values: { username: auth.user?.username } })}
+			</h1>
+			<p class="lead text-muted">{$_('home.logged_in')}</p>
+		{:else}
+			<h1 class="display-5 mb-2">{$_('home.welcome')}</h1>
+			<p class="lead text-muted">
+				{$_('home.login_hint_1')}
+				<a href="/login" class="text-decoration-none fw-semibold">{$_('nav.login')}</a>
+				{$_('home.login_hint_2')}
+			</p>
+		{/if}
+	</Container>
 </div>
 
 <style>
-	.page {
+	.home-page {
 		display: flex;
-		flex-direction: column;
 		align-items: center;
-		justify-content: center;
-		min-height: calc(100vh - 57px);
-		text-align: center;
+		min-height: calc(100vh - 56px);
 		background: #f8fafc;
-	}
-	h1 {
-		font-size: 2rem;
-		color: #1e293b;
-		margin: 0 0 0.5rem;
-	}
-	p {
-		color: #64748b;
-		font-size: 1.125rem;
-	}
-	a {
-		color: #6366f1;
-		text-decoration: none;
-	}
-	a:hover {
-		text-decoration: underline;
 	}
 </style>

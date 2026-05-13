@@ -10,6 +10,8 @@ export interface User {
 	username: string;
 	email: string;
 	is_staff: boolean;
+	groups: string[];
+	permissions: string[];
 }
 
 export const authApi = {

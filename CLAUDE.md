@@ -39,9 +39,10 @@ API docs (Swagger UI): `http://localhost:8000/api/docs`
 ### Backend layout
 - `backend/backend/` — project config: `settings.py`, `urls.py` (routes `/api/` and `/admin/`)
 - `backend/api.py` — central `NinjaExtraAPI` instance; registers JWT controller and all app controllers here
-- `backend/accounts/` — auth module: `api.py` (AuthController with `/auth/register`, `/auth/me`), `schemas.py` (Pydantic: RegisterSchema, UserSchema)
+- `backend/accounts/` — auth module: `api.py` (AuthController with `/auth/register`, `/auth/me`, `/auth/profile`, `/auth/change-password`), `schemas.py` (Pydantic: RegisterSchema, UserSchema)
+- `backend/user_management/` — user/group management: `api.py` (UserController at `/users`, GroupController at `/groups`), `schemas.py`
 
-Adding a new Django app: create the app, add an `api.py` with a `ControllerBase` subclass, register it in `backend/api.py`.
+**New Django app convention:** When adding a new top-level `/api/` resource, create a new Django app (`__init__.py`, `schemas.py`, `api.py`), register its controller in `backend/api.py`. `apps.py` is optional — only needed for signals or custom `ready()` hooks.
 
 ### Frontend layout
 - `src/lib/api/client.ts` — low-level `HTTPClient`; throws `APIError` on non-2xx
@@ -82,6 +83,103 @@ Copy `.env.example` to `.env` in the repo root. Key variables:
 - `CORS_ALLOWED_ORIGINS` — add frontend origin in production
 
 In Docker the frontend API URL is hardcoded to `/api` (same origin); the Vite dev server proxies `/api` → `http://localhost:8000` locally so no env var is needed in dev either.
+
+## RBAC / Berechtigungen
+
+Django's eingebautes Groups-&-Permissions-System wird genutzt. Gruppen und Rechte werden über `/api/auth/me` ans Frontend geliefert.
+
+### Backend
+- Gruppen und Rechte im Django Admin verwalten (`/admin/`)
+- Permissions haben das Format `app_label.codename` (z.B. `accounts.view_report`)
+- `user.get_all_permissions()` gibt alle Rechte inkl. Gruppenrechte zurück
+- API-Endpoints per Decorator absichern:
+  ```python
+  from ninja_jwt.authentication import JWTAuth
+  from ninja_extra import route
+  # Nur eingeloggte User:
+  @route.get('/data', auth=JWTAuth())
+  # Nur Staff:
+  def my_view(self, request):
+      if not request.user.is_staff:
+          raise HttpError(403, 'Forbidden')
+  ```
+
+### Backend-Endpoints
+
+**accounts:**
+- `PATCH /api/auth/profile` — E-Mail ändern (JWTAuth)
+- `POST /api/auth/change-password` — Passwort ändern (JWTAuth, benötigt `current_password`)
+
+**user_management:**
+- `GET /api/users` — alle User auflisten (`auth.view_user` oder is_staff)
+- `POST /api/users` — User anlegen (`auth.add_user` oder is_staff)
+- `PATCH /api/users/{id}` — User bearbeiten: `is_staff`, `is_active`, `groups` (IDs) (`auth.change_user` oder is_staff)
+- `DELETE /api/users/{id}` — User löschen, eigener Account nicht löschbar (`auth.delete_user` oder is_staff)
+- `GET /api/groups` — alle Rollen auflisten inkl. Berechtigungen (`auth.view_group` oder is_staff)
+- `POST /api/groups` — Rolle anlegen mit Berechtigungen (`auth.add_group` oder is_staff)
+- `PATCH /api/groups/{id}` — Rolle bearbeiten: Name + Berechtigungen (`auth.change_group` oder is_staff)
+- `DELETE /api/groups/{id}` — Rolle löschen (`auth.delete_group` oder is_staff)
+- `GET /api/permissions` — alle vergabbaren Berechtigungen auflisten (`auth.add_group` oder `auth.change_group` oder is_staff); interne Apps (admin, contenttypes, sessions) werden gefiltert
+
+### Frontend-Seiten
+- `/profile` — E-Mail + Passwort ändern, Gruppen anzeigen
+- `/admin` — Benutzerverwaltung (Tabelle + Edit-Modal), Gruppenübersicht; nur sichtbar/zugänglich wenn Admin-Recht
+
+### Frontend-Store
+- `auth.hasPermission('app.codename')` — prüft ein einzelnes Recht
+- `auth.hasGroup('Gruppenname')` — prüft Gruppenmitgliedschaft
+- `auth.user.is_staff` — prüft Django-Staff-Flag
+
+**Template-Level Guard** (`src/lib/components/PermGuard.svelte`):
+```svelte
+<!-- Inhalt nur bei Berechtigung anzeigen -->
+<PermGuard permission="accounts.view_report">
+  <ReportTable />
+</PermGuard>
+
+<!-- Mit Fallback -->
+<PermGuard group="Redakteure" fallback={noAccessSnippet}>
+  <EditButton />
+</PermGuard>
+```
+
+**Routen-Guard** (in `+page.svelte` oder `+layout.svelte`):
+```svelte
+import { goto } from '$app/navigation';
+import { auth } from '$lib/stores/auth.svelte';
+
+$effect(() => {
+  if (auth.initialized && !auth.hasPermission('myapp.view_dashboard')) {
+    goto('/');
+  }
+});
+```
+
+## Working with Claude Code
+
+- Whenever a conversation surfaces information useful for this file (stack decisions, conventions, workflow details, architecture clarifications), update `CLAUDE.md` immediately without waiting to be asked.
+
+## Internationalisierung (i18n)
+
+- Bibliothek: **svelte-i18n** (Runtime-basiert, Svelte Store `$_`)
+- Sprachen: **DE** und **EN** (leicht erweiterbar)
+- Übersetzungsdateien: `frontend/src/lib/i18n/en.json` und `de.json`
+- Setup-Modul: `frontend/src/lib/i18n/index.ts` — `setupI18n()` wird in `+layout.ts` (nicht `.svelte`) aufgerufen, danach `await waitLocale()` um Hydration-Fehler zu vermeiden
+- Sprachpersistenz: `localStorage` (`locale`-Key), wird in `setupI18n()` wiederhergestellt
+- Kein URL-Routing (`/de/`, `/en/`) — Sprachumschalter (DE | EN) sitzt in der Navbar
+- Fehlermeldungen: Translation Keys statt fester Strings; API-Detail-Meldungen vom Backend werden direkt angezeigt (kein Frontend-i18n)
+- Neue Übersetzungen immer in **beide** JSON-Dateien eintragen
+
+## Frontend component conventions
+
+- **Sveltestrap first**: Use Sveltestrap components (`Navbar`, `Button`, `Card`, `Alert`, `Form`, `Spinner`, …) — never plain HTML if a Sveltestrap equivalent exists
+- **Bootstrap utilities**: Use Bootstrap utility classes (`d-flex`, `w-100`, `text-muted`, `mt-3`, …) for layout and spacing
+- **Custom CSS only as last resort**: `<style>` blocks only for things Bootstrap cannot express (e.g. `min-height: calc(100vh - 56px)`)
+- **Bootstrap Icons**: Use Sveltestrap `<Icon name="…" />` (requires `bootstrap-icons` package, already installed)
+- **Reusable components** live in `src/lib/components/`:
+  - `FormField.svelte` — `FormGroup` + `Label` + icon-prefixed `input.form-control`; props: `id`, `label`, `type`, `value` (bindable), `placeholder`, `required`, `autocomplete`, `icon`
+  - `AuthCard.svelte` — centered Card layout for login/register; prop: `title`, snippet: `children`
+  - `PermGuard.svelte` — renders children only if permission/group check passes; props: `permission`, `group`, snippet: `fallback`
 
 ## Code conventions
 

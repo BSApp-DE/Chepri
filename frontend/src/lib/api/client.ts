@@ -33,5 +33,11 @@ export const apiClient = {
 		request<T>(endpoint, { method: 'GET' }, token),
 
 	post: <T>(endpoint: string, body: unknown, token?: string | null) =>
-		request<T>(endpoint, { method: 'POST', body: JSON.stringify(body) }, token)
+		request<T>(endpoint, { method: 'POST', body: JSON.stringify(body) }, token),
+
+	patch: <T>(endpoint: string, body: unknown, token?: string | null) =>
+		request<T>(endpoint, { method: 'PATCH', body: JSON.stringify(body) }, token),
+
+	delete: <T>(endpoint: string, token?: string | null) =>
+		request<T>(endpoint, { method: 'DELETE' }, token)
 };

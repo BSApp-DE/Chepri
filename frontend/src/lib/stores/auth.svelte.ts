@@ -13,6 +13,14 @@ class AuthStore {
 		return this.accessToken !== null;
 	}
 
+	hasPermission(permission: string): boolean {
+		return this.user?.permissions.includes(permission) ?? false;
+	}
+
+	hasGroup(group: string): boolean {
+		return this.user?.groups.includes(group) ?? false;
+	}
+
 	constructor() {
 		if (browser) {
 			this.accessToken = localStorage.getItem('access_token');

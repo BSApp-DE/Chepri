@@ -1,6 +1,0 @@
-{
-  "dependencies": {
-    "@sveltejs/adapter-static": "^3.0.10",
-    "@sveltejs/kit": "^2.58.0"
-  }
-}

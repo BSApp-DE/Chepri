@@ -1,11 +1,37 @@
 <script lang="ts">
+	import 'bootstrap/dist/css/bootstrap.min.css';
+	import 'bootstrap-icons/font/bootstrap-icons.css';
+	import { _, locale } from 'svelte-i18n';
+	import { setLocale, languages } from '$lib/i18n';
 	import favicon from '$lib/assets/favicon.svg';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { appConfig } from '$lib/stores/config.svelte';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
+	import {
+		Navbar,
+		NavbarBrand,
+		NavbarToggler,
+		Nav,
+		NavItem,
+		NavLink,
+		Dropdown,
+		DropdownToggle,
+		DropdownMenu,
+		DropdownItem,
+		Icon
+	} from '@sveltestrap/sveltestrap';
 
 	let { children } = $props();
+	let isNavOpen = $state(false);
+
+	const showAdminLink = $derived(
+		!!(
+			auth.user?.is_staff ||
+			auth.hasPermission('auth.view_user') ||
+			auth.hasPermission('auth.view_group')
+		)
+	);
 
 	onMount(() => {
 		auth.init();
@@ -13,8 +39,13 @@
 	});
 
 	function logout() {
+		isNavOpen = false;
 		auth.logout();
 		goto('/login');
+	}
+
+	function closeNav() {
+		isNavOpen = false;
 	}
 </script>
 
@@ -22,79 +53,77 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-<nav>
-	<a href="/" class="brand">WebApp</a>
-	<div class="nav-links">
-		{#if auth.isAuthenticated}
-			<span class="user">{auth.user?.username ?? '…'}</span>
-			<button onclick={logout}>Logout</button>
-		{:else}
-			<a href="/login">Login</a>
-			{#if appConfig.allowRegistration}
-				<a href="/register" class="btn-primary">Register</a>
+<Navbar color="white" light expand="md" class="border-bottom px-3 px-md-4">
+	<NavbarBrand href="/">WebApp</NavbarBrand>
+	<NavbarToggler onclick={() => (isNavOpen = !isNavOpen)} />
+	<div class="collapse navbar-collapse" class:show={isNavOpen}>
+		<Nav class="ms-md-auto align-items-md-center gap-md-2 py-2 py-md-0" navbar>
+			{#if auth.isAuthenticated}
+				<NavItem>
+					<Dropdown>
+						<DropdownToggle color="outline-secondary" size="sm" caret>
+							<Icon name="person-circle" class="me-1" />{auth.user?.username ?? '…'}
+						</DropdownToggle>
+						<DropdownMenu end>
+							<DropdownItem href="/profile" onclick={closeNav}>
+								<Icon name="person-gear" class="me-2" />{$_('nav.profile')}
+							</DropdownItem>
+							{#if showAdminLink}
+								<DropdownItem href="/admin" onclick={closeNav}>
+									<Icon name="shield-lock" class="me-2" />{$_('nav.admin')}
+								</DropdownItem>
+							{/if}
+							<li><hr class="dropdown-divider" /></li>
+							<DropdownItem onclick={logout}>
+								<Icon name="box-arrow-right" class="me-2" />{$_('nav.logout')}
+							</DropdownItem>
+						</DropdownMenu>
+					</Dropdown>
+				</NavItem>
+			{:else}
+				<NavItem>
+					<NavLink href="/login" onclick={closeNav}>{$_('nav.login')}</NavLink>
+				</NavItem>
+				{#if appConfig.allowRegistration}
+					<NavItem class="mb-1 mb-md-0">
+						<NavLink
+							href="/register"
+							class="btn btn-primary btn-sm text-white w-100 w-md-auto"
+							onclick={closeNav}
+						>
+							{$_('nav.register')}
+						</NavLink>
+					</NavItem>
+				{/if}
 			{/if}
-		{/if}
+			<hr class="d-md-none my-2" />
+			<NavItem>
+				<Dropdown>
+					<DropdownToggle color="outline-secondary" size="sm" caret>
+						<Icon name="globe2" class="me-1" />{($locale ?? 'en').toUpperCase().slice(0, 2)}
+					</DropdownToggle>
+					<DropdownMenu end>
+						{#each languages as lang (lang.code)}
+							<DropdownItem
+								active={$locale === lang.code}
+								onclick={() => {
+									setLocale(lang.code);
+									closeNav();
+								}}
+							>
+								<Icon
+									name="check2"
+									class="me-2 {$locale === lang.code ? '' : 'invisible'}"
+								/>{lang.label}
+							</DropdownItem>
+						{/each}
+					</DropdownMenu>
+				</Dropdown>
+			</NavItem>
+		</Nav>
 	</div>
-</nav>
+</Navbar>
 
 <main>
 	{@render children()}
 </main>
-
-<style>
-	nav {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: 0.75rem 1.5rem;
-		border-bottom: 1px solid #e2e8f0;
-		background: #fff;
-	}
-	.brand {
-		font-weight: 700;
-		font-size: 1.125rem;
-		text-decoration: none;
-		color: #1e293b;
-	}
-	.nav-links {
-		display: flex;
-		align-items: center;
-		gap: 1rem;
-	}
-	.nav-links a {
-		color: #475569;
-		text-decoration: none;
-		font-size: 0.875rem;
-	}
-	.nav-links a:hover {
-		color: #1e293b;
-	}
-	.btn-primary {
-		background: #6366f1;
-		color: #fff !important;
-		padding: 0.375rem 0.875rem;
-		border-radius: 4px;
-	}
-	.btn-primary:hover {
-		background: #4f46e5;
-	}
-	.user {
-		font-size: 0.875rem;
-		color: #475569;
-	}
-	button {
-		background: none;
-		border: 1px solid #e2e8f0;
-		color: #475569;
-		padding: 0.375rem 0.875rem;
-		border-radius: 4px;
-		cursor: pointer;
-		font-size: 0.875rem;
-	}
-	button:hover {
-		background: #f8fafc;
-	}
-	main {
-		min-height: calc(100vh - 57px);
-	}
-</style>
