@@ -121,6 +121,14 @@
 		"error_load": "Daten konnten nicht geladen werden.",
 		"error_save": "Änderungen konnten nicht gespeichert werden.",
 		"error_create": "Anlegen fehlgeschlagen.",
-		"error_delete": "Löschen fehlgeschlagen."
+		"error_delete": "Löschen fehlgeschlagen.",
+		"mfa_section": "Zwei-Faktor-Authentifizierung",
+		"mfa_method_totp": "Authenticator-App (TOTP)",
+		"mfa_method_email": "E-Mail-Code",
+		"reset_totp": "TOTP zurücksetzen",
+		"resetting_totp": "Wird zurückgesetzt…",
+		"reset_totp_confirm": "TOTP für \"{name}\" wirklich zurücksetzen? Der Benutzer muss sich künftig per E-Mail-Code anmelden.",
+		"reset_totp_ok": "TOTP wurde zurückgesetzt. Der Benutzer erhält ab sofort Codes per E-Mail.",
+		"error_reset_totp": "TOTP konnte nicht zurückgesetzt werden."
 	}
 }

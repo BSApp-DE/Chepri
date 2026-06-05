@@ -100,6 +100,8 @@
 		editIsActive = user.is_active;
 		editRoleIds = roles.filter((r) => user.groups.includes(r.name)).map((r) => r.id);
 		saveError = false;
+		totpResetSuccess = false;
+		totpResetError = false;
 		editOpen = true;
 	}
 
@@ -245,6 +247,30 @@
 			roleError = true;
 		} finally {
 			savingRole = false;
+		}
+	}
+
+	// ── TOTP reset ────────────────────────────────────────────────────────────────
+
+	let resettingTotp = $state(false);
+	let totpResetSuccess = $state(false);
+	let totpResetError = $state(false);
+
+	async function resetEditUserTotp() {
+		if (!editUser) return;
+		if (!confirm($_('admin.reset_totp_confirm', { values: { name: editUser.username } }))) return;
+		resettingTotp = true;
+		totpResetSuccess = false;
+		totpResetError = false;
+		try {
+			const updated = await adminApi.resetUserTotp(auth.accessToken!, editUser.id);
+			users = users.map((u) => (u.id === updated.id ? updated : u));
+			editUser = updated;
+			totpResetSuccess = true;
+		} catch {
+			totpResetError = true;
+		} finally {
+			resettingTotp = false;
 		}
 	}
 
@@ -479,6 +505,42 @@
 						</div>
 					{/each}
 				</div>
+			</FormGroup>
+		{/if}
+		{#if canEditUsers}
+			<hr class="my-3" />
+			<FormGroup class="mb-0">
+				<Label class="text-muted text-uppercase small fw-semibold">{$_('admin.mfa_section')}</Label>
+				<div class="d-flex align-items-center gap-2 mt-1">
+					{#if editUser?.mfa_method === 'totp'}
+						<Badge color="success"
+							><i class="bi bi-phone me-1"></i>{$_('admin.mfa_method_totp')}</Badge
+						>
+						<Button
+							color="outline-warning"
+							size="sm"
+							onclick={resetEditUserTotp}
+							disabled={resettingTotp}
+						>
+							{#if resettingTotp}
+								<Spinner size="sm" class="me-1" />
+							{:else}
+								<i class="bi bi-arrow-counterclockwise me-1"></i>
+							{/if}
+							{$_('admin.reset_totp')}
+						</Button>
+					{:else}
+						<Badge color="secondary"
+							><i class="bi bi-envelope me-1"></i>{$_('admin.mfa_method_email')}</Badge
+						>
+					{/if}
+				</div>
+				{#if totpResetSuccess}
+					<Alert color="success" class="py-2 mt-2 mb-0">{$_('admin.reset_totp_ok')}</Alert>
+				{/if}
+				{#if totpResetError}
+					<Alert color="danger" class="py-2 mt-2 mb-0">{$_('admin.error_reset_totp')}</Alert>
+				{/if}
 			</FormGroup>
 		{/if}
 	</ModalBody>

@@ -4,6 +4,9 @@ from ninja.errors import HttpError
 from ninja_extra import api_controller, route
 from ninja_jwt.authentication import JWTAuth
 
+from accounts.mfa import get_mfa_method
+from accounts.models import MFAConfig
+
 from .schemas import (
     CreateGroupSchema,
     CreateUserSchema,
@@ -27,6 +30,7 @@ def _user_to_dict(user) -> dict:
         'is_staff': user.is_staff,
         'is_active': user.is_active,
         'groups': list(user.groups.values_list('name', flat=True)),
+        'mfa_method': get_mfa_method(user),
     }
 
 
@@ -94,6 +98,24 @@ class UserController:
             user.groups.set(Group.objects.filter(pk__in=data.groups))
 
         return _user_to_dict(user)
+
+    @route.delete('/{user_id}/totp', response={200: UserAdminSchema}, auth=JWTAuth())
+    def reset_user_totp(self, request, user_id: int):
+        """Remove TOTP from a user so they fall back to email-based MFA."""
+        if not (request.user.is_staff or request.user.has_perm('auth.change_user')):
+            raise HttpError(403, 'Forbidden')
+        try:
+            user = User.objects.prefetch_related('groups').get(pk=user_id)
+        except User.DoesNotExist:
+            raise HttpError(404, 'User not found')
+        try:
+            cfg = user.mfa_config
+            cfg.totp_secret = ''
+            cfg.totp_enabled = False
+            cfg.save()
+        except MFAConfig.DoesNotExist:
+            pass  # no TOTP configured — nothing to reset
+        return 200, _user_to_dict(user)
 
     @route.delete('/{user_id}', response={204: None}, auth=JWTAuth())
     def delete_user(self, request, user_id: int):

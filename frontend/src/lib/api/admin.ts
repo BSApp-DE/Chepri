@@ -7,6 +7,7 @@ export interface AdminUser {
 	is_staff: boolean;
 	is_active: boolean;
 	groups: string[]; // role names
+	mfa_method: 'email' | 'totp';
 }
 
 export interface AdminPermission {
@@ -57,6 +58,9 @@ export const adminApi = {
 		apiClient.patch<AdminUser>(`/users/${userId}`, data, token),
 
 	deleteUser: (token: string, userId: number) => apiClient.delete<void>(`/users/${userId}`, token),
+
+	resetUserTotp: (token: string, userId: number) =>
+		apiClient.delete<AdminUser>(`/users/${userId}/totp`, token),
 
 	listRoles: (token: string) => apiClient.get<AdminRole[]>('/groups', token),
 

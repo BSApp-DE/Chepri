@@ -120,6 +120,14 @@
 		"error_load": "Failed to load data.",
 		"error_save": "Failed to save changes.",
 		"error_create": "Failed to create.",
-		"error_delete": "Failed to delete."
+		"error_delete": "Failed to delete.",
+		"mfa_section": "Two-Factor Authentication",
+		"mfa_method_totp": "Authenticator app (TOTP)",
+		"mfa_method_email": "Email code",
+		"reset_totp": "Reset TOTP",
+		"resetting_totp": "Resetting…",
+		"reset_totp_confirm": "Really reset TOTP for \"{name}\"? The user will need to sign in via email code going forward.",
+		"reset_totp_ok": "TOTP has been reset. The user will receive codes by email from now on.",
+		"error_reset_totp": "Failed to reset TOTP."
 	}
 }
