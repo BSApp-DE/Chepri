@@ -56,8 +56,7 @@ export const adminApi = {
 	updateUser: (token: string, userId: number, data: UpdateUserData) =>
 		apiClient.patch<AdminUser>(`/users/${userId}`, data, token),
 
-	deleteUser: (token: string, userId: number) =>
-		apiClient.delete<void>(`/users/${userId}`, token),
+	deleteUser: (token: string, userId: number) => apiClient.delete<void>(`/users/${userId}`, token),
 
 	listRoles: (token: string) => apiClient.get<AdminRole[]>('/groups', token),
 
@@ -67,8 +66,7 @@ export const adminApi = {
 	updateRole: (token: string, roleId: number, data: UpdateRoleData) =>
 		apiClient.patch<AdminRole>(`/groups/${roleId}`, data, token),
 
-	deleteRole: (token: string, roleId: number) =>
-		apiClient.delete<void>(`/groups/${roleId}`, token),
+	deleteRole: (token: string, roleId: number) => apiClient.delete<void>(`/groups/${roleId}`, token),
 
 	listPermissions: (token: string) => apiClient.get<AdminPermission[]>('/permissions', token)
 };

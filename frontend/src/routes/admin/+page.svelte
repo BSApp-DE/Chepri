@@ -3,13 +3,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { auth } from '$lib/stores/auth.svelte';
-	import {
-		adminApi,
-		type AdminPermission,
-		type AdminRole,
-		type AdminUser
-	} from '$lib/api/admin';
-	import { APIError } from '$lib/api/client';
+	import { adminApi, type AdminPermission, type AdminRole, type AdminUser } from '$lib/api/admin';
 	import {
 		Container,
 		Nav,
@@ -39,12 +33,8 @@
 		)
 	);
 	const canCreateUser = $derived(!!(auth.user?.is_staff || auth.hasPermission('auth.add_user')));
-	const canEditUsers = $derived(
-		!!(auth.user?.is_staff || auth.hasPermission('auth.change_user'))
-	);
-	const canDeleteUser = $derived(
-		!!(auth.user?.is_staff || auth.hasPermission('auth.delete_user'))
-	);
+	const canEditUsers = $derived(!!(auth.user?.is_staff || auth.hasPermission('auth.change_user')));
+	const canDeleteUser = $derived(!!(auth.user?.is_staff || auth.hasPermission('auth.delete_user')));
 	const canManageRoles = $derived(
 		!!(
 			auth.user?.is_staff ||
@@ -347,7 +337,7 @@
 							<td>
 								{#if user.groups.length}
 									<div class="d-flex flex-wrap gap-1">
-										{#each user.groups as role}
+										{#each user.groups as role (role)}
 											<Badge color="secondary" pill>{role}</Badge>
 										{/each}
 									</div>
@@ -372,11 +362,7 @@
 							<td>
 								<div class="d-flex gap-1">
 									{#if canEditUsers}
-										<Button
-											color="outline-secondary"
-											size="sm"
-											onclick={() => openEditUser(user)}
-										>
+										<Button color="outline-secondary" size="sm" onclick={() => openEditUser(user)}>
 											<i class="bi bi-pencil me-1"></i>{$_('admin.edit')}
 										</Button>
 									{/if}
@@ -429,11 +415,7 @@
 							<td>
 								<div class="d-flex gap-1">
 									{#if canManageRoles}
-										<Button
-											color="outline-secondary"
-											size="sm"
-											onclick={() => openRoleModal(role)}
-										>
+										<Button color="outline-secondary" size="sm" onclick={() => openRoleModal(role)}>
 											<i class="bi bi-pencil me-1"></i>{$_('admin.edit')}
 										</Button>
 									{/if}
@@ -477,12 +459,7 @@
 		</FormGroup>
 		<FormGroup class="mb-3">
 			<div class="form-check form-switch">
-				<Input
-					type="switch"
-					id="edit-staff"
-					bind:checked={editIsStaff}
-					label={$_('admin.staff')}
-				/>
+				<Input type="switch" id="edit-staff" bind:checked={editIsStaff} label={$_('admin.staff')} />
 			</div>
 		</FormGroup>
 		{#if roles.length}
@@ -550,12 +527,7 @@
 		</FormGroup>
 		<FormGroup class="mb-3">
 			<div class="form-check form-switch">
-				<Input
-					type="switch"
-					id="new-staff"
-					bind:checked={newIsStaff}
-					label={$_('admin.staff')}
-				/>
+				<Input type="switch" id="new-staff" bind:checked={newIsStaff} label={$_('admin.staff')} />
 			</div>
 		</FormGroup>
 		{#if roles.length}
@@ -579,7 +551,11 @@
 		{/if}
 	</ModalBody>
 	<ModalFooter>
-		<Button color="primary" onclick={createUser} disabled={creatingUser || !newUsername || !newPassword}>
+		<Button
+			color="primary"
+			onclick={createUser}
+			disabled={creatingUser || !newUsername || !newPassword}
+		>
 			{#if creatingUser}
 				<Spinner size="sm" class="me-2" />{$_('admin.saving')}
 			{:else}
@@ -612,7 +588,7 @@
 				<p class="text-muted small">{$_('admin.no_permissions')}</p>
 			{:else}
 				<div class="border rounded p-3" style="max-height: 320px; overflow-y: auto;">
-					{#each Object.entries(permsByApp) as [appLabel, perms]}
+					{#each Object.entries(permsByApp) as [appLabel, perms] (appLabel)}
 						<div class="mb-3">
 							<p class="text-muted text-uppercase small fw-semibold mb-1">{appLabel}</p>
 							<div class="d-flex flex-wrap gap-x-3">

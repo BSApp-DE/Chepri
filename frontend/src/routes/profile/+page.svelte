@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { profileApi } from '$lib/api/profile';
@@ -107,7 +106,7 @@
 						<p class="small fw-medium text-secondary mb-1">{$_('profile.groups')}</p>
 						<div class="d-flex flex-wrap gap-1">
 							{#if auth.user?.groups.length}
-								{#each auth.user.groups as group}
+								{#each auth.user.groups as group (group)}
 									<Badge color="secondary">{group}</Badge>
 								{/each}
 							{:else}
