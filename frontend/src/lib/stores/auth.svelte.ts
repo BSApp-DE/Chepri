@@ -9,8 +9,16 @@ class AuthStore {
 	loading = $state(false);
 	initialized = $state(false);
 
+	// MFA step state (transient — not persisted)
+	mfaToken = $state<string | null>(null);
+	mfaMethod = $state<'email' | 'totp' | null>(null);
+
 	get isAuthenticated() {
 		return this.accessToken !== null;
+	}
+
+	get mfaPending() {
+		return this.mfaToken !== null;
 	}
 
 	hasPermission(permission: string): boolean {
@@ -48,30 +56,45 @@ class AuthStore {
 	async tryRefresh(): Promise<boolean> {
 		if (!this.refreshToken) return false;
 		try {
-			const { access } = await authApi.refresh(this.refreshToken);
-			this.accessToken = access;
-			if (browser) localStorage.setItem('access_token', access);
-			this.user = await authApi.me(access);
+			const tokens = await authApi.refresh(this.refreshToken);
+			this._storeTokens(tokens.access, tokens.refresh);
+			this.user = await authApi.me(tokens.access);
 			return true;
 		} catch {
 			return false;
 		}
 	}
 
-	async login(username: string, password: string) {
+	/** Step 1: validate credentials → triggers MFA challenge. */
+	async login(username: string, password: string): Promise<void> {
 		this.loading = true;
 		try {
-			const tokens = await authApi.login(username, password);
-			this.accessToken = tokens.access;
-			this.refreshToken = tokens.refresh;
-			if (browser) {
-				localStorage.setItem('access_token', tokens.access);
-				localStorage.setItem('refresh_token', tokens.refresh);
-			}
-			this.user = await authApi.me(tokens.access);
+			const result = await authApi.login(username, password);
+			this.mfaToken = result.mfa_token;
+			this.mfaMethod = result.method;
 		} finally {
 			this.loading = false;
 		}
+	}
+
+	/** Step 2: submit MFA PIN → get JWT tokens. */
+	async verifyMfa(pin: string): Promise<void> {
+		if (!this.mfaToken) throw new Error('No MFA token');
+		this.loading = true;
+		try {
+			const tokens = await authApi.verifyMfa(this.mfaToken, pin);
+			this._storeTokens(tokens.access, tokens.refresh);
+			this.user = await authApi.me(tokens.access);
+			this.mfaToken = null;
+			this.mfaMethod = null;
+		} finally {
+			this.loading = false;
+		}
+	}
+
+	cancelMfa() {
+		this.mfaToken = null;
+		this.mfaMethod = null;
 	}
 
 	async register(username: string, email: string, password: string, passwordConfirm: string) {
@@ -85,6 +108,15 @@ class AuthStore {
 
 	logout() {
 		this.clear();
+	}
+
+	private _storeTokens(access: string, refresh: string) {
+		this.accessToken = access;
+		this.refreshToken = refresh;
+		if (browser) {
+			localStorage.setItem('access_token', access);
+			localStorage.setItem('refresh_token', refresh);
+		}
 	}
 
 	private clear() {

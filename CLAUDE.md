@@ -84,12 +84,46 @@ Copy `.env.example` to `.env` in the repo root. Key variables:
 
 In Docker the frontend API URL is hardcoded to `/api` (same origin); the Vite dev server proxies `/api` → `http://localhost:8000` locally so no env var is needed in dev either.
 
+## MFA (Multi-Faktor-Authentifizierung)
+
+MFA ist für alle Benutzer verpflichtend. Der Login-Ablauf ist zweistufig:
+
+1. `POST /api/auth/login` – Credentials prüfen → 6-stelligen PIN per E-Mail senden (oder TOTP wenn konfiguriert) → gibt `{mfa_token, method}` zurück
+2. `POST /api/auth/mfa/verify` – PIN/TOTP prüfen → gibt JWT-Tokens zurück
+
+**Methoden:**
+- **E-Mail (Standard):** 6-stelliger Code, 5 min gültig, wird per E-Mail gesendet
+- **TOTP:** Authenticator-App (z.B. Google Authenticator). Einrichten über `/profile` (QR-Code-Scan)
+
+**DEV:** E-Mails werden in der Konsole ausgegeben (`EMAIL_BACKEND = console.EmailBackend` wenn `DEBUG=True`)
+
+**Django Admin** (`/django-admin/`): Login ebenfalls zweistufig – Credentials → MFA-PIN-Formular im Admin-Stil → Session
+
+**Backend-Modelle (`accounts`):**
+- `MFAConfig` – TOTP-Secret pro User (OneToOne)
+- `MFAChallenge` – temporäre PIN/TOTP-Challenge (Token ↔ User, method, expires_at)
+
+**TOTP-Endpoints:**
+- `POST /api/auth/totp/setup` – Secret generieren, QR-URI zurückgeben
+- `POST /api/auth/totp/confirm` – TOTP aktivieren (PIN bestätigen)
+- `DELETE /api/auth/totp` – TOTP deaktivieren (fällt auf E-Mail zurück)
+
+**Frontend:**
+- `auth.login(username, password)` → setzt `auth.mfaPending = true` + `auth.mfaMethod`
+- `auth.verifyMfa(pin)` → schließt Login ab, speichert Tokens
+- TOTP-Setup in `/profile` integriert (QR-Code via `qrcode` npm-Paket)
+
+**Env-Variablen (Produktion):**
+- `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`
+- `DEFAULT_FROM_EMAIL` (default: `noreply@webapp.local`)
+- `MFA_APP_NAME` (Name in der Authenticator-App, default: `WebApp`)
+
 ## RBAC / Berechtigungen
 
 Django's eingebautes Groups-&-Permissions-System wird genutzt. Gruppen und Rechte werden über `/api/auth/me` ans Frontend geliefert.
 
 ### Backend
-- Gruppen und Rechte im Django Admin verwalten (`/admin/`)
+- Gruppen und Rechte im Django Admin verwalten (`/django-admin/`)
 - Permissions haben das Format `app_label.codename` (z.B. `accounts.view_report`)
 - `user.get_all_permissions()` gibt alle Rechte inkl. Gruppenrechte zurück
 - API-Endpoints per Decorator absichern:

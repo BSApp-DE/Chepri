@@ -14,7 +14,7 @@ def spa_index(request):
 
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    path('django-admin/', admin.site.urls),
     path('api/', api.urls),
     re_path(r'^.*$', spa_index),
 ]

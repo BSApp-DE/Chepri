@@ -2,6 +2,7 @@
 	import { _ } from 'svelte-i18n';
 	import { goto } from '$app/navigation';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { authApi } from '$lib/api/auth';
 	import { profileApi } from '$lib/api/profile';
 	import { APIError } from '$lib/api/client';
 	import {
@@ -17,6 +18,7 @@
 		Badge
 	} from '@sveltestrap/sveltestrap';
 	import FormField from '$lib/components/FormField.svelte';
+	import QRCode from 'qrcode';
 
 	let email = $state(auth.user?.email ?? '');
 	let emailSaving = $state(false);
@@ -30,12 +32,30 @@
 	let pwSuccess = $state(false);
 	let pwErrorKey = $state<string | null>(null);
 
+	// TOTP setup state
+	let totpSecret = $state('');
+	let totpUri = $state('');
+	let totpQrDataUrl = $state('');
+	let totpPin = $state('');
+	let totpLoading = $state(false);
+	let totpSuccess = $state<string | null>(null);
+	let totpError = $state<string | null>(null);
+	let showTotpSetup = $state(false);
+
 	$effect(() => {
 		if (auth.initialized && !auth.isAuthenticated) goto('/login');
 	});
 
 	$effect(() => {
 		if (auth.user?.email) email = auth.user.email;
+	});
+
+	$effect(() => {
+		if (totpUri) {
+			QRCode.toDataURL(totpUri, { width: 200, margin: 2 }).then((url) => {
+				totpQrDataUrl = url;
+			});
+		}
 	});
 
 	async function saveEmail(e: Event) {
@@ -83,6 +103,59 @@
 			}
 		} finally {
 			pwSaving = false;
+		}
+	}
+
+	async function startTotpSetup() {
+		totpLoading = true;
+		totpError = null;
+		totpSuccess = null;
+		try {
+			const result = await authApi.totpSetup(auth.accessToken!);
+			totpSecret = result.secret;
+			totpUri = result.uri;
+			showTotpSetup = true;
+		} catch {
+			totpError = $_('totp.error_failed');
+		} finally {
+			totpLoading = false;
+		}
+	}
+
+	async function confirmTotp(e: Event) {
+		e.preventDefault();
+		totpLoading = true;
+		totpError = null;
+		try {
+			await authApi.totpConfirm(totpPin, auth.accessToken!);
+			if (auth.user) auth.user = { ...auth.user, mfa_method: 'totp' };
+			totpSuccess = $_('totp.enabled_ok');
+			showTotpSetup = false;
+			totpPin = '';
+		} catch (err) {
+			totpError =
+				err instanceof APIError && err.status === 400
+					? $_('totp.error_invalid')
+					: $_('totp.error_failed');
+		} finally {
+			totpLoading = false;
+		}
+	}
+
+	async function disableTotp() {
+		if (!confirm($_('totp.confirm_disable'))) return;
+		totpLoading = true;
+		totpError = null;
+		totpSuccess = null;
+		try {
+			await authApi.totpDisable(auth.accessToken!);
+			if (auth.user) auth.user = { ...auth.user, mfa_method: 'email' };
+			totpSuccess = $_('totp.disabled_ok');
+			showTotpSetup = false;
+		} catch {
+			totpError = $_('totp.error_failed');
+		} finally {
+			totpLoading = false;
 		}
 	}
 </script>
@@ -197,6 +270,87 @@
 							{/if}
 						</Button>
 					</Form>
+				</CardBody>
+			</Card>
+		</Col>
+
+		<Col lg={12} class="mb-4">
+			<Card class="shadow-sm">
+				<CardBody class="p-4">
+					<h6 class="text-muted text-uppercase small fw-semibold mb-3">
+						{$_('totp.section')}
+					</h6>
+
+					<div class="d-flex align-items-center gap-2 mb-3">
+						<span class="small text-secondary">{$_('profile.mfa_active')}:</span>
+						{#if auth.user?.mfa_method === 'totp'}
+							<Badge color="success"><span class="me-1">✓</span>{$_('totp.method_totp')}</Badge>
+						{:else}
+							<Badge color="secondary">{$_('totp.method_email')}</Badge>
+						{/if}
+					</div>
+
+					{#if totpSuccess}
+						<Alert color="success" class="py-2 mb-3">{totpSuccess}</Alert>
+					{/if}
+					{#if totpError}
+						<Alert color="danger" class="py-2 mb-3">{totpError}</Alert>
+					{/if}
+
+					{#if showTotpSetup}
+						<p class="small text-muted mb-2">{$_('totp.scan_hint')}</p>
+						{#if totpQrDataUrl}
+							<img src={totpQrDataUrl} alt="TOTP QR Code" class="mb-3 d-block" />
+						{/if}
+						<p class="small text-muted mb-1">{$_('totp.secret_label')}</p>
+						<code class="d-block mb-3 p-2 bg-light rounded small user-select-all">{totpSecret}</code
+						>
+
+						<Form onsubmit={confirmTotp}>
+							<FormField
+								id="totp-pin"
+								label={$_('totp.confirm_label')}
+								bind:value={totpPin}
+								placeholder="000000"
+								required
+								autocomplete="one-time-code"
+								icon="shield-check"
+							/>
+							<div class="d-flex gap-2">
+								<Button type="submit" color="primary" disabled={totpLoading}>
+									{#if totpLoading}
+										<Spinner size="sm" class="me-2" />{$_('totp.confirming')}
+									{:else}
+										{$_('totp.confirm_btn')}
+									{/if}
+								</Button>
+								<Button
+									type="button"
+									color="secondary"
+									outline
+									onclick={() => {
+										showTotpSetup = false;
+									}}
+								>
+									{$_('admin.cancel')}
+								</Button>
+							</div>
+						</Form>
+					{:else if auth.user?.mfa_method === 'totp'}
+						<Button color="danger" outline onclick={disableTotp} disabled={totpLoading}>
+							{#if totpLoading}
+								<Spinner size="sm" class="me-2" />
+							{/if}
+							{$_('totp.disable_btn')}
+						</Button>
+					{:else}
+						<Button color="primary" outline onclick={startTotpSetup} disabled={totpLoading}>
+							{#if totpLoading}
+								<Spinner size="sm" class="me-2" />
+							{/if}
+							{$_('totp.setup_btn')}
+						</Button>
+					{/if}
 				</CardBody>
 			</Card>
 		</Col>

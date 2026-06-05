@@ -59,7 +59,36 @@
 		"email_updated": "E-Mail aktualisiert.",
 		"password_changed": "Passwort erfolgreich geändert.",
 		"error_wrong_password": "Das aktuelle Passwort ist falsch.",
-		"error_failed": "Ein Fehler ist aufgetreten. Bitte erneut versuchen."
+		"error_failed": "Ein Fehler ist aufgetreten. Bitte erneut versuchen.",
+		"mfa_active": "Aktive Methode"
+	},
+	"mfa": {
+		"step_title": "Zwei-Faktor-Authentifizierung",
+		"email_hint": "Wir haben einen 6-stelligen Code an Ihre E-Mail-Adresse gesendet.",
+		"totp_hint": "Geben Sie den Code aus Ihrer Authenticator-App ein.",
+		"pin_label": "Code",
+		"pin_placeholder": "000000",
+		"submit": "Bestätigen",
+		"back": "← Zurück zur Anmeldung",
+		"error_invalid": "Ungültiger oder abgelaufener Code.",
+		"error_unexpected": "Ein Fehler ist aufgetreten. Bitte erneut versuchen."
+	},
+	"totp": {
+		"section": "Zwei-Faktor-Authentifizierung",
+		"method_email": "E-Mail-Code (Standard)",
+		"method_totp": "Authenticator-App (TOTP)",
+		"setup_btn": "TOTP einrichten",
+		"disable_btn": "TOTP deaktivieren",
+		"scan_hint": "Scannen Sie diesen QR-Code mit Ihrer Authenticator-App:",
+		"secret_label": "Oder geben Sie den Schlüssel manuell ein:",
+		"confirm_label": "Code zur Bestätigung eingeben",
+		"confirm_btn": "TOTP aktivieren",
+		"confirming": "Wird aktiviert…",
+		"enabled_ok": "TOTP wurde erfolgreich aktiviert.",
+		"disabled_ok": "TOTP deaktiviert. Sie erhalten wieder Codes per E-Mail.",
+		"error_invalid": "Ungültiger Code. Bitte versuchen Sie es erneut.",
+		"error_failed": "Ein Fehler ist aufgetreten.",
+		"confirm_disable": "TOTP wirklich deaktivieren? Sie erhalten danach Codes per E-Mail."
 	},
 	"admin": {
 		"title": "Administration",

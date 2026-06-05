@@ -8,7 +8,21 @@
       "Bash(.venv/Scripts/python.exe manage.py check)",
       "Bash(.venv/Scripts/pip.exe install:*)",
       "Bash(.venv/Scripts/python.exe manage.py migrate)",
-      "Bash(npm run:*)"
+      "Bash(npm run:*)",
+      "Bash(pip index *)",
+      "Bash(pip3 index *)",
+      "Bash(npm outdated *)",
+      "Bash(echo \"exit: $?\")",
+      "Bash(npm show *)",
+      "Bash(pip download *)",
+      "Bash(python3 -c \"import subprocess; result = subprocess.run\\(['pip', 'show', 'pydantic'], capture_output=True, text=True\\); print\\(result.stdout\\)\")",
+      "Bash(python3 *)",
+      "Bash(npm install *)",
+      "Bash(npm audit *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(/home/gero/PycharmProjects/webapp-template/.venv/bin/python manage.py makemigrations accounts)",
+      "Bash(/home/gero/PycharmProjects/webapp-template/.venv/bin/python *)"
     ]
   }
 }

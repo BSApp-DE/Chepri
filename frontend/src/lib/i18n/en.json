@@ -58,7 +58,36 @@
 		"email_updated": "Email updated.",
 		"password_changed": "Password changed successfully.",
 		"error_wrong_password": "Current password is incorrect.",
-		"error_failed": "An error occurred. Please try again."
+		"error_failed": "An error occurred. Please try again.",
+		"mfa_active": "Active method"
+	},
+	"mfa": {
+		"step_title": "Two-Factor Authentication",
+		"email_hint": "We have sent a 6-digit code to your email address.",
+		"totp_hint": "Enter the code from your authenticator app.",
+		"pin_label": "Code",
+		"pin_placeholder": "000000",
+		"submit": "Confirm",
+		"back": "← Back to login",
+		"error_invalid": "Invalid or expired code.",
+		"error_unexpected": "An error occurred. Please try again."
+	},
+	"totp": {
+		"section": "Two-Factor Authentication",
+		"method_email": "Email code (default)",
+		"method_totp": "Authenticator app (TOTP)",
+		"setup_btn": "Set up TOTP",
+		"disable_btn": "Disable TOTP",
+		"scan_hint": "Scan this QR code with your authenticator app:",
+		"secret_label": "Or enter the key manually:",
+		"confirm_label": "Enter code to confirm",
+		"confirm_btn": "Enable TOTP",
+		"confirming": "Activating…",
+		"enabled_ok": "TOTP has been successfully enabled.",
+		"disabled_ok": "TOTP disabled. You will receive codes by email again.",
+		"error_invalid": "Invalid code. Please try again.",
+		"error_failed": "An error occurred.",
+		"confirm_disable": "Really disable TOTP? You will receive codes by email afterwards."
 	},
 	"admin": {
 		"title": "Administration",

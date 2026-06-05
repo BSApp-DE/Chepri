@@ -37,5 +37,37 @@ class UserSchema(BaseModel):
     is_staff: bool
     groups: list[str] = []
     permissions: list[str] = []
+    mfa_method: str = 'email'
 
     model_config = {'from_attributes': True}
+
+
+# ── MFA schemas ──────────────────────────────────────────────────────────────
+
+class LoginSchema(BaseModel):
+    username: str
+    password: str
+
+
+class MFAChallengeSchema(BaseModel):
+    mfa_token: str
+    method: str  # 'email' | 'totp'
+
+
+class MFAVerifySchema(BaseModel):
+    mfa_token: str
+    pin: str
+
+
+class TokenPairSchema(BaseModel):
+    access: str
+    refresh: str
+
+
+class TOTPSetupSchema(BaseModel):
+    secret: str
+    uri: str
+
+
+class TOTPConfirmSchema(BaseModel):
+    pin: str
