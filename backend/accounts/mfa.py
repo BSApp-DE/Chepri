@@ -1,4 +1,3 @@
-import random
 import secrets
 import string
 
@@ -35,7 +34,7 @@ def _new_challenge(user, method: str, pin: str = '') -> MFAChallenge:
 
 
 def create_email_challenge(user) -> MFAChallenge:
-    pin = ''.join(random.choices(string.digits, k=6))
+    pin = ''.join(secrets.choice(string.digits) for _ in range(6))
     challenge = _new_challenge(user, MFAChallenge.METHOD_EMAIL, pin)
     _send_pin_email(user, pin)
     return challenge
@@ -61,7 +60,11 @@ def _send_pin_email(user, pin: str) -> None:
 
 
 def verify_mfa_challenge(token: str, pin: str):
-    """Verify token+pin. Returns the user on success, None on failure."""
+    """Verify token + PIN/TOTP. Returns the user on success, None on failure.
+
+    Failed attempts are counted; after MAX_ATTEMPTS the challenge is invalidated
+    so the user must request a new code (prevents brute-force).
+    """
     try:
         challenge = MFAChallenge.objects.select_related('user').get(token=token)
     except MFAChallenge.DoesNotExist:
@@ -71,14 +74,18 @@ def verify_mfa_challenge(token: str, pin: str):
         return None
 
     user = challenge.user
+    correct = False
 
     if challenge.method == MFAChallenge.METHOD_EMAIL:
-        if challenge.pin != pin:
-            return None
+        correct = challenge.pin == pin
     elif challenge.method == MFAChallenge.METHOD_TOTP:
-        if not _verify_totp(user, pin):
-            return None
-    else:
+        correct = _verify_totp(user, pin)
+
+    if not correct:
+        challenge.failed_attempts += 1
+        if challenge.failed_attempts >= MFAChallenge.MAX_ATTEMPTS:
+            challenge.used = True  # lock out after MAX_ATTEMPTS wrong guesses
+        challenge.save(update_fields=['failed_attempts', 'used'])
         return None
 
     challenge.used = True
@@ -108,5 +115,5 @@ def get_totp_uri(user, secret: str) -> str:
 
 
 def confirm_totp(user, secret: str, pin: str) -> bool:
-    """Verify the pin against the pending secret (before enabling)."""
+    """Verify the PIN against the pending secret (before enabling TOTP)."""
     return pyotp.TOTP(secret).verify(pin, valid_window=1)

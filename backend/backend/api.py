@@ -31,15 +31,22 @@ class _TokenPair(Schema):
 @api.post('/token/refresh', auth=None, response=_TokenPair, tags=['Auth'])
 def token_refresh(request, data: _RefreshIn):
     try:
-        token = RefreshToken(data.refresh)
-        access = str(token.access_token)
-        token.set_jti()
-        token.set_exp()
+        old_token = RefreshToken(data.refresh)
+        access = str(old_token.access_token)
+        # Rotate: mint a new refresh token with a new JTI
+        old_token.set_jti()
+        old_token.set_exp()
         try:
-            token.set_iat()
+            old_token.set_iat()
         except AttributeError:
             pass
-        return {'access': access, 'refresh': str(token)}
+        new_refresh = str(old_token)
+        # Blacklist the original token so a stolen copy cannot be reused
+        try:
+            RefreshToken(data.refresh).blacklist()
+        except Exception:
+            pass
+        return {'access': access, 'refresh': new_refresh}
     except Exception:
         raise HttpError(401, 'Token invalid or expired')
 
