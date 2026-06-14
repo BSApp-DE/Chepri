@@ -1,6 +1,8 @@
 #!/bin/sh
 set -e
 
+export DEBUG="${DEBUG:-False}"
+
 python manage.py migrate --noinput
 python manage.py collectstatic --noinput
 
