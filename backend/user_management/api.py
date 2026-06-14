@@ -1,5 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from ninja.errors import HttpError
 from ninja_extra import api_controller, route
 from ninja_jwt.authentication import JWTAuth
@@ -68,6 +70,10 @@ class UserController:
             raise HttpError(403, 'Forbidden')
         if User.objects.filter(username=data.username).exists():
             raise HttpError(400, 'Username already taken')
+        try:
+            validate_password(data.password)
+        except DjangoValidationError as e:
+            raise HttpError(400, ' '.join(e.messages))
         user = User.objects.create_user(
             username=data.username,
             email=data.email,
