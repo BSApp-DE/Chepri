@@ -1,5 +1,5 @@
 ---
-description: >
+description:
   Ticket-gesteuertes Arbeiten. Holt alle Infos zu Issue #$ISSUE_NUMBER,
   analysiert den betroffenen Code, erstellt einen Implementierungsplan,
   schreibt einen "In Arbeit"-Kommentar ins Ticket und begleitet die
