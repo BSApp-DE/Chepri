@@ -8,8 +8,22 @@ load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-$m(%ix36xjrde!ltppj9=kbon25w1&z^fn2l@7#+&^&)lmx%r2')
+from django.core.exceptions import ImproperlyConfigured
+import warnings
+
 DEBUG = os.getenv('DEBUG', 'False') == 'True'
+
+_secret_key = os.getenv('SECRET_KEY')
+if not _secret_key:
+    if DEBUG:
+        warnings.warn(
+            'SECRET_KEY is not set — using an insecure development key. Never run with DEBUG=True in production.',
+            stacklevel=2,
+        )
+        _secret_key = 'django-insecure-dev-only-never-use-in-production'
+    else:
+        raise ImproperlyConfigured('SECRET_KEY environment variable is required')
+SECRET_KEY = _secret_key
 ALLOW_REGISTRATION = os.getenv('ALLOW_REGISTRATION', 'False') == 'True'
 
 ALLOWED_HOSTS = [h for h in os.getenv('ALLOWED_HOSTS', '').split(',') if h]
