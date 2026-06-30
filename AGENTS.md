@@ -200,6 +200,41 @@ $effect(() => {
 - Fehlermeldungen: Translation Keys statt fester Strings; API-Detail-Meldungen vom Backend werden direkt angezeigt (kein Frontend-i18n)
 - Neue Übersetzungen immer in **beide** JSON-Dateien eintragen
 
+### i18n-Pflichtregeln — NIEMALS verletzen
+
+> **Kein einziger benutzer-sichtbarer Text darf hart im Code stehen.**
+
+Was übersetzt werden muss:
+- Alle sichtbaren Labels, Überschriften, Buttons, Fehlermeldungen, Erfolgsmeldungen
+- Alle `placeholder`-Attribute (auch Passwort-Masken wie `"••••••••"` und `"000000"`)
+- Alle `alt`-Attribute bei funktionalen Bildern (z.B. QR-Code)
+- Alle `aria-label`-/`title`-Attribute, die als Text sichtbar oder vorgelesen werden
+- Alle `confirm()`-Dialoge
+- Interpolierte Strings mit Zahlen oder Namen
+
+Was **nicht** übersetzt werden muss:
+- Produktname (`WebApp`) in der Navbar-Brand
+- Reine Unicode-Füllzeichen als visuelle Indikatoren (`—`, `…`) ohne Sinngehalt
+- Klassen, IDs, `autocomplete`-Werte, technische HTML-Attribute
+
+Muster:
+```svelte
+<!-- FALSCH -->
+<Button>Speichern</Button>
+<input placeholder="••••••••" />
+<span>{count} Berechtigungen</span>
+
+<!-- RICHTIG -->
+<Button>{$_('admin.save')}</Button>
+<input placeholder={$_('profile.password_placeholder')} />
+<span>{$_('admin.permissions_count', { values: { count } })}</span>
+```
+
+Neuen Text hinzufügen:
+1. Key in `en.json` **und** `de.json` eintragen — niemals nur in eine Datei
+2. Namensschema: `seite.schlüssel` (z.B. `admin.permissions_count`)
+3. Interpolation: `"{count} Berechtigungen"` mit `{ values: { count } }`
+
 ## Frontend component conventions
 
 - **Sveltestrap first**: Use Sveltestrap components (`Navbar`, `Button`, `Card`, `Alert`, `Form`, `Spinner`, …) — never plain HTML if a Sveltestrap equivalent exists

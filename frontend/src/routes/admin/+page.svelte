@@ -433,7 +433,7 @@
 							</td>
 							<td>
 								{#if role.permissions.length}
-									<span class="text-muted small">{role.permissions.length} Berechtigungen</span>
+									<span class="text-muted small">{$_('admin.permissions_count', { values: { count: role.permissions.length } })}</span>
 								{:else}
 									<span class="text-muted small">{$_('admin.no_permissions')}</span>
 								{/if}

@@ -99,7 +99,7 @@
 				label={$_('login.password')}
 				type="password"
 				bind:value={password}
-				placeholder="••••••••"
+				placeholder={$_('login.password_placeholder')}
 				required
 				autocomplete="current-password"
 				icon="lock"

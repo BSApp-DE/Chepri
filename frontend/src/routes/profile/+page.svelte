@@ -231,7 +231,7 @@
 							label={$_('profile.current_password')}
 							type="password"
 							bind:value={currentPassword}
-							placeholder="••••••••"
+							placeholder={$_('profile.password_placeholder')}
 							required
 							autocomplete="current-password"
 							icon="lock"
@@ -241,7 +241,7 @@
 							label={$_('profile.new_password')}
 							type="password"
 							bind:value={newPassword}
-							placeholder="••••••••"
+							placeholder={$_('profile.password_placeholder')}
 							required
 							autocomplete="new-password"
 							icon="lock"
@@ -251,7 +251,7 @@
 							label={$_('profile.confirm_password')}
 							type="password"
 							bind:value={confirmPassword}
-							placeholder="••••••••"
+							placeholder={$_('profile.password_placeholder')}
 							required
 							autocomplete="new-password"
 							icon="lock-fill"
@@ -300,7 +300,7 @@
 					{#if showTotpSetup}
 						<p class="small text-muted mb-2">{$_('totp.scan_hint')}</p>
 						{#if totpQrDataUrl}
-							<img src={totpQrDataUrl} alt="TOTP QR Code" class="mb-3 d-block" />
+							<img src={totpQrDataUrl} alt={$_('totp.qr_alt')} class="mb-3 d-block" />
 						{/if}
 						<p class="small text-muted mb-1">{$_('totp.secret_label')}</p>
 						<code class="d-block mb-3 p-2 bg-light rounded small user-select-all">{totpSecret}</code
@@ -311,7 +311,7 @@
 								id="totp-pin"
 								label={$_('totp.confirm_label')}
 								bind:value={totpPin}
-								placeholder="000000"
+								placeholder={$_('mfa.pin_placeholder')}
 								required
 								autocomplete="one-time-code"
 								icon="shield-check"

@@ -80,7 +80,7 @@
 				label={$_('register.password')}
 				type="password"
 				bind:value={password}
-				placeholder="••••••••"
+				placeholder={$_('register.password_placeholder')}
 				required
 				autocomplete="new-password"
 				icon="lock"
@@ -90,7 +90,7 @@
 				label={$_('register.password_confirm')}
 				type="password"
 				bind:value={passwordConfirm}
-				placeholder="••••••••"
+				placeholder={$_('register.password_placeholder')}
 				required
 				autocomplete="new-password"
 				icon="lock"
