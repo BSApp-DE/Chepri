@@ -5,7 +5,7 @@
       "label": "Setup",
       "detail": "venv, pip, npm ci, migrate",
       "type": "shell",
-      "command": "cd backend && uv venv --python 3.14 --allow-existing && uv pip install -r requirements.txt && DEBUG=True .venv/bin/python manage.py migrate --noinput && cd ../frontend && npm ci",
+      "command": "cd backend && python3.14 -m venv .venv && .venv/bin/pip install -r requirements.txt && DEBUG=True .venv/bin/python manage.py migrate --noinput && cd ../frontend && npm ci",
       "presentation": { "panel": "dedicated", "reveal": "always", "clear": true },
       "problemMatcher": [],
       "options": { "statusbar": { "label": "$(tools) Setup", "detail": "Abhaengigkeiten installieren + migrate" } }
