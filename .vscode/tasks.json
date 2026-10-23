@@ -1,0 +1,109 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Setup",
+      "detail": "venv, pip, npm ci, migrate",
+      "type": "shell",
+      "command": "cd backend && uv venv --python 3.14 --allow-existing && uv pip install -r requirements.txt && DEBUG=True .venv/bin/python manage.py migrate --noinput && cd ../frontend && npm ci",
+      "presentation": { "panel": "dedicated", "reveal": "always", "clear": true },
+      "problemMatcher": [],
+      "options": { "statusbar": { "label": "$(tools) Setup", "detail": "Abhaengigkeiten installieren + migrate" } }
+    },
+    {
+      "label": "Backend",
+      "detail": "Django runserver :8000",
+      "type": "shell",
+      "command": ".venv/bin/python manage.py runserver 0.0.0.0:8000",
+      "options": {
+        "cwd": "${workspaceFolder}/backend",
+        "env": { "DEBUG": "True", "ALLOWED_HOSTS": "localhost,127.0.0.1" },
+        "statusbar": { "label": "$(server) Backend", "detail": "Django auf :8000 starten" }
+      },
+      "isBackground": true,
+      "presentation": { "panel": "dedicated", "group": "dev", "reveal": "always" },
+      "problemMatcher": {
+        "owner": "django-dev",
+        "pattern": { "regexp": "^__never__$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^__never__$",
+          "endsPattern": "Starting development server|Watching for file changes"
+        }
+      }
+    },
+    {
+      "label": "Frontend",
+      "detail": "Vite dev :5173",
+      "type": "shell",
+      "command": "npm run dev -- --host 0.0.0.0",
+      "options": {
+        "cwd": "${workspaceFolder}/frontend",
+        "statusbar": { "label": "$(browser) Frontend", "detail": "SvelteKit auf :5173 starten" }
+      },
+      "isBackground": true,
+      "presentation": { "panel": "dedicated", "group": "dev", "reveal": "always" },
+      "problemMatcher": {
+        "owner": "vite-dev",
+        "pattern": { "regexp": "^__never__$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^__never__$",
+          "endsPattern": "Local:"
+        }
+      }
+    },
+    {
+      "label": "Dev (Backend + Frontend)",
+      "dependsOn": ["Backend", "Frontend"],
+      "dependsOrder": "parallel",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": [],
+      "options": { "statusbar": { "label": "$(play) Dev", "detail": "Backend und Frontend starten", "color": "#4ec9b0" } }
+    },
+    {
+      "label": "Stop",
+      "detail": "Dev-Server beenden",
+      "type": "shell",
+      "command": "pkill -f 'manage.py runserver'; pkill -f 'vite dev'; true",
+      "presentation": { "reveal": "never", "panel": "shared" },
+      "problemMatcher": [],
+      "options": { "statusbar": { "label": "$(debug-stop) Stop", "detail": "Dev-Server beenden", "color": "#f48771" } }
+    },
+    {
+      "label": "Test",
+      "detail": "Django Tests",
+      "type": "shell",
+      "command": ".venv/bin/python manage.py test",
+      "options": {
+        "cwd": "${workspaceFolder}/backend",
+        "env": { "DEBUG": "True" },
+        "statusbar": { "label": "$(beaker) Test", "detail": "Backend-Tests ausfuehren" }
+      },
+      "group": "test",
+      "presentation": { "panel": "dedicated", "reveal": "always", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Check",
+      "detail": "svelte-check + lint",
+      "type": "shell",
+      "command": "npm run check && npm run lint",
+      "options": {
+        "cwd": "${workspaceFolder}/frontend",
+        "statusbar": { "label": "$(checklist) Check", "detail": "Frontend check + lint" }
+      },
+      "presentation": { "panel": "dedicated", "reveal": "always", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Docker Build",
+      "detail": "docker compose up --build",
+      "type": "shell",
+      "command": "docker compose up --build",
+      "options": { "statusbar": { "label": "$(package) Docker", "detail": "Produktions-Image bauen und starten" } },
+      "presentation": { "panel": "dedicated", "reveal": "always" },
+      "problemMatcher": []
+    }
+  ]
+}
