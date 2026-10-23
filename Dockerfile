@@ -1,5 +1,5 @@
 # Stage 1: Build SvelteKit frontend
-FROM node:22-alpine AS frontend-builder
+FROM node:24-alpine AS frontend-builder
 WORKDIR /frontend
 COPY frontend/package*.json ./
 RUN npm ci
@@ -7,7 +7,7 @@ COPY frontend/ .
 RUN npm run build
 
 # Stage 2: Django backend (serves API + built frontend)
-FROM python:3.13-slim
+FROM python:3.14-slim
 WORKDIR /app
 
 COPY backend/requirements.txt .
