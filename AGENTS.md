@@ -4,8 +4,8 @@ This file provides guidance to OpenCode when working with code in this repositor
 
 ## Stack
 
-- **Backend:** Django 6 + Django Ninja (REST/OpenAPI) + django-ninja-jwt
-- **Frontend:** SvelteKit 2 + Svelte 5 (runes mode) + TypeScript + Bootstrap 5 / Sveltestrap
+- **Backend:** Django 6.1 + Django Ninja 1.7 (REST/OpenAPI) + django-ninja-jwt 5.4
+- **Frontend:** SvelteKit 3 + Svelte 5 (runes mode) + TypeScript + Bootstrap 5 / Sveltestrap
 - **Database:** SQLite (dev); swap to PostgreSQL/MySQL for production
 - **Auth:** JWT access tokens (15 min) + refresh tokens (7 days, rotating)
 
@@ -45,6 +45,8 @@ API docs (Swagger UI): `http://localhost:8000/api/docs`
 **New Django app convention:** When adding a new top-level `/api/` resource, create a new Django app (`__init__.py`, `schemas.py`, `api.py`), register its controller in `backend/api.py`. `apps.py` is optional — only needed for signals or custom `ready()` hooks.
 
 ### Frontend layout
+- SvelteKit 3 config (adapter, compilerOptions) lives **in `vite.config.ts`** via the `sveltekit({...})` plugin options — there is no `svelte.config.js` anymore
+- `src/lib/...` imports use the **`#lib`** alias (Kit 3 standard, declared in `package.json` `imports` + `tsconfig.json` `paths`); `$lib` and `$app/environment` no longer exist (`$lib` → `#lib`, `$app/environment` → `$app/env`)
 - `src/lib/api/client.ts` — low-level `HTTPClient`; throws `APIError` on non-2xx
 - `src/lib/api/auth.ts` — typed wrappers: `login`, `register`, `me`, `refresh`
 - `src/lib/stores/auth.svelte.ts` — `AuthStore` (Svelte 5 runes); persists tokens to `localStorage`, exposes `login`, `register`, `logout`, `refresh`

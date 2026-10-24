@@ -2,10 +2,10 @@
 	import 'bootstrap/dist/css/bootstrap.min.css';
 	import 'bootstrap-icons/font/bootstrap-icons.css';
 	import { _, locale } from 'svelte-i18n';
-	import { setLocale, languages } from '$lib/i18n';
-	import favicon from '$lib/assets/favicon.svg';
-	import { auth } from '$lib/stores/auth.svelte';
-	import { appConfig } from '$lib/stores/config.svelte';
+	import { setLocale, languages } from '#lib/i18n';
+	import favicon from '#lib/assets/favicon.svg';
+	import { auth } from '#lib/stores/auth.svelte';
+	import { appConfig } from '#lib/stores/config.svelte';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import {

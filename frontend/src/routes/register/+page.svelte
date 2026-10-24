@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { auth } from '$lib/stores/auth.svelte';
-	import { appConfig } from '$lib/stores/config.svelte';
+	import { auth } from '#lib/stores/auth.svelte';
+	import { appConfig } from '#lib/stores/config.svelte';
 	import { goto } from '$app/navigation';
-	import { APIError } from '$lib/api/client';
+	import { APIError } from '#lib/api/client';
 	import { Alert, Button, Form, Spinner } from '@sveltestrap/sveltestrap';
-	import AuthCard from '$lib/components/AuthCard.svelte';
-	import FormField from '$lib/components/FormField.svelte';
+	import AuthCard from '#lib/components/AuthCard.svelte';
+	import FormField from '#lib/components/FormField.svelte';
 
 	let username = $state('');
 	let email = $state('');

@@ -1,4 +1,4 @@
-import { setupI18n } from '$lib/i18n';
+import { setupI18n } from '#lib/i18n';
 import { waitLocale } from 'svelte-i18n';
 import type { LayoutLoad } from './$types';
 

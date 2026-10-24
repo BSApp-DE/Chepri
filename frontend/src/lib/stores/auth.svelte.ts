@@ -1,6 +1,6 @@
-import { browser } from '$app/environment';
-import { authApi, type User } from '$lib/api/auth';
-import { APIError } from '$lib/api/client';
+import { browser } from '$app/env';
+import { authApi, type User } from '#lib/api/auth';
+import { APIError } from '#lib/api/client';
 
 class AuthStore {
 	accessToken = $state<string | null>(null);

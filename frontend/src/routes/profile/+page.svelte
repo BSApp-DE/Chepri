@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import { goto } from '$app/navigation';
-	import { auth } from '$lib/stores/auth.svelte';
-	import { authApi } from '$lib/api/auth';
-	import { profileApi } from '$lib/api/profile';
-	import { APIError } from '$lib/api/client';
+	import { auth } from '#lib/stores/auth.svelte';
+	import { authApi } from '#lib/api/auth';
+	import { profileApi } from '#lib/api/profile';
+	import { APIError } from '#lib/api/client';
 	import {
 		Container,
 		Row,
@@ -17,7 +17,7 @@
 		Spinner,
 		Badge
 	} from '@sveltestrap/sveltestrap';
-	import FormField from '$lib/components/FormField.svelte';
+	import FormField from '#lib/components/FormField.svelte';
 	import QRCode from 'qrcode';
 
 	let email = $state(auth.user?.email ?? '');

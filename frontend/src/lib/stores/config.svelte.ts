@@ -1,4 +1,4 @@
-import { API_URL } from '$lib/config';
+import { API_URL } from '#lib/config';
 
 class ConfigStore {
 	allowRegistration = $state(false);
