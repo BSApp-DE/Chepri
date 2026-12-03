@@ -9,7 +9,7 @@
 	"home": {
 		"welcome_user": "Welcome, {username}!",
 		"logged_in": "You are logged in.",
-		"welcome": "Welcome to WebApp",
+		"welcome": "Welcome to Chepri",
 		"login_hint_1": "Please",
 		"login_hint_2": "to continue."
 	},

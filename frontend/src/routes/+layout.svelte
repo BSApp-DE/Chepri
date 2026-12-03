@@ -51,10 +51,11 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
+	<title>Chepri</title>
 </svelte:head>
 
 <Navbar color="white" light expand="md" class="border-bottom px-3 px-md-4">
-	<NavbarBrand href="/">WebApp</NavbarBrand>
+	<NavbarBrand href="/">Chepri</NavbarBrand>
 	<NavbarToggler onclick={() => (isNavOpen = !isNavOpen)} />
 	<div class="collapse navbar-collapse" class:show={isNavOpen}>
 		<Nav class="ms-md-auto align-items-md-center gap-md-2 py-2 py-md-0" navbar>

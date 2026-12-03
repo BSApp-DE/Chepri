@@ -19,6 +19,7 @@ source .venv/bin/activate
 python manage.py migrate
 python manage.py runserver          # http://localhost:8000
 python manage.py check              # Django system checks
+python manage.py check --deploy     # Production hardening checks (needs DEBUG=False + prod env; must pass)
 python manage.py test accounts      # Run accounts app tests
 python manage.py test accounts.tests.MyTestCase  # Run a single test class
 ```
@@ -60,12 +61,12 @@ Login/register → `authApi` → Django Ninja endpoint → JWT token pair → st
 The app runs as a single container: Django serves both the REST API and the SvelteKit SPA.
 
 ```bash
-docker build -t webapp .
+docker build -t chepri .
 docker run -p 8000:8000 \
   -e SECRET_KEY=changeme \
   -e ALLOWED_HOSTS=localhost \
   -e ALLOW_REGISTRATION=False \
-  webapp
+  chepri
 
 # Or with docker-compose:
 docker compose up --build
@@ -81,6 +82,9 @@ Copy `.env.example` to `.env` in the repo root. Key variables:
 - `SECRET_KEY` — Django secret key
 - `DEBUG` — `True` in dev, `False` in prod
 - `ALLOW_REGISTRATION` — set to `False` to disable public sign-up
+- `ENABLE_DJANGO_ADMIN` — mounts `/django-admin/` only if `True` (default `False` → 404)
+- `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` — strictly from env, no wildcard defaults
+- `SECURE_SSL_REDIRECT` (default `True`), `SECURE_PROXY_SSL_HEADER` (e.g. `HTTP_X_FORWARDED_PROTO,https`) — only active when `DEBUG=False`
 - `CORS_ALLOWED_ORIGINS` — add frontend origin in production
 
 In Docker the frontend API URL is hardcoded to `/api` (same origin); the Vite dev server proxies `/api` → `http://localhost:8000` locally so no env var is needed in dev either.
@@ -116,8 +120,8 @@ MFA ist für alle Benutzer verpflichtend. Der Login-Ablauf ist zweistufig:
 
 **Env-Variablen (Produktion):**
 - `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`
-- `DEFAULT_FROM_EMAIL` (default: `noreply@webapp.local`)
-- `MFA_APP_NAME` (Name in der Authenticator-App, default: `WebApp`)
+- `DEFAULT_FROM_EMAIL` (default: `noreply@chepri.local`)
+- `MFA_APP_NAME` (Name in der Authenticator-App, default: `Chepri`)
 
 ## RBAC / Berechtigungen
 
@@ -232,7 +236,7 @@ Was übersetzt werden muss:
 - Alle `confirm()`-Dialoge
 
 Was **nicht** übersetzt werden muss:
-- Produktname (`WebApp`) in der Navbar-Brand
+- Produktname (`Chepri`) in der Navbar-Brand
 - Reine Unicode-Füllzeichen als visuelle Indikatoren (`—`, `…`) wenn kein Sinngehalt transportiert wird
 - Klassen, IDs, technische Attribute
 
@@ -274,3 +278,12 @@ Muster für Interpolation (Zahlen, Namen):
 - Svelte files are forced into runes mode globally via `svelte.config.js`
 - Prettier: tabs, single quotes, 100-char line width (configured in `frontend/.prettierrc`)
 - German locale and `Europe/Berlin` timezone are set in Django settings
+## Security-Baseline (Issue #1)
+
+- `SECRET_KEY` ist bei `DEBUG=False` Pflicht; fehlend oder bekannter Platzhalter → `ImproperlyConfigured`.
+- Passwörter: Argon2 (PBKDF2 nur zum Verifizieren/Upgrade beim Login), Mindestlänge 12.
+- Cookies: `chepri_session` (HttpOnly, Lax, Secure in Prod), `chepri_csrftoken` (JS-lesbar für SPA-Header).
+- Header (Prod): HSTS, nosniff, Referrer-Policy, X-Frame-Options DENY, COOP same-origin, CSP (`SECURE_CSP`), Permissions-Policy (`backend/middleware.py`, WebAuthn bleibt erlaubt).
+- CSP: kein `unsafe-inline`; das Inline-Bootstrap-Script des SPA-Builds wird in `spa_index` (`backend/urls.py`) per SHA-256-Hash erlaubt. `form-action` muss später OIDC-Redirect-URIs erlauben.
+- `check --deploy`: W021 (HSTS-Preload) ist bewusst silenced (Preload ist praktisch irreversibel).
+- Tests: `DEBUG=True python manage.py test backend`

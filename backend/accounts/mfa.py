@@ -9,7 +9,7 @@ from django.utils import timezone
 from .models import MFAChallenge, MFAConfig
 
 _EXPIRY = getattr(settings, 'MFA_CHALLENGE_EXPIRY_MINUTES', 5)
-_APP_NAME = getattr(settings, 'MFA_APP_NAME', 'WebApp')
+_APP_NAME = getattr(settings, 'MFA_APP_NAME', 'Chepri')
 
 
 def get_mfa_method(user) -> str:
@@ -53,7 +53,7 @@ def _send_pin_email(user, pin: str) -> None:
             f'Der Code ist {_EXPIRY} Minuten gültig.\n\n'
             f'Falls Sie sich nicht angemeldet haben, ignorieren Sie diese E-Mail.'
         ),
-        from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@webapp.local'),
+        from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@chepri.local'),
         recipient_list=[user.email],
         fail_silently=False,
     )

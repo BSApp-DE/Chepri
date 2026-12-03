@@ -1,12 +1,16 @@
 services:
-  app:
+  chepri:
     build: .
+    image: chepri
     ports:
       - "8000:8000"
     environment:
-      SECRET_KEY: change-me-in-production
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set}
       DEBUG: "False"
-      ALLOWED_HOSTS: localhost,127.0.0.1
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+      ENABLE_DJANGO_ADMIN: "False"
+      # lokal ohne TLS; hinter TLS-Proxy auf "True" lassen/entfernen
+      SECURE_SSL_REDIRECT: "False"
       ALLOW_REGISTRATION: "False"
     volumes:
       - db_data:/app/db.sqlite3

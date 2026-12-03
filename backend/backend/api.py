@@ -8,9 +8,9 @@ from accounts.api import AuthController
 from user_management.api import GroupController, PermissionController, UserController
 
 api = NinjaExtraAPI(
-    title='WebApp API',
+    title='Chepri API',
     version='1.0.0',
-    description='WebApp Template API',
+    description='Chepri Identity Provider API',
 )
 
 api.register_controllers(AuthController)
