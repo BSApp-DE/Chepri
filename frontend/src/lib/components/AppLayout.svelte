@@ -146,6 +146,8 @@
 	</div>
 </Navbar>
 
+<img src={mark} alt="" aria-hidden="true" class="chepri-bg-logo" />
+
 <main>
 	{@render children()}
 </main>

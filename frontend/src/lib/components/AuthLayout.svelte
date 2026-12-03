@@ -7,7 +7,7 @@
 	let { children }: { children: Snippet } = $props();
 </script>
 
-<div class="auth-layout d-flex align-items-center bg-body-tertiary py-4">
+<div class="auth-layout d-flex align-items-center py-4">
 	<Container class="auth-container">
 		<div class="text-center mb-4">
 			<img src={logo} alt={$_('brand.logo_alt')} width="96" height="96" class="chepri-logo" />

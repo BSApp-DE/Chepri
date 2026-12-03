@@ -4,7 +4,7 @@
 	import { Container } from '@sveltestrap/sveltestrap';
 </script>
 
-<div class="home-page bg-body-tertiary">
+<div class="home-page">
 	<Container class="text-center">
 		{#if auth.isAuthenticated}
 			<h1 class="display-5 mb-2">

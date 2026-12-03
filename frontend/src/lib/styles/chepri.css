@@ -59,3 +59,25 @@
 	background: rgba(255, 255, 255, 0.92);
 	box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18);
 }
+
+/* Logo mark as page watermark; cards/modules sit in front of it. */
+body {
+	background-color: var(--bs-tertiary-bg);
+}
+
+.chepri-bg-logo {
+	position: fixed;
+	top: 50%;
+	left: 50%;
+	width: min(80vw, 640px);
+	height: auto;
+	transform: translate(-50%, -50%);
+	opacity: 0.1;
+	pointer-events: none;
+	user-select: none;
+	z-index: -1;
+}
+
+[data-bs-theme='dark'] .chepri-bg-logo {
+	opacity: 0.14;
+}
