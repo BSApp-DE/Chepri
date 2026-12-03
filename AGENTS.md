@@ -274,6 +274,12 @@ lieber nachfragen als eine unsichere Implementierung vorschlagen.
 
 Nach jeder Implementierung: Rufe den @security Subagenten auf um die Änderungen zu prüfen.
 
+## Branch-Workflow
+
+- `main` ist geschützt: kein direkter Push, Änderungen nur per Pull Request.
+- `DEV` ist der Arbeits-Branch. Tickets werden auf `DEV` umgesetzt (bei Bedarf kurzlebige Feature-Branches von `DEV`).
+- Nach jedem abgeschlossenen Feature: Pull Request `DEV` → `main` (`gh pr create --base main --head DEV`).
+
 ## Issue-Tracker
 
 - Issues liegen auf **GitHub** (`BSApp-DE/Chepri`) und werden **ausschließlich über die GitHub CLI `gh`** gelesen und bearbeitet (kein Codeberg/Forgejo-MCP).
