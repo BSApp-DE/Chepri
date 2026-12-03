@@ -433,11 +433,11 @@
 							</td>
 							<td>
 								{#if role.permissions.length}
-									<span class="text-muted small"
-										>{$_('admin.permissions_count', {
+									<span class="text-muted small">
+										{$_('admin.permissions_count', {
 											values: { count: role.permissions.length }
-										})}</span
-									>
+										})}
+									</span>
 								{:else}
 									<span class="text-muted small">{$_('admin.no_permissions')}</span>
 								{/if}
@@ -517,9 +517,9 @@
 				<Label class="text-muted text-uppercase small fw-semibold">{$_('admin.mfa_section')}</Label>
 				<div class="d-flex align-items-center gap-2 mt-1">
 					{#if editUser?.mfa_method === 'totp'}
-						<Badge color="success"
-							><i class="bi bi-phone me-1"></i>{$_('admin.mfa_method_totp')}</Badge
-						>
+						<Badge color="success">
+							<i class="bi bi-phone me-1"></i>{$_('admin.mfa_method_totp')}
+						</Badge>
 						<Button
 							color="outline-warning"
 							size="sm"
@@ -534,9 +534,9 @@
 							{$_('admin.reset_totp')}
 						</Button>
 					{:else}
-						<Badge color="secondary"
-							><i class="bi bi-envelope me-1"></i>{$_('admin.mfa_method_email')}</Badge
-						>
+						<Badge color="secondary">
+							<i class="bi bi-envelope me-1"></i>{$_('admin.mfa_method_email')}
+						</Badge>
 					{/if}
 				</div>
 				{#if totpResetSuccess}
