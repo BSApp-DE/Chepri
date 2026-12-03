@@ -4,10 +4,11 @@ This file provides guidance to OpenCode when working with code in this repositor
 
 ## Stack
 
-- **Backend:** Django 6.1 + Django Ninja 1.7 (REST/OpenAPI) + django-ninja-jwt 5.4
+- **Backend:** Python 3.15 + Django 6.1 + Django Ninja 1.7 (REST/OpenAPI) + django-ninja-jwt 5.4
 - **Frontend:** SvelteKit 3 + Svelte 5 (runes mode) + TypeScript + Bootstrap 5 / Sveltestrap
 - **Database:** SQLite (dev); swap to PostgreSQL/MySQL for production
 - **Auth:** JWT access tokens (15 min) + refresh tokens (7 days, rotating)
+- **Versions-Pins:** `django-ninja` bleibt < 1.8, solange `django-ninja-extra` (0.31.7) mit 1.8 inkompatibel ist (OpenAPI-Schema → 500). TypeScript bleibt auf 6.x, bis `typescript-eslint`, `svelte-check` und `@sveltejs/kit` TS 7 unterstützen. `svelte-i18n` bekommt per npm-`overrides` ein aktuelles `esbuild` (Audit-Fix).
 
 ## Commands
 
@@ -272,6 +273,15 @@ lieber nachfragen als eine unsichere Implementierung vorschlagen.
 - **Passwörter** nur mit Django's `make_password` / `check_password` — niemals selbst hashen
 
 Nach jeder Implementierung: Rufe den @security Subagenten auf um die Änderungen zu prüfen.
+
+## Issue-Tracker
+
+- Issues liegen auf **GitHub** (`BSApp-DE/Chepri`) und werden **ausschließlich über die GitHub CLI `gh`** gelesen und bearbeitet (kein Codeberg/Forgejo-MCP).
+- Lesen: `gh issue list`, `gh issue view <nr> --comments`
+- Anlegen/Kommentieren: `gh issue create --body-file <datei> --label …`, `gh issue comment <nr> --body-file <datei>`
+- Labels: Features `AI-GEN` + `FEATURE`; Security-Funde `security` + `AI-GEN` + Schweregrad
+- **README.md pflegen:** Jede Ticket-Umsetzung aktualisiert `README.md` (Features, Setup, Env-Variablen, Befehle, Projektstruktur).
+- **Review-Label:** Nach abgeschlossener Implementierung eines Tickets wird das Label `IN REVIEW` gesetzt (`gh issue edit <nr> --add-label "IN REVIEW"`). Das Issue bleibt offen, bis der Nutzer es nach dem Review schließt.
 
 ## Working with OpenCode
 
