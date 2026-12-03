@@ -1,50 +1,22 @@
 import { apiClient } from './client';
 
-export interface TokenPair {
-	access: string;
-	refresh: string;
-}
-
-export interface MFARequired {
-	mfa_token: string;
-	method: 'email' | 'totp';
-}
-
-export interface TOTPSetup {
-	secret: string;
-	uri: string;
-}
-
+/** Payload of `GET /api/auth/me` (backend `UserSchema`). */
 export interface User {
 	id: number;
+	sub: string;
 	username: string;
 	email: string;
+	first_name: string;
+	last_name: string;
+	display_name: string;
+	locale: string;
+	avatar_url: string | null;
 	is_staff: boolean;
 	groups: string[];
 	permissions: string[];
-	mfa_method: 'email' | 'totp';
+	mfa_enabled: boolean;
 }
 
 export const authApi = {
-	login: (username: string, password: string) =>
-		apiClient.post<MFARequired>('/auth/login', { username, password }),
-
-	verifyMfa: (mfa_token: string, pin: string) =>
-		apiClient.post<TokenPair>('/auth/mfa/verify', { mfa_token, pin }),
-
-	refresh: (refreshToken: string) =>
-		apiClient.post<TokenPair>('/token/refresh', { refresh: refreshToken }),
-
-	register: (username: string, email: string, password: string, password_confirm: string) =>
-		apiClient.post<User>('/auth/register', { username, email, password, password_confirm }),
-
-	me: (token: string) => apiClient.get<User>('/auth/me', token),
-
-	totpSetup: (token: string) => apiClient.post<TOTPSetup>('/auth/totp/setup', {}, token),
-
-	totpConfirm: (pin: string, token: string) =>
-		apiClient.post<{ detail: string; mfa_method: string }>('/auth/totp/confirm', { pin }, token),
-
-	totpDisable: (token: string) =>
-		apiClient.delete<{ detail: string; mfa_method: string }>('/auth/totp', token)
+	me: () => apiClient.get<User>('/auth/me')
 };

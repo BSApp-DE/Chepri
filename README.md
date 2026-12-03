@@ -10,10 +10,11 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 
 | Status | Feature |
 |---|---|
+| ✅ | Frontend-Auth-Client auf allauth headless (Session-Cookie + CSRF-Header, `src/lib/api/allauth.ts`, Session-basierter `AuthStore`, keine Tokens im Browser-Storage) |
 | ✅ | Authentifizierung über django-allauth (Session-Cookie + CSRF, kein JWT): Signup mit E-Mail-Code, Login, Passwort-Reset, TOTP, Passkeys (WebAuthn), Recovery-Codes, Pflicht-MFA (Fallback ohne TOTP/Passkey: E-Mail-Code nach dem Passwort); Benutzer-/Rollenverwaltung |
 | ✅ | Security-Baseline: Argon2, CSP, HSTS u.a. Header, gehärtete Cookies, Django-Admin standardmäßig aus |
 | ✅ | Eigenes User-Modell: UUID-`sub`, Profilfelder (Anzeigename, Sprache), sicherer Avatar-Upload (WebP 256×256, ohne Metadaten) |
-| 🛣️ | Roadmap: Frontend-Auth-Client, OIDC-Provider, App-Portal, Audit-Log … |
+| 🛣️ | Roadmap: OIDC-Provider, App-Portal, Audit-Log … |
 
 Roadmap und offene Tickets: [GitHub Issues](https://github.com/BSApp-DE/Chepri/issues).
 

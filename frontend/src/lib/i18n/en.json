@@ -40,7 +40,6 @@
 		"error_unexpected": "An unexpected error occurred.",
 		"loading": "Creating account…",
 		"submit": "Register",
-		"success": "Account created! Redirecting to login…",
 		"have_account": "Already have an account?"
 	},
 	"profile": {
@@ -62,7 +61,8 @@
 		"password_changed": "Password changed successfully.",
 		"error_wrong_password": "Current password is incorrect.",
 		"error_failed": "An error occurred. Please try again.",
-		"mfa_active": "Active method"
+		"mfa_active": "Active method",
+		"email_added": "Verification email sent. The address becomes active once confirmed."
 	},
 	"mfa": {
 		"step_title": "Two-Factor Authentication",
@@ -73,7 +73,10 @@
 		"submit": "Confirm",
 		"back": "← Back to login",
 		"error_invalid": "Invalid or expired code.",
-		"error_unexpected": "An error occurred. Please try again."
+		"error_unexpected": "An error occurred. Please try again.",
+		"verify_email_hint": "We have sent a code to your email address. Enter it to verify your address.",
+		"mfa_hint": "Enter the code from your authenticator app or a recovery code.",
+		"reauth_hint": "Please sign in again to continue."
 	},
 	"totp": {
 		"section": "Two-Factor Authentication",
@@ -91,7 +94,9 @@
 		"disabled_ok": "TOTP disabled. You will receive codes by email again.",
 		"error_invalid": "Invalid code. Please try again.",
 		"error_failed": "An error occurred.",
-		"confirm_disable": "Really disable TOTP? You will receive codes by email afterwards."
+		"confirm_disable": "Really disable TOTP? You will receive codes by email afterwards.",
+		"recovery_title": "Recovery codes",
+		"recovery_hint": "Store these codes safely. They are shown only once."
 	},
 	"admin": {
 		"title": "Administration",
@@ -125,14 +130,20 @@
 		"error_load": "Failed to load data.",
 		"error_save": "Failed to save changes.",
 		"error_create": "Failed to create.",
-		"error_delete": "Failed to delete.",
-		"mfa_section": "Two-Factor Authentication",
-		"mfa_method_totp": "Authenticator app (TOTP)",
-		"mfa_method_email": "Email code",
-		"reset_totp": "Reset TOTP",
-		"resetting_totp": "Resetting…",
-		"reset_totp_confirm": "Really reset TOTP for \"{name}\"? The user will need to sign in via email code going forward.",
-		"reset_totp_ok": "TOTP has been reset. The user will receive codes by email from now on.",
-		"error_reset_totp": "Failed to reset TOTP."
+		"error_delete": "Failed to delete."
+	},
+	"auth_error": {
+		"invalid": "Invalid input.",
+		"required": "This field is required.",
+		"credentials": "Invalid credentials.",
+		"rate_limit": "Too many attempts. Please try again later.",
+		"code": "Invalid or expired code.",
+		"key": "The link or code is invalid or expired.",
+		"wrong_password": "Current password is incorrect.",
+		"password_weak": "The password is too weak (min. 12 characters, not too common).",
+		"email_taken": "This email address is already in use.",
+		"username_taken": "This username is already taken.",
+		"signup_closed": "Registration is disabled.",
+		"unexpected": "An unexpected error occurred."
 	}
 }

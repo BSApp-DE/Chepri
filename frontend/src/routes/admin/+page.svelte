@@ -73,10 +73,7 @@
 		loading = true;
 		loadError = false;
 		try {
-			[users, roles] = await Promise.all([
-				adminApi.listUsers(auth.accessToken!),
-				adminApi.listRoles(auth.accessToken!)
-			]);
+			[users, roles] = await Promise.all([adminApi.listUsers(), adminApi.listRoles()]);
 		} catch {
 			loadError = true;
 		} finally {
@@ -100,8 +97,6 @@
 		editIsActive = user.is_active;
 		editRoleIds = roles.filter((r) => user.groups.includes(r.name)).map((r) => r.id);
 		saveError = false;
-		totpResetSuccess = false;
-		totpResetError = false;
 		editOpen = true;
 	}
 
@@ -116,7 +111,7 @@
 		saving = true;
 		saveError = false;
 		try {
-			const updated = await adminApi.updateUser(auth.accessToken!, editUser.id, {
+			const updated = await adminApi.updateUser(editUser.id, {
 				is_staff: editIsStaff,
 				is_active: editIsActive,
 				groups: editRoleIds
@@ -161,7 +156,7 @@
 		creatingUser = true;
 		createUserError = false;
 		try {
-			const created = await adminApi.createUser(auth.accessToken!, {
+			const created = await adminApi.createUser({
 				username: newUsername,
 				email: newEmail,
 				password: newPassword,
@@ -208,7 +203,7 @@
 		if (permissions.length === 0) {
 			loadingPerms = true;
 			try {
-				permissions = await adminApi.listPermissions(auth.accessToken!);
+				permissions = await adminApi.listPermissions();
 			} catch {
 				// proceed without permissions list
 			} finally {
@@ -230,13 +225,13 @@
 		roleError = false;
 		try {
 			if (editingRole) {
-				const updated = await adminApi.updateRole(auth.accessToken!, editingRole.id, {
+				const updated = await adminApi.updateRole(editingRole.id, {
 					name: roleName,
 					permissions: rolePermIds
 				});
 				roles = roles.map((r) => (r.id === updated.id ? updated : r));
 			} else {
-				const created = await adminApi.createRole(auth.accessToken!, {
+				const created = await adminApi.createRole({
 					name: roleName,
 					permissions: rolePermIds
 				});
@@ -251,28 +246,6 @@
 	}
 
 	// ── TOTP reset ────────────────────────────────────────────────────────────────
-
-	let resettingTotp = $state(false);
-	let totpResetSuccess = $state(false);
-	let totpResetError = $state(false);
-
-	async function resetEditUserTotp() {
-		if (!editUser) return;
-		if (!confirm($_('admin.reset_totp_confirm', { values: { name: editUser.username } }))) return;
-		resettingTotp = true;
-		totpResetSuccess = false;
-		totpResetError = false;
-		try {
-			const updated = await adminApi.resetUserTotp(auth.accessToken!, editUser.id);
-			users = users.map((u) => (u.id === updated.id ? updated : u));
-			editUser = updated;
-			totpResetSuccess = true;
-		} catch {
-			totpResetError = true;
-		} finally {
-			resettingTotp = false;
-		}
-	}
 
 	// ── delete confirm modal ──────────────────────────────────────────────────────
 
@@ -293,10 +266,10 @@
 		deleteError = false;
 		try {
 			if (deleteTarget.type === 'user') {
-				await adminApi.deleteUser(auth.accessToken!, deleteTarget.id);
+				await adminApi.deleteUser(deleteTarget.id);
 				users = users.filter((u) => u.id !== deleteTarget!.id);
 			} else {
-				await adminApi.deleteRole(auth.accessToken!, deleteTarget.id);
+				await adminApi.deleteRole(deleteTarget.id);
 				roles = roles.filter((r) => r.id !== deleteTarget!.id);
 			}
 			deleteOpen = false;
@@ -509,42 +482,6 @@
 						</div>
 					{/each}
 				</div>
-			</FormGroup>
-		{/if}
-		{#if canEditUsers}
-			<hr class="my-3" />
-			<FormGroup class="mb-0">
-				<Label class="text-muted text-uppercase small fw-semibold">{$_('admin.mfa_section')}</Label>
-				<div class="d-flex align-items-center gap-2 mt-1">
-					{#if editUser?.mfa_method === 'totp'}
-						<Badge color="success">
-							<i class="bi bi-phone me-1"></i>{$_('admin.mfa_method_totp')}
-						</Badge>
-						<Button
-							color="outline-warning"
-							size="sm"
-							onclick={resetEditUserTotp}
-							disabled={resettingTotp}
-						>
-							{#if resettingTotp}
-								<Spinner size="sm" class="me-1" />
-							{:else}
-								<i class="bi bi-arrow-counterclockwise me-1"></i>
-							{/if}
-							{$_('admin.reset_totp')}
-						</Button>
-					{:else}
-						<Badge color="secondary">
-							<i class="bi bi-envelope me-1"></i>{$_('admin.mfa_method_email')}
-						</Badge>
-					{/if}
-				</div>
-				{#if totpResetSuccess}
-					<Alert color="success" class="py-2 mt-2 mb-0">{$_('admin.reset_totp_ok')}</Alert>
-				{/if}
-				{#if totpResetError}
-					<Alert color="danger" class="py-2 mt-2 mb-0">{$_('admin.error_reset_totp')}</Alert>
-				{/if}
 			</FormGroup>
 		{/if}
 	</ModalBody>

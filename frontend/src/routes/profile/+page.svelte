@@ -2,9 +2,7 @@
 	import { _ } from 'svelte-i18n';
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte';
-	import { authApi } from '#lib/api/auth';
-	import { profileApi } from '#lib/api/profile';
-	import { APIError } from '#lib/api/client';
+	import { allauth, errorKey as mapErrorKey, type AuthResult } from '#lib/api/allauth';
 	import {
 		Container,
 		Row,
@@ -23,7 +21,7 @@
 	let email = $state(auth.user?.email ?? '');
 	let emailSaving = $state(false);
 	let emailSuccess = $state(false);
-	let emailError = $state<string | null>(null);
+	let emailErrorKey = $state<string | null>(null);
 
 	let currentPassword = $state('');
 	let newPassword = $state('');
@@ -32,15 +30,23 @@
 	let pwSuccess = $state(false);
 	let pwErrorKey = $state<string | null>(null);
 
-	// TOTP setup state
+	// TOTP state
+	let totpActive = $state(false);
 	let totpSecret = $state('');
 	let totpUri = $state('');
 	let totpQrDataUrl = $state('');
 	let totpPin = $state('');
 	let totpLoading = $state(false);
-	let totpSuccess = $state<string | null>(null);
-	let totpError = $state<string | null>(null);
+	let totpSuccessKey = $state<string | null>(null);
+	let totpErrorKey = $state<string | null>(null);
 	let showTotpSetup = $state(false);
+	let recoveryCodes = $state<string[]>([]);
+
+	// Re-authentication (allauth asks for the password before sensitive changes)
+	let reauthOpen = $state(false);
+	let reauthPassword = $state('');
+	let reauthErrorKey = $state<string | null>(null);
+	let pendingAction: (() => Promise<void>) | null = null;
 
 	$effect(() => {
 		if (auth.initialized && !auth.isAuthenticated) goto('/login');
@@ -51,6 +57,10 @@
 	});
 
 	$effect(() => {
+		if (auth.isAuthenticated) loadTotp();
+	});
+
+	$effect(() => {
 		if (totpUri) {
 			QRCode.toDataURL(totpUri, { width: 200, margin: 2 }).then((url) => {
 				totpQrDataUrl = url;
@@ -58,20 +68,60 @@
 		}
 	});
 
+	function failureKey(result: AuthResult): string | null {
+		if (result.kind === 'invalid' || result.kind === 'forbidden') {
+			return mapErrorKey(result.errors) ?? 'profile.error_failed';
+		}
+		if (result.kind === 'unauthenticated' || result.kind === 'gone') {
+			goto('/login');
+			return null;
+		}
+		return result.kind === 'error' || result.kind === 'not_found' ? 'profile.error_failed' : null;
+	}
+
+	/** Run an action; if allauth demands re-authentication, prompt for the password and retry. */
+	async function guarded(action: () => Promise<AuthResult>, onDone: (r: AuthResult) => void) {
+		const r = await action();
+		if (r.kind === 'reauth_required') {
+			pendingAction = async () => onDone(await action());
+			reauthPassword = '';
+			reauthErrorKey = null;
+			reauthOpen = true;
+			return;
+		}
+		onDone(r);
+	}
+
+	async function submitReauth(e: Event) {
+		e.preventDefault();
+		const r = await allauth.reauthenticate(reauthPassword);
+		if (r.kind === 'invalid') {
+			reauthErrorKey = mapErrorKey(r.errors) ?? 'auth_error.credentials';
+			return;
+		}
+		reauthOpen = false;
+		reauthPassword = '';
+		const action = pendingAction;
+		pendingAction = null;
+		await action?.();
+	}
+
 	async function saveEmail(e: Event) {
 		e.preventDefault();
 		emailSaving = true;
 		emailSuccess = false;
-		emailError = null;
+		emailErrorKey = null;
 		try {
-			const updated = await profileApi.update(auth.accessToken!, { email });
-			auth.user = updated;
-			emailSuccess = true;
-		} catch (err) {
-			emailError =
-				err instanceof APIError
-					? ((err.data as { detail?: string })?.detail ?? $_('profile.error_failed'))
-					: $_('profile.error_failed');
+			await guarded(
+				() => allauth.addEmail(email),
+				(r) => {
+					const key = failureKey(r);
+					if (key) emailErrorKey = key;
+					else emailSuccess = true;
+				}
+			);
+		} catch {
+			emailErrorKey = 'profile.error_failed';
 		} finally {
 			emailSaving = false;
 		}
@@ -79,64 +129,81 @@
 
 	async function changePassword(e: Event) {
 		e.preventDefault();
-		pwSaving = true;
 		pwSuccess = false;
 		pwErrorKey = null;
+		if (newPassword !== confirmPassword) {
+			pwErrorKey = 'register.error_mismatch';
+			return;
+		}
+		pwSaving = true;
 		try {
-			await profileApi.changePassword(auth.accessToken!, {
-				current_password: currentPassword,
-				new_password: newPassword,
-				new_password_confirm: confirmPassword
-			});
-			pwSuccess = true;
-			currentPassword = '';
-			newPassword = '';
-			confirmPassword = '';
-		} catch (err) {
-			if (err instanceof APIError && err.status === 400) {
-				const detail = (err.data as { detail?: string })?.detail ?? '';
-				pwErrorKey = detail.toLowerCase().includes('incorrect')
-					? 'profile.error_wrong_password'
-					: 'profile.error_failed';
-			} else {
-				pwErrorKey = 'profile.error_failed';
-			}
+			await guarded(
+				() => allauth.changePassword(currentPassword, newPassword),
+				(r) => {
+					const key = failureKey(r);
+					if (key) {
+						pwErrorKey = key;
+						return;
+					}
+					pwSuccess = true;
+					currentPassword = '';
+					newPassword = '';
+					confirmPassword = '';
+				}
+			);
+		} catch {
+			pwErrorKey = 'profile.error_failed';
 		} finally {
 			pwSaving = false;
 		}
 	}
 
-	async function startTotpSetup() {
-		totpLoading = true;
-		totpError = null;
-		totpSuccess = null;
-		try {
-			const result = await authApi.totpSetup(auth.accessToken!);
-			totpSecret = result.secret;
-			totpUri = result.uri;
-			showTotpSetup = true;
-		} catch {
-			totpError = $_('totp.error_failed');
-		} finally {
-			totpLoading = false;
+	async function loadTotp() {
+		const r = await allauth.getTotp();
+		totpActive = r.kind === 'ok';
+		if (r.kind === 'not_found') {
+			totpSecret = String(r.meta?.secret ?? '');
+			totpUri = String(r.meta?.totp_url ?? '');
 		}
+	}
+
+	async function startTotpSetup() {
+		totpErrorKey = null;
+		totpSuccessKey = null;
+		recoveryCodes = [];
+		await loadTotp();
+		showTotpSetup = !!totpSecret;
+		if (!showTotpSetup) totpErrorKey = 'totp.error_failed';
 	}
 
 	async function confirmTotp(e: Event) {
 		e.preventDefault();
 		totpLoading = true;
-		totpError = null;
+		totpErrorKey = null;
 		try {
-			await authApi.totpConfirm(totpPin, auth.accessToken!);
-			if (auth.user) auth.user = { ...auth.user, mfa_method: 'totp' };
-			totpSuccess = $_('totp.enabled_ok');
-			showTotpSetup = false;
-			totpPin = '';
-		} catch (err) {
-			totpError =
-				err instanceof APIError && err.status === 400
-					? $_('totp.error_invalid')
-					: $_('totp.error_failed');
+			await guarded(
+				() => allauth.activateTotp(totpPin),
+				async (r) => {
+					if (r.kind === 'invalid') {
+						totpErrorKey = 'totp.error_invalid';
+						return;
+					}
+					const key = failureKey(r);
+					if (key) {
+						totpErrorKey = 'totp.error_failed';
+						return;
+					}
+					totpActive = true;
+					totpSuccessKey = 'totp.enabled_ok';
+					showTotpSetup = false;
+					totpPin = '';
+					const codes = await allauth.getRecoveryCodes();
+					if (codes.kind === 'ok') recoveryCodes = codes.data?.unused_codes ?? [];
+					await auth.refreshUser();
+				}
+			);
+		} catch {
+			totpErrorKey = 'totp.error_failed';
 		} finally {
 			totpLoading = false;
 		}
@@ -145,15 +212,25 @@
 	async function disableTotp() {
 		if (!confirm($_('totp.confirm_disable'))) return;
 		totpLoading = true;
-		totpError = null;
-		totpSuccess = null;
+		totpErrorKey = null;
+		totpSuccessKey = null;
 		try {
-			await authApi.totpDisable(auth.accessToken!);
-			if (auth.user) auth.user = { ...auth.user, mfa_method: 'email' };
-			totpSuccess = $_('totp.disabled_ok');
-			showTotpSetup = false;
+			await guarded(
+				() => allauth.deactivateTotp(),
+				async (r) => {
+					if (failureKey(r)) {
+						totpErrorKey = 'totp.error_failed';
+						return;
+					}
+					totpActive = false;
+					totpSuccessKey = 'totp.disabled_ok';
+					showTotpSetup = false;
+					recoveryCodes = [];
+					await auth.refreshUser();
+				}
+			);
 		} catch {
-			totpError = $_('totp.error_failed');
+			totpErrorKey = 'totp.error_failed';
 		} finally {
 			totpLoading = false;
 		}
@@ -202,10 +279,10 @@
 							icon="envelope"
 						/>
 						{#if emailSuccess}
-							<Alert color="success" class="py-2">{$_('profile.email_updated')}</Alert>
+							<Alert color="success" class="py-2">{$_('profile.email_added')}</Alert>
 						{/if}
-						{#if emailError}
-							<Alert color="danger" class="py-2">{emailError}</Alert>
+						{#if emailErrorKey}
+							<Alert color="danger" class="py-2">{$_(emailErrorKey)}</Alert>
 						{/if}
 						<Button type="submit" color="primary" disabled={emailSaving}>
 							{#if emailSaving}
@@ -283,18 +360,48 @@
 
 					<div class="d-flex align-items-center gap-2 mb-3">
 						<span class="small text-secondary">{$_('profile.mfa_active')}:</span>
-						{#if auth.user?.mfa_method === 'totp'}
+						{#if totpActive}
 							<Badge color="success"><span class="me-1">✓</span>{$_('totp.method_totp')}</Badge>
 						{:else}
 							<Badge color="secondary">{$_('totp.method_email')}</Badge>
 						{/if}
 					</div>
 
-					{#if totpSuccess}
-						<Alert color="success" class="py-2 mb-3">{totpSuccess}</Alert>
+					{#if totpSuccessKey}
+						<Alert color="success" class="py-2 mb-3">{$_(totpSuccessKey)}</Alert>
 					{/if}
-					{#if totpError}
-						<Alert color="danger" class="py-2 mb-3">{totpError}</Alert>
+					{#if totpErrorKey}
+						<Alert color="danger" class="py-2 mb-3">{$_(totpErrorKey)}</Alert>
+					{/if}
+
+					{#if recoveryCodes.length}
+						<Alert color="warning" class="py-2 mb-3">
+							<p class="small fw-semibold mb-1">{$_('totp.recovery_title')}</p>
+							<p class="small mb-2">{$_('totp.recovery_hint')}</p>
+							<code class="d-block user-select-all" style="white-space: pre-line">
+								{recoveryCodes.join('\n')}
+							</code>
+						</Alert>
+					{/if}
+
+					{#if reauthOpen}
+						<Form onsubmit={submitReauth} class="mb-3">
+							<p class="small text-muted mb-2">{$_('mfa.reauth_hint')}</p>
+							<FormField
+								id="reauth-password"
+								label={$_('profile.current_password')}
+								type="password"
+								bind:value={reauthPassword}
+								placeholder={$_('profile.password_placeholder')}
+								required
+								autocomplete="current-password"
+								icon="lock"
+							/>
+							{#if reauthErrorKey}
+								<Alert color="danger" class="py-2">{$_(reauthErrorKey)}</Alert>
+							{/if}
+							<Button type="submit" color="primary">{$_('mfa.submit')}</Button>
+						</Form>
 					{/if}
 
 					{#if showTotpSetup}
@@ -337,7 +444,7 @@
 								</Button>
 							</div>
 						</Form>
-					{:else if auth.user?.mfa_method === 'totp'}
+					{:else if totpActive}
 						<Button color="danger" outline onclick={disableTotp} disabled={totpLoading}>
 							{#if totpLoading}
 								<Spinner size="sm" class="me-2" />

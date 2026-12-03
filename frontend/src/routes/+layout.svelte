@@ -38,9 +38,9 @@
 		appConfig.load();
 	});
 
-	function logout() {
+	async function logout() {
 		isNavOpen = false;
-		auth.logout();
+		await auth.logout();
 		goto('/login');
 	}
 

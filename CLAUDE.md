@@ -48,14 +48,15 @@ API docs (Swagger UI): `http://localhost:8000/api/docs`
 **New Django app convention:** When adding a new top-level `/api/` resource, create a new Django app (`__init__.py`, `schemas.py`, `api.py`), register its controller in `backend/api.py`. `apps.py` is optional — only needed for signals or custom `ready()` hooks.
 
 ### Frontend layout
-- `src/lib/api/client.ts` — low-level `HTTPClient`; throws `APIError` on non-2xx
-- `src/lib/api/auth.ts` — typed wrappers: `login`, `register`, `me`, `refresh`
-- `src/lib/stores/auth.svelte.ts` — `AuthStore` (Svelte 5 runes); persists tokens to `localStorage`, exposes `login`, `register`, `logout`, `refresh`
+- `src/lib/api/client.ts` — `apiClient` (wirft `APIError` bei non-2xx) und `rawRequest`; `credentials: 'same-origin'`, `X-CSRFToken` (Cookie `chepri_csrftoken`) bei unsicheren Methoden, keine Tokens
+- `src/lib/api/allauth.ts` — typisierte Wrapper für allauth headless (`/api/_allauth/browser/v1`); Ergebnis als Discriminated Union `AuthResult` (`authenticated`/`pending`/`reauth_required`/`invalid`/…); `errorKey()` mappt allauth-Fehlercodes auf i18n-Keys (`auth_error.*`)
+- `src/lib/api/auth.ts` — `me()` (`/api/auth/me`) + `User`-Typ
+- `src/lib/stores/auth.svelte.ts` — `AuthStore` (Runes): `user`, `initialized`, `pendingFlow`; Init über `GET /session`; löscht Alt-Keys `access_token`/`refresh_token`; `login`, `signup`, `submitCode`, `logout`, `refreshUser`
 - `src/lib/config.ts` — reads `PUBLIC_API_URL` and `PUBLIC_ALLOW_REGISTRATION` from env
 - `src/routes/` — file-based routing; `+layout.svelte` initializes auth state and renders navbar
 
 ### Auth flow
-Login/Signup/MFA → allauth headless (`/api/_allauth/browser/v1/…`) → Session-Cookie (HttpOnly) → CSRF-Header `X-CSRFToken` auf unsicheren Methoden → Ninja-Endpoints mit `session_auth` (siehe Abschnitt Authentifizierung & MFA). Frontend-Anbindung folgt in separatem Ticket.
+Login/Signup/MFA → allauth headless (`/api/_allauth/browser/v1/…`) → Session-Cookie (HttpOnly) → CSRF-Header `X-CSRFToken` auf unsicheren Methoden → Ninja-Endpoints mit `session_auth` (siehe Abschnitt Authentifizierung & MFA). Frontend-Anbindung: Issue #5 (erledigt).
 
 ## Docker
 
@@ -112,7 +113,7 @@ allauth (`account`, `mfa`, `usersessions`, `headless`) ist das einzige Auth-Fund
 
 **Env:** `WEBAUTHN_RP_ID` (Default `localhost`; in Produktion die registrierbare Domain, z.B. `chepri.example.com`), `ALLOW_REGISTRATION`, `EMAIL_*`, `DEFAULT_FROM_EMAIL`.
 
-**Frontend:** Die UI-Migration (Session-Cookie-Client statt JWT) ist ein separates Ticket; der alte Frontend-Login ist bis dahin defekt.
+**Frontend (Issue #5):** Session-Cookie-Client + `AuthStore`; Login-Seite rendert die Pending-Flows (E-Mail-Code, TOTP/Recovery, E-Mail-Verifizierung); Profil: E-Mail hinzufügen, Passwort ändern, TOTP einrichten/deaktivieren (mit Reauth-Prompt). Offen: Passkey-/Recovery-Code-/Sessions-UI, Passwort-Reset-Seiten.
 
 ## RBAC / Berechtigungen
 

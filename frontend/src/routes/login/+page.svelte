@@ -3,7 +3,7 @@
 	import { auth } from '#lib/stores/auth.svelte';
 	import { appConfig } from '#lib/stores/config.svelte';
 	import { goto } from '$app/navigation';
-	import { APIError } from '#lib/api/client';
+	import { errorKey as mapErrorKey, type AuthResult } from '#lib/api/allauth';
 	import { Alert, Button, Form, Spinner } from '@sveltestrap/sveltestrap';
 	import AuthCard from '#lib/components/AuthCard.svelte';
 	import FormField from '#lib/components/FormField.svelte';
@@ -13,49 +13,66 @@
 	let pin = $state('');
 	let errorKey = $state<string | null>(null);
 
+	const stepHint = $derived(
+		auth.pendingFlow === 'login_by_code'
+			? 'mfa.email_hint'
+			: auth.pendingFlow === 'verify_email'
+				? 'mfa.verify_email_hint'
+				: 'mfa.mfa_hint'
+	);
+
+	$effect(() => {
+		if (auth.initialized && auth.isAuthenticated) goto('/');
+	});
+
+	function failure(result: AuthResult): string | null {
+		if (result.kind === 'invalid' || result.kind === 'forbidden') {
+			return mapErrorKey(result.errors) ?? 'auth_error.invalid';
+		}
+		if (result.kind === 'error') return 'auth_error.unexpected';
+		return null;
+	}
+
 	async function handleCredentials(e: Event) {
 		e.preventDefault();
 		errorKey = null;
 		try {
-			await auth.login(username, password);
-			// auth.mfaPending is now true → UI switches to PIN step
-		} catch (err) {
-			errorKey =
-				err instanceof APIError && err.status === 401
-					? 'login.error_invalid'
-					: 'login.error_unexpected';
+			const result = await auth.login(username, password);
+			errorKey = failure(result);
+			// 'pending' → auth.pendingFlow switches the UI to the next step
+			// 'authenticated' → the effect above redirects
+			if (result.kind === 'unauthenticated') errorKey = 'auth_error.unexpected';
+		} catch {
+			errorKey = 'auth_error.unexpected';
 		}
 	}
 
-	async function handleMfa(e: Event) {
+	async function handleCode(e: Event) {
 		e.preventDefault();
 		errorKey = null;
 		try {
-			await auth.verifyMfa(pin);
-			goto('/');
-		} catch (err) {
-			if (err instanceof APIError && err.status === 401) {
-				errorKey = 'mfa.error_invalid';
-			} else {
-				errorKey = 'mfa.error_unexpected';
-			}
+			const result = await auth.submitCode(pin);
+			errorKey = failure(result);
+			pin = '';
+		} catch {
+			errorKey = 'auth_error.unexpected';
 			pin = '';
 		}
 	}
 
-	function cancelMfa() {
-		auth.cancelMfa();
+	async function cancelStep() {
+		await auth.logout();
 		pin = '';
 		errorKey = null;
 	}
 </script>
 
-{#if auth.mfaPending}
+{#if auth.pendingFlow === 'login_by_code' || auth.pendingFlow === 'mfa_authenticate' || auth.pendingFlow === 'verify_email'}
 	<AuthCard title={$_('mfa.step_title')}>
 		<p class="text-muted small mb-3">
-			{auth.mfaMethod === 'totp' ? $_('mfa.totp_hint') : $_('mfa.email_hint')}
+			{$_(stepHint)}
 		</p>
-		<Form onsubmit={handleMfa}>
+		<Form onsubmit={handleCode}>
 			<FormField
 				id="pin"
 				label={$_('mfa.pin_label')}
@@ -77,7 +94,7 @@
 			</Button>
 		</Form>
 		<p class="text-center text-muted small mt-3 mb-0">
-			<button type="button" class="btn btn-link btn-sm p-0 text-muted" onclick={cancelMfa}>
+			<button type="button" class="btn btn-link btn-sm p-0 text-muted" onclick={cancelStep}>
 				{$_('mfa.back')}
 			</button>
 		</p>

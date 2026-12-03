@@ -1,24 +1,33 @@
 import { browser } from '$app/env';
 import { authApi, type User } from '#lib/api/auth';
-import { APIError } from '#lib/api/client';
+import { allauth, type AuthResult, type FlowId } from '#lib/api/allauth';
+
+/** Flows the UI can currently handle after the password step. */
+export type PendingFlow = Extract<
+	FlowId,
+	'verify_email' | 'login_by_code' | 'mfa_authenticate' | 'reauthenticate' | 'mfa_reauthenticate'
+>;
+
+const HANDLED: ReadonlySet<string> = new Set<PendingFlow>([
+	'verify_email',
+	'login_by_code',
+	'mfa_authenticate',
+	'reauthenticate',
+	'mfa_reauthenticate'
+]);
 
 class AuthStore {
-	accessToken = $state<string | null>(null);
-	refreshToken = $state<string | null>(null);
 	user = $state<User | null>(null);
-	loading = $state(false);
 	initialized = $state(false);
-
-	// MFA step state (transient — not persisted)
-	mfaToken = $state<string | null>(null);
-	mfaMethod = $state<'email' | 'totp' | null>(null);
+	loading = $state(false);
+	pendingFlow = $state<PendingFlow | null>(null);
 
 	get isAuthenticated() {
-		return this.accessToken !== null;
+		return this.user !== null;
 	}
 
-	get mfaPending() {
-		return this.mfaToken !== null;
+	get hasPendingFlow() {
+		return this.pendingFlow !== null;
 	}
 
 	hasPermission(permission: string): boolean {
@@ -29,103 +38,88 @@ class AuthStore {
 		return this.user?.groups.includes(group) ?? false;
 	}
 
-	constructor() {
-		if (browser) {
-			this.accessToken = localStorage.getItem('access_token');
-			this.refreshToken = localStorage.getItem('refresh_token');
-		}
-	}
-
+	/** Restore auth state from the server session (survives reloads). */
 	async init() {
-		if (!this.accessToken) {
-			this.initialized = true;
-			return;
-		}
-		try {
-			this.user = await authApi.me(this.accessToken);
-		} catch (e) {
-			if (e instanceof APIError && e.status === 401) {
-				const ok = await this.tryRefresh();
-				if (!ok) this.clear();
-			}
-		} finally {
-			this.initialized = true;
-		}
-	}
-
-	async tryRefresh(): Promise<boolean> {
-		if (!this.refreshToken) return false;
-		try {
-			const tokens = await authApi.refresh(this.refreshToken);
-			this._storeTokens(tokens.access, tokens.refresh);
-			this.user = await authApi.me(tokens.access);
-			return true;
-		} catch {
-			return false;
-		}
-	}
-
-	/** Step 1: validate credentials → triggers MFA challenge. */
-	async login(username: string, password: string): Promise<void> {
-		this.loading = true;
-		try {
-			const result = await authApi.login(username, password);
-			this.mfaToken = result.mfa_token;
-			this.mfaMethod = result.method;
-		} finally {
-			this.loading = false;
-		}
-	}
-
-	/** Step 2: submit MFA PIN → get JWT tokens. */
-	async verifyMfa(pin: string): Promise<void> {
-		if (!this.mfaToken) throw new Error('No MFA token');
-		this.loading = true;
-		try {
-			const tokens = await authApi.verifyMfa(this.mfaToken, pin);
-			this._storeTokens(tokens.access, tokens.refresh);
-			this.user = await authApi.me(tokens.access);
-			this.mfaToken = null;
-			this.mfaMethod = null;
-		} finally {
-			this.loading = false;
-		}
-	}
-
-	cancelMfa() {
-		this.mfaToken = null;
-		this.mfaMethod = null;
-	}
-
-	async register(username: string, email: string, password: string, passwordConfirm: string) {
-		this.loading = true;
-		try {
-			return await authApi.register(username, email, password, passwordConfirm);
-		} finally {
-			this.loading = false;
-		}
-	}
-
-	logout() {
-		this.clear();
-	}
-
-	private _storeTokens(access: string, refresh: string) {
-		this.accessToken = access;
-		this.refreshToken = refresh;
 		if (browser) {
-			localStorage.setItem('access_token', access);
-			localStorage.setItem('refresh_token', refresh);
-		}
-	}
-
-	private clear() {
-		this.accessToken = null;
-		this.refreshToken = null;
-		this.user = null;
-		if (browser) {
+			// Migration: tokens were stored in localStorage before the allauth switch.
 			localStorage.removeItem('access_token');
 			localStorage.removeItem('refresh_token');
+		}
+		try {
+			await this.apply(await allauth.getSession());
+		} catch {
+			this.user = null;
+			this.pendingFlow = null;
+		} finally {
+			this.initialized = true;
+		}
+	}
+
+	/** Translate an allauth result into store state. Returns the result for UI error handling. */
+	async apply<D>(result: AuthResult<D>): Promise<AuthResult<D>> {
+		switch (result.kind) {
+			case 'authenticated':
+				this.pendingFlow = null;
+				this.user = await authApi.me();
+				break;
+			case 'pending':
+				this.user = null;
+				this.pendingFlow = HANDLED.has(result.pending?.id ?? '')
+					? (result.pending!.id as PendingFlow)
+					: null;
+				break;
+			case 'unauthenticated':
+			case 'gone':
+				this.user = null;
+				this.pendingFlow = null;
+				break;
+		}
+		return result;
+	}
+
+	private async run<D>(fn: () => Promise<AuthResult<D>>): Promise<AuthResult<D>> {
+		this.loading = true;
+		try {
+			return await this.apply(await fn());
+		} finally {
+			this.loading = false;
+		}
+	}
+
+	login(username: string, password: string) {
+		return this.run(() => allauth.login({ username, password }));
+	}
+
+	signup(username: string, email: string, password: string) {
+		return this.run(() => allauth.signup({ username, email, password }));
+	}
+
+	/** Submit the code for whichever step is pending (e-mail code, TOTP/recovery code, e-mail verification). */
+	submitCode(code: string) {
+		switch (this.pendingFlow) {
+			case 'login_by_code':
+				return this.run(() => allauth.confirmLoginCode(code));
+			case 'mfa_authenticate':
+				return this.run(() => allauth.mfaAuthenticate(code));
+			case 'verify_email':
+				return this.run(() => allauth.verifyEmail(code));
+			default:
+				throw new Error('No code step pending');
+		}
+	}
+
+	/** Reload the user payload (e.g. after authenticators changed). */
+	async refreshUser() {
+		this.user = await authApi.me();
+	}
+
+	/** Abort a pending flow or end the session. */
+	async logout() {
+		try {
+			await allauth.logout();
+		} finally {
+			this.user = null;
+			this.pendingFlow = null;
 		}
 	}
 }

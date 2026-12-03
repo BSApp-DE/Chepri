@@ -40,7 +40,6 @@
 		"error_unexpected": "Ein unerwarteter Fehler ist aufgetreten.",
 		"loading": "Konto wird erstellt…",
 		"submit": "Registrieren",
-		"success": "Konto erstellt! Weiterleitung zur Anmeldung…",
 		"have_account": "Bereits ein Konto?"
 	},
 	"profile": {
@@ -62,7 +61,8 @@
 		"password_changed": "Passwort erfolgreich geändert.",
 		"error_wrong_password": "Das aktuelle Passwort ist falsch.",
 		"error_failed": "Ein Fehler ist aufgetreten. Bitte erneut versuchen.",
-		"mfa_active": "Aktive Methode"
+		"mfa_active": "Aktive Methode",
+		"email_added": "Bestätigungs-E-Mail gesendet. Die Adresse wird nach Bestätigung aktiv."
 	},
 	"mfa": {
 		"step_title": "Zwei-Faktor-Authentifizierung",
@@ -73,7 +73,10 @@
 		"submit": "Bestätigen",
 		"back": "← Zurück zur Anmeldung",
 		"error_invalid": "Ungültiger oder abgelaufener Code.",
-		"error_unexpected": "Ein Fehler ist aufgetreten. Bitte erneut versuchen."
+		"error_unexpected": "Ein Fehler ist aufgetreten. Bitte erneut versuchen.",
+		"verify_email_hint": "Wir haben einen Code an deine E-Mail-Adresse gesendet. Gib ihn ein, um die Adresse zu bestätigen.",
+		"mfa_hint": "Gib den Code aus deiner Authenticator-App oder einen Recovery-Code ein.",
+		"reauth_hint": "Bitte melde dich erneut an, um fortzufahren."
 	},
 	"totp": {
 		"section": "Zwei-Faktor-Authentifizierung",
@@ -91,7 +94,9 @@
 		"disabled_ok": "TOTP deaktiviert. Sie erhalten wieder Codes per E-Mail.",
 		"error_invalid": "Ungültiger Code. Bitte versuchen Sie es erneut.",
 		"error_failed": "Ein Fehler ist aufgetreten.",
-		"confirm_disable": "TOTP wirklich deaktivieren? Sie erhalten danach Codes per E-Mail."
+		"confirm_disable": "TOTP wirklich deaktivieren? Sie erhalten danach Codes per E-Mail.",
+		"recovery_title": "Recovery-Codes",
+		"recovery_hint": "Bewahre diese Codes sicher auf. Sie werden nur einmal angezeigt."
 	},
 	"admin": {
 		"title": "Administration",
@@ -125,14 +130,20 @@
 		"error_load": "Daten konnten nicht geladen werden.",
 		"error_save": "Änderungen konnten nicht gespeichert werden.",
 		"error_create": "Anlegen fehlgeschlagen.",
-		"error_delete": "Löschen fehlgeschlagen.",
-		"mfa_section": "Zwei-Faktor-Authentifizierung",
-		"mfa_method_totp": "Authenticator-App (TOTP)",
-		"mfa_method_email": "E-Mail-Code",
-		"reset_totp": "TOTP zurücksetzen",
-		"resetting_totp": "Wird zurückgesetzt…",
-		"reset_totp_confirm": "TOTP für \"{name}\" wirklich zurücksetzen? Der Benutzer muss sich künftig per E-Mail-Code anmelden.",
-		"reset_totp_ok": "TOTP wurde zurückgesetzt. Der Benutzer erhält ab sofort Codes per E-Mail.",
-		"error_reset_totp": "TOTP konnte nicht zurückgesetzt werden."
+		"error_delete": "Löschen fehlgeschlagen."
+	},
+	"auth_error": {
+		"invalid": "Ungültige Eingabe.",
+		"required": "Dieses Feld ist erforderlich.",
+		"credentials": "Ungültige Zugangsdaten.",
+		"rate_limit": "Zu viele Versuche. Bitte später erneut versuchen.",
+		"code": "Ungültiger oder abgelaufener Code.",
+		"key": "Der Link oder Code ist ungültig oder abgelaufen.",
+		"wrong_password": "Das aktuelle Passwort ist falsch.",
+		"password_weak": "Das Passwort ist zu schwach (mind. 12 Zeichen, nicht zu gebräuchlich).",
+		"email_taken": "Diese E-Mail-Adresse wird bereits verwendet.",
+		"username_taken": "Dieser Benutzername ist bereits vergeben.",
+		"signup_closed": "Die Registrierung ist deaktiviert.",
+		"unexpected": "Ein unerwarteter Fehler ist aufgetreten."
 	}
 }
