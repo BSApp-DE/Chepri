@@ -18,8 +18,8 @@
 	},
 	"login": {
 		"title": "Login",
-		"username": "Username",
-		"username_placeholder": "your_username",
+		"username": "Username or email",
+		"username_placeholder": "username or name@example.com",
 		"password": "Password",
 		"password_placeholder": "••••••••",
 		"error_invalid": "Invalid credentials",
@@ -27,7 +27,11 @@
 		"error_unexpected": "An unexpected error occurred.",
 		"loading": "Logging in…",
 		"submit": "Login",
-		"no_account": "No account yet?"
+		"no_account": "No account yet?",
+		"passkey": "Sign in with passkey",
+		"passkey_failed": "Passkey sign-in failed.",
+		"or": "or",
+		"forgot_password": "Forgot password?"
 	},
 	"register": {
 		"title": "Register",
@@ -79,7 +83,16 @@
 		"error_unexpected": "An error occurred. Please try again.",
 		"verify_email_hint": "We have sent a code to your email address. Enter it to verify your address.",
 		"mfa_hint": "Enter the code from your authenticator app or a recovery code.",
-		"reauth_hint": "Please sign in again to continue."
+		"reauth_hint": "Please sign in again to continue.",
+		"use_passkey": "Use passkey / security key",
+		"use_recovery": "Use a recovery code",
+		"use_totp": "Use authenticator app code",
+		"recovery_hint": "Enter one of your recovery codes. Each code can only be used once.",
+		"recovery_label": "Recovery code",
+		"recovery_placeholder": "xxxx-xxxx",
+		"resend": "Resend code",
+		"resend_in": "Resend in {seconds} s",
+		"resent": "A new code has been sent."
 	},
 	"totp": {
 		"section": "Two-Factor Authentication",
@@ -158,5 +171,17 @@
 	"brand": {
 		"logo_alt": "Chepri logo",
 		"mark_alt": "Chepri"
+	},
+	"reset": {
+		"title": "Reset password",
+		"hint": "Enter your email address. If an account exists, we will send you a reset link.",
+		"submit": "Request link",
+		"sent": "If an account with this address exists, a reset link has been sent.",
+		"back_to_login": "Back to login",
+		"new_title": "Set a new password",
+		"new_password": "New password",
+		"save": "Save password",
+		"done": "Password changed. You can now sign in – the second factor is still required.",
+		"request_new": "Request a new link"
 	}
 }

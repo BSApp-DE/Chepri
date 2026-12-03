@@ -18,8 +18,8 @@
 	},
 	"login": {
 		"title": "Anmelden",
-		"username": "Benutzername",
-		"username_placeholder": "benutzername",
+		"username": "Benutzername oder E-Mail",
+		"username_placeholder": "benutzername oder name@beispiel.de",
 		"password": "Passwort",
 		"error_invalid": "Ungültige Anmeldedaten",
 		"error_failed": "Anmeldung fehlgeschlagen. Bitte erneut versuchen.",
@@ -27,7 +27,11 @@
 		"loading": "Anmelden…",
 		"submit": "Anmelden",
 		"no_account": "Noch kein Konto?",
-		"password_placeholder": "••••••••"
+		"password_placeholder": "••••••••",
+		"passkey": "Mit Passkey anmelden",
+		"passkey_failed": "Anmeldung mit Passkey fehlgeschlagen.",
+		"or": "oder",
+		"forgot_password": "Passwort vergessen?"
 	},
 	"register": {
 		"title": "Registrieren",
@@ -79,7 +83,16 @@
 		"error_unexpected": "Ein Fehler ist aufgetreten. Bitte erneut versuchen.",
 		"verify_email_hint": "Wir haben einen Code an deine E-Mail-Adresse gesendet. Gib ihn ein, um die Adresse zu bestätigen.",
 		"mfa_hint": "Gib den Code aus deiner Authenticator-App oder einen Recovery-Code ein.",
-		"reauth_hint": "Bitte melde dich erneut an, um fortzufahren."
+		"reauth_hint": "Bitte melde dich erneut an, um fortzufahren.",
+		"use_passkey": "Passkey / Sicherheitsschlüssel verwenden",
+		"use_recovery": "Recovery-Code verwenden",
+		"use_totp": "Code aus Authenticator-App verwenden",
+		"recovery_hint": "Gib einen deiner Recovery-Codes ein. Jeder Code ist nur einmal gültig.",
+		"recovery_label": "Recovery-Code",
+		"recovery_placeholder": "xxxx-xxxx",
+		"resend": "Code erneut senden",
+		"resend_in": "Erneut senden in {seconds} s",
+		"resent": "Ein neuer Code wurde gesendet."
 	},
 	"totp": {
 		"section": "Zwei-Faktor-Authentifizierung",
@@ -158,5 +171,17 @@
 	"brand": {
 		"logo_alt": "Chepri-Logo",
 		"mark_alt": "Chepri"
+	},
+	"reset": {
+		"title": "Passwort zurücksetzen",
+		"hint": "Gib deine E-Mail-Adresse ein. Falls ein Konto existiert, senden wir dir einen Link zum Zurücksetzen.",
+		"submit": "Link anfordern",
+		"sent": "Falls ein Konto mit dieser Adresse existiert, wurde ein Link zum Zurücksetzen gesendet.",
+		"back_to_login": "Zurück zur Anmeldung",
+		"new_title": "Neues Passwort festlegen",
+		"new_password": "Neues Passwort",
+		"save": "Passwort speichern",
+		"done": "Passwort geändert. Du kannst dich jetzt anmelden – der zweite Faktor bleibt erforderlich.",
+		"request_new": "Neuen Link anfordern"
 	}
 }

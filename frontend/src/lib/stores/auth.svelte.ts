@@ -21,6 +21,8 @@ class AuthStore {
 	initialized = $state(false);
 	loading = $state(false);
 	pendingFlow = $state<PendingFlow | null>(null);
+	/** Authenticator types usable in the pending `mfa_authenticate` stage (totp, recovery_codes, webauthn). */
+	mfaTypes = $state<string[]>([]);
 
 	get isAuthenticated() {
 		return this.user !== null;
@@ -60,6 +62,7 @@ class AuthStore {
 		switch (result.kind) {
 			case 'authenticated':
 				this.pendingFlow = null;
+				this.mfaTypes = [];
 				this.user = await authApi.me();
 				break;
 			case 'pending':
@@ -67,11 +70,14 @@ class AuthStore {
 				this.pendingFlow = HANDLED.has(result.pending?.id ?? '')
 					? (result.pending!.id as PendingFlow)
 					: null;
+				this.mfaTypes =
+					result.pending?.id === 'mfa_authenticate' ? (result.pending.types ?? []) : [];
 				break;
 			case 'unauthenticated':
 			case 'gone':
 				this.user = null;
 				this.pendingFlow = null;
+				this.mfaTypes = [];
 				break;
 		}
 		return result;
@@ -88,6 +94,25 @@ class AuthStore {
 
 	login(username: string, password: string) {
 		return this.run(() => allauth.login({ username, password }));
+	}
+
+	/** Passwordless login with an already obtained WebAuthn credential (passkey). */
+	loginWithPasskey(credential: unknown) {
+		return this.run(() => allauth.webauthnLogin(credential));
+	}
+
+	/** WebAuthn as 2nd factor while `mfa_authenticate` is pending. */
+	submitWebauthn(credential: unknown) {
+		return this.run(() => allauth.webauthnAuthenticate(credential));
+	}
+
+	/** Send a fresh e-mail code (allauth rate-limits this). */
+	resendCode() {
+		return this.run(() =>
+			this.pendingFlow === 'verify_email'
+				? allauth.resendEmailVerification()
+				: allauth.resendLoginCode()
+		);
 	}
 
 	signup(username: string, email: string, password: string) {
@@ -120,6 +145,7 @@ class AuthStore {
 		} finally {
 			this.user = null;
 			this.pendingFlow = null;
+			this.mfaTypes = [];
 		}
 	}
 }

@@ -92,11 +92,13 @@ function interpret<D>(status: number, body: unknown): AuthResult<D> {
 async function call<D = unknown>(
 	method: string,
 	path: string,
-	body?: unknown
+	body?: unknown,
+	headers?: Record<string, string>
 ): Promise<AuthResult<D>> {
 	const { status, data } = await rawRequest(`${BASE}${path}`, {
 		method,
-		body: body === undefined ? undefined : JSON.stringify(body)
+		body: body === undefined ? undefined : JSON.stringify(body),
+		headers
 	});
 	return interpret<D>(status, data);
 }
@@ -139,10 +141,16 @@ export const allauth = {
 	verifyEmail: (key: string) => call('POST', '/auth/email/verify', { key }),
 	mfaAuthenticate: (code: string) => call('POST', '/auth/2fa/authenticate', { code }),
 	confirmLoginCode: (code: string) => call('POST', '/auth/code/confirm', { code }),
+	resendLoginCode: () => call('POST', '/auth/code/resend'),
+	resendEmailVerification: () => call('POST', '/auth/email/verify/resend'),
 	reauthenticate: (password: string) => call('POST', '/auth/reauthenticate', { password }),
 
 	// WebAuthn
-	webauthnLoginOptions: () => call('GET', '/auth/webauthn/authenticate'),
+	/** Options for passwordless (passkey) login. */
+	webauthnLoginOptions: () => call<{ request_options: unknown }>('GET', '/auth/webauthn/login'),
+	/** Options for WebAuthn as 2nd factor in the pending `mfa_authenticate` stage. */
+	webauthnAuthenticateOptions: () =>
+		call<{ request_options: unknown }>('GET', '/auth/webauthn/authenticate'),
 	webauthnLogin: (credential: unknown) => call('POST', '/auth/webauthn/login', { credential }),
 	webauthnAuthenticate: (credential: unknown) =>
 		call('POST', '/auth/webauthn/authenticate', { credential }),
@@ -152,6 +160,9 @@ export const allauth = {
 
 	// Password
 	requestPasswordReset: (email: string) => call('POST', '/auth/password/request', { email }),
+	/** Validate a reset key from the e-mail link before showing the form. */
+	validateResetKey: (key: string) =>
+		call('GET', '/auth/password/reset', undefined, { 'X-Password-Reset-Key': key }),
 	resetPassword: (key: string, password: string) =>
 		call('POST', '/auth/password/reset', { key, password }),
 	changePassword: (current_password: string, new_password: string) =>

@@ -1,36 +1,67 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
+	import { onDestroy, onMount } from 'svelte';
+	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte';
 	import { appConfig } from '#lib/stores/config.svelte';
-	import { goto } from '$app/navigation';
-	import { errorKey as mapErrorKey, type AuthResult } from '#lib/api/allauth';
-	import { Alert, Button, Form, Spinner } from '@sveltestrap/sveltestrap';
+	import { allauth } from '#lib/api/allauth';
+	import { Alert, Button, Form, Icon, Spinner } from '@sveltestrap/sveltestrap';
 	import AuthCard from '#lib/components/AuthCard.svelte';
 	import FormField from '#lib/components/FormField.svelte';
+	import { nextTarget, loginStep } from '#lib/utils/next';
+	import { failureKey } from '#lib/utils/authResult';
+	import { conditionalUiSupported, getAssertion, webauthnSupported } from '#lib/utils/webauthn';
 
 	let username = $state('');
 	let password = $state('');
-	let pin = $state('');
 	let errorKey = $state<string | null>(null);
+	let passkeyBusy = $state(false);
+	const passkeyAvailable = webauthnSupported();
+	let conditionalAbort: AbortController | null = null;
 
-	const stepHint = $derived(
-		auth.pendingFlow === 'login_by_code'
-			? 'mfa.email_hint'
-			: auth.pendingFlow === 'verify_email'
-				? 'mfa.verify_email_hint'
-				: 'mfa.mfa_hint'
-	);
-
+	// Authenticated → continue to the (validated) target; pending → matching step page.
 	$effect(() => {
-		if (auth.initialized && auth.isAuthenticated) goto('/');
+		if (!auth.initialized) return;
+		if (auth.isAuthenticated) goto(nextTarget(page.url), { replaceState: true });
+		else if (auth.pendingFlow === 'mfa_authenticate') goto(loginStep('/login/mfa', page.url));
+		else if (auth.pendingFlow === 'login_by_code' || auth.pendingFlow === 'verify_email')
+			goto(loginStep('/login/code', page.url));
 	});
 
-	function failure(result: AuthResult): string | null {
-		if (result.kind === 'invalid' || result.kind === 'forbidden') {
-			return mapErrorKey(result.errors) ?? 'auth_error.invalid';
+	async function passkeyLogin(conditional: boolean, signal?: AbortSignal) {
+		const options = await allauth.webauthnLoginOptions();
+		if (options.kind !== 'ok') throw new Error('options');
+		const credential = await getAssertion(options.data.request_options, { conditional, signal });
+		if (!credential) return;
+		const result = await auth.loginWithPasskey(credential);
+		errorKey = failureKey(result);
+	}
+
+	onMount(async () => {
+		if (!(await conditionalUiSupported())) return;
+		conditionalAbort = new AbortController();
+		try {
+			await passkeyLogin(true, conditionalAbort.signal);
+		} catch {
+			// conditional UI is best effort; the explicit button stays available
 		}
-		if (result.kind === 'error') return 'auth_error.unexpected';
-		return null;
+	});
+
+	onDestroy(() => conditionalAbort?.abort());
+
+	async function handlePasskey() {
+		errorKey = null;
+		conditionalAbort?.abort();
+		conditionalAbort = null;
+		passkeyBusy = true;
+		try {
+			await passkeyLogin(false);
+		} catch {
+			errorKey = 'login.passkey_failed';
+		} finally {
+			passkeyBusy = false;
+		}
 	}
 
 	async function handleCredentials(e: Event) {
@@ -38,105 +69,80 @@
 		errorKey = null;
 		try {
 			const result = await auth.login(username, password);
-			errorKey = failure(result);
-			// 'pending' → auth.pendingFlow switches the UI to the next step
-			// 'authenticated' → the effect above redirects
+			errorKey = failureKey(result);
 			if (result.kind === 'unauthenticated') errorKey = 'auth_error.unexpected';
 		} catch {
 			errorKey = 'auth_error.unexpected';
 		}
-	}
-
-	async function handleCode(e: Event) {
-		e.preventDefault();
-		errorKey = null;
-		try {
-			const result = await auth.submitCode(pin);
-			errorKey = failure(result);
-			pin = '';
-		} catch {
-			errorKey = 'auth_error.unexpected';
-			pin = '';
-		}
-	}
-
-	async function cancelStep() {
-		await auth.logout();
-		pin = '';
-		errorKey = null;
+		password = '';
 	}
 </script>
 
-{#if auth.pendingFlow === 'login_by_code' || auth.pendingFlow === 'mfa_authenticate' || auth.pendingFlow === 'verify_email'}
-	<AuthCard title={$_('mfa.step_title')}>
-		<p class="text-muted small mb-3">
-			{$_(stepHint)}
-		</p>
-		<Form onsubmit={handleCode}>
-			<FormField
-				id="pin"
-				label={$_('mfa.pin_label')}
-				bind:value={pin}
-				placeholder={$_('mfa.pin_placeholder')}
-				required
-				autocomplete="one-time-code"
-				icon="shield-lock"
-			/>
-			{#if errorKey}
-				<Alert color="danger" class="py-2 mb-3">{$_(errorKey)}</Alert>
+<AuthCard title={$_('login.title')}>
+	{#if passkeyAvailable}
+		<Button
+			type="button"
+			color="primary"
+			class="w-100 mb-3"
+			disabled={auth.loading || passkeyBusy}
+			onclick={handlePasskey}
+		>
+			{#if passkeyBusy}
+				<Spinner size="sm" class="me-2" />{$_('login.loading')}
+			{:else}
+				<Icon name="key" class="me-2" />{$_('login.passkey')}
 			{/if}
-			<Button type="submit" color="primary" class="w-100 mt-1" disabled={auth.loading}>
-				{#if auth.loading}
-					<Spinner size="sm" class="me-2" />{$_('login.loading')}
-				{:else}
-					{$_('mfa.submit')}
-				{/if}
-			</Button>
-		</Form>
-		<p class="text-center text-muted small mt-3 mb-0">
-			<button type="button" class="btn btn-link btn-sm p-0 text-muted" onclick={cancelStep}>
-				{$_('mfa.back')}
-			</button>
-		</p>
-	</AuthCard>
-{:else}
-	<AuthCard title={$_('login.title')}>
-		<Form onsubmit={handleCredentials}>
-			<FormField
-				id="username"
-				label={$_('login.username')}
-				bind:value={username}
-				placeholder={$_('login.username_placeholder')}
-				required
-				autocomplete="username"
-				icon="person"
-			/>
-			<FormField
-				id="password"
-				label={$_('login.password')}
-				type="password"
-				bind:value={password}
-				placeholder={$_('login.password_placeholder')}
-				required
-				autocomplete="current-password"
-				icon="lock"
-			/>
-			{#if errorKey}
-				<Alert color="danger" class="py-2 mb-3">{$_(errorKey)}</Alert>
-			{/if}
-			<Button type="submit" color="primary" class="w-100 mt-1" disabled={auth.loading}>
-				{#if auth.loading}
-					<Spinner size="sm" class="me-2" />{$_('login.loading')}
-				{:else}
-					{$_('login.submit')}
-				{/if}
-			</Button>
-		</Form>
-		{#if appConfig.allowRegistration}
-			<p class="text-center text-muted small mt-3 mb-0">
-				{$_('login.no_account')}
-				<a href="/register" class="text-decoration-none">{$_('nav.register')}</a>
-			</p>
+		</Button>
+		<div class="d-flex align-items-center text-muted small mb-3">
+			<hr class="flex-grow-1 m-0" />
+			<span class="px-2">{$_('login.or')}</span>
+			<hr class="flex-grow-1 m-0" />
+		</div>
+	{/if}
+	<Form onsubmit={handleCredentials}>
+		<FormField
+			id="username"
+			label={$_('login.username')}
+			bind:value={username}
+			placeholder={$_('login.username_placeholder')}
+			required
+			autocomplete="username webauthn"
+			icon="person"
+		/>
+		<FormField
+			id="password"
+			label={$_('login.password')}
+			type="password"
+			bind:value={password}
+			placeholder={$_('login.password_placeholder')}
+			required
+			autocomplete="current-password"
+			icon="lock"
+		/>
+		{#if errorKey}
+			<Alert color="danger" class="py-2 mb-3">{$_(errorKey)}</Alert>
 		{/if}
-	</AuthCard>
-{/if}
+		<Button
+			type="submit"
+			color="primary"
+			outline={passkeyAvailable}
+			class="w-100 mt-1"
+			disabled={auth.loading}
+		>
+			{#if auth.loading}
+				<Spinner size="sm" class="me-2" />{$_('login.loading')}
+			{:else}
+				{$_('login.submit')}
+			{/if}
+		</Button>
+	</Form>
+	<p class="text-center small mt-3 mb-0">
+		<a href="/reset-password" class="text-decoration-none">{$_('login.forgot_password')}</a>
+	</p>
+	{#if appConfig.allowRegistration}
+		<p class="text-center text-muted small mt-2 mb-0">
+			{$_('login.no_account')}
+			<a href="/register" class="text-decoration-none">{$_('nav.register')}</a>
+		</p>
+	{/if}
+</AuthCard>
