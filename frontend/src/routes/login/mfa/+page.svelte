@@ -6,7 +6,7 @@
 	import { allauth } from '#lib/api/allauth';
 	import { Alert, Button, Form, Icon, Spinner } from '@sveltestrap/sveltestrap';
 	import AuthCard from '#lib/components/AuthCard.svelte';
-	import FormField from '#lib/components/FormField.svelte';
+	import CodeInput from '#lib/components/CodeInput.svelte';
 	import { nextTarget } from '#lib/utils/next';
 	import { failureKey } from '#lib/utils/authResult';
 	import { getAssertion, webauthnSupported } from '#lib/utils/webauthn';
@@ -83,19 +83,25 @@
 	{#if hasCode}
 		<p class="text-muted small mb-3">{$_(recovery ? 'mfa.recovery_hint' : 'mfa.totp_hint')}</p>
 		<Form onsubmit={handleCode}>
-			<FormField
-				id="code"
-				label={$_(recovery ? 'mfa.recovery_label' : 'mfa.pin_label')}
-				bind:value={code}
-				placeholder={recovery ? $_('mfa.recovery_placeholder') : $_('mfa.pin_placeholder')}
-				required
-				autocomplete="one-time-code"
-				icon="shield-lock"
-			/>
+			{#key recovery}
+				<CodeInput
+					autofocus
+					id="code"
+					label={$_(recovery ? 'mfa.recovery_label' : 'mfa.totp_label')}
+					bind:value={code}
+					length={recovery ? 8 : 6}
+					mode="numeric"
+				/>
+			{/key}
 			{#if errorKey}
 				<Alert color="danger" class="py-2 mb-3">{$_(errorKey)}</Alert>
 			{/if}
-			<Button type="submit" color="primary" class="w-100 mt-1" disabled={auth.loading}>
+			<Button
+				type="submit"
+				color="primary"
+				class="w-100 mt-1"
+				disabled={auth.loading || code.length < (recovery ? 8 : 6)}
+			>
 				{#if auth.loading}
 					<Spinner size="sm" class="me-2" />{$_('login.loading')}
 				{:else}

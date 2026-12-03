@@ -6,7 +6,7 @@
 	import { auth } from '#lib/stores/auth.svelte';
 	import { Alert, Button, Form, Spinner } from '@sveltestrap/sveltestrap';
 	import AuthCard from '#lib/components/AuthCard.svelte';
-	import FormField from '#lib/components/FormField.svelte';
+	import CodeInput from '#lib/components/CodeInput.svelte';
 	import { nextTarget } from '#lib/utils/next';
 	import { failureKey } from '#lib/utils/authResult';
 
@@ -72,14 +72,14 @@
 <AuthCard title={$_('mfa.step_title')}>
 	<p class="text-muted small mb-3">{$_(hint)}</p>
 	<Form onsubmit={handleCode}>
-		<FormField
+		<CodeInput
+			autofocus
 			id="pin"
-			label={$_('mfa.pin_label')}
+			label={$_('mfa.email_code_label')}
 			bind:value={pin}
-			placeholder={$_('mfa.pin_placeholder')}
-			required
-			autocomplete="one-time-code"
-			icon="shield-lock"
+			length={8}
+			groupSize={4}
+			mode="alpha"
 		/>
 		{#if errorKey}
 			<Alert color="danger" class="py-2 mb-3">{$_(errorKey)}</Alert>
@@ -87,7 +87,12 @@
 		{#if infoKey}
 			<Alert color="success" class="py-2 mb-3">{$_(infoKey)}</Alert>
 		{/if}
-		<Button type="submit" color="primary" class="w-100 mt-1" disabled={auth.loading}>
+		<Button
+			type="submit"
+			color="primary"
+			class="w-100 mt-1"
+			disabled={auth.loading || pin.length < 8}
+		>
 			{#if auth.loading}
 				<Spinner size="sm" class="me-2" />{$_('login.loading')}
 			{:else}

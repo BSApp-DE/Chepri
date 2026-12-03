@@ -73,26 +73,28 @@
 	},
 	"mfa": {
 		"step_title": "Zwei-Faktor-Authentifizierung",
-		"email_hint": "Wir haben einen 6-stelligen Code an Ihre E-Mail-Adresse gesendet.",
-		"totp_hint": "Geben Sie den Code aus Ihrer Authenticator-App ein.",
+		"email_hint": "Wir haben einen Code per E-Mail gesendet: 8 Buchstaben im Format XXXX-XXXX. Gib ihn hier ein.",
+		"totp_hint": "Gib den 6-stelligen Code aus deiner Authenticator-App ein.",
 		"pin_label": "Code",
 		"pin_placeholder": "000000",
 		"submit": "Bestätigen",
 		"back": "← Zurück zur Anmeldung",
 		"error_invalid": "Ungültiger oder abgelaufener Code.",
 		"error_unexpected": "Ein Fehler ist aufgetreten. Bitte erneut versuchen.",
-		"verify_email_hint": "Wir haben einen Code an deine E-Mail-Adresse gesendet. Gib ihn ein, um die Adresse zu bestätigen.",
+		"verify_email_hint": "Wir haben einen Code per E-Mail gesendet (8 Buchstaben, Format XXXX-XXXX). Gib ihn ein, um deine Adresse zu bestätigen.",
 		"mfa_hint": "Gib den Code aus deiner Authenticator-App oder einen Recovery-Code ein.",
 		"reauth_hint": "Bitte melde dich erneut an, um fortzufahren.",
 		"use_passkey": "Passkey / Sicherheitsschlüssel verwenden",
 		"use_recovery": "Recovery-Code verwenden",
 		"use_totp": "Code aus Authenticator-App verwenden",
-		"recovery_hint": "Gib einen deiner Recovery-Codes ein. Jeder Code ist nur einmal gültig.",
-		"recovery_label": "Recovery-Code",
+		"recovery_hint": "Gib einen deiner Recovery-Codes ein (8 Ziffern). Jeder Code ist nur einmal gültig.",
+		"recovery_label": "Recovery-Code (8 Ziffern)",
 		"recovery_placeholder": "xxxx-xxxx",
 		"resend": "Code erneut senden",
 		"resend_in": "Erneut senden in {seconds} s",
-		"resent": "Ein neuer Code wurde gesendet."
+		"resent": "Ein neuer Code wurde gesendet.",
+		"email_code_label": "E-Mail-Code (8 Buchstaben)",
+		"totp_label": "Authenticator-Code (6 Ziffern)"
 	},
 	"totp": {
 		"section": "Zwei-Faktor-Authentifizierung",
@@ -183,5 +185,8 @@
 		"save": "Passwort speichern",
 		"done": "Passwort geändert. Du kannst dich jetzt anmelden – der zweite Faktor bleibt erforderlich.",
 		"request_new": "Neuen Link anfordern"
+	},
+	"code": {
+		"box_label": "Zeichen {index} von {total}"
 	}
 }

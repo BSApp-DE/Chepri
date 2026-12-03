@@ -73,26 +73,28 @@
 	},
 	"mfa": {
 		"step_title": "Two-Factor Authentication",
-		"email_hint": "We have sent a 6-digit code to your email address.",
-		"totp_hint": "Enter the code from your authenticator app.",
+		"email_hint": "We have sent a code by email: 8 letters in the format XXXX-XXXX. Enter it here.",
+		"totp_hint": "Enter the 6-digit code from your authenticator app.",
 		"pin_label": "Code",
 		"pin_placeholder": "000000",
 		"submit": "Confirm",
 		"back": "← Back to login",
 		"error_invalid": "Invalid or expired code.",
 		"error_unexpected": "An error occurred. Please try again.",
-		"verify_email_hint": "We have sent a code to your email address. Enter it to verify your address.",
+		"verify_email_hint": "We have sent a code by email (8 letters, format XXXX-XXXX). Enter it to verify your address.",
 		"mfa_hint": "Enter the code from your authenticator app or a recovery code.",
 		"reauth_hint": "Please sign in again to continue.",
 		"use_passkey": "Use passkey / security key",
 		"use_recovery": "Use a recovery code",
 		"use_totp": "Use authenticator app code",
-		"recovery_hint": "Enter one of your recovery codes. Each code can only be used once.",
-		"recovery_label": "Recovery code",
+		"recovery_hint": "Enter one of your recovery codes (8 digits). Each code can only be used once.",
+		"recovery_label": "Recovery code (8 digits)",
 		"recovery_placeholder": "xxxx-xxxx",
 		"resend": "Resend code",
 		"resend_in": "Resend in {seconds} s",
-		"resent": "A new code has been sent."
+		"resent": "A new code has been sent.",
+		"email_code_label": "Email code (8 letters)",
+		"totp_label": "Authenticator code (6 digits)"
 	},
 	"totp": {
 		"section": "Two-Factor Authentication",
@@ -183,5 +185,8 @@
 		"save": "Save password",
 		"done": "Password changed. You can now sign in – the second factor is still required.",
 		"request_new": "Request a new link"
+	},
+	"code": {
+		"box_label": "Character {index} of {total}"
 	}
 }
