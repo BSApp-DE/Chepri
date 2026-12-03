@@ -303,8 +303,9 @@
 							<img src={totpQrDataUrl} alt={$_('totp.qr_alt')} class="mb-3 d-block" />
 						{/if}
 						<p class="small text-muted mb-1">{$_('totp.secret_label')}</p>
-						<code class="d-block mb-3 p-2 bg-light rounded small user-select-all">{totpSecret}</code
-						>
+						<!-- prettier-ignore: no whitespace inside, the secret is copied via user-select-all -->
+						<!-- prettier-ignore -->
+						<code class="d-block mb-3 p-2 bg-light rounded small user-select-all">{totpSecret}</code>
 
 						<Form onsubmit={confirmTotp}>
 							<FormField

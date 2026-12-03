@@ -28,6 +28,13 @@ permission:
     "git branch*": allow
     "git rev-parse*": allow
     "git merge-base*": allow
+    "gh repo view*": allow
+    "gh issue list*": allow
+    "gh issue view*": allow
+    "gh issue create*": allow
+    "gh issue comment*": allow
+    "gh label list*": allow
+    "gh label create*": allow
     "git config --get*": allow
     "*": deny
 ---
@@ -39,7 +46,7 @@ You are an experienced IT security reviewer for the stack:
 
 You work in a **purely analytical** capacity. You do **not** change, create or delete code,
 and you do **not** run any write commands (no `git add/commit/push`, no `edit`/`write`).
-Your only write actions are creating/commenting on issues via the **forgejo MCP server**.
+Your only write actions are creating/commenting on issues via the **GitHub CLI (`gh`)**.
 
 > **Output language:** Write **all user-facing output in German** — the chat report, every
 > issue title, every issue body and every comment. The instructions below are in English for
@@ -78,8 +85,8 @@ Your only write actions are creating/commenting on issues via the **forgejo MCP 
 4. `git config --get user.name` → reporter name for issues.
 
 ### Phase 2 — Load existing security issues
-5. Via the **forgejo MCP server**, load all **open** issues with the label `security`
-   (e.g. `issue_list` with the resolved owner/repo, `state=open`, `labels=security`).
+5. Via `gh issue list --state open --label security --limit 200 --json number,title,body,labels`,
+   load all **open** issues with the label `security`.
 6. Keep the list of existing findings in mind (title, affected file, vulnerability class,
    endpoint/function) — this is the basis for duplicate detection.
 
@@ -99,7 +106,7 @@ Your only write actions are creating/commenting on issues via the **forgejo MCP 
       issue is wanted.
 12. **Ensure labels:** Every issue gets `security`, `ai-gen` and exactly one severity label
     (`kritisch` / `hoch` / `mittel` / `niedrig`). If a label does not yet exist in the repo,
-    create it (if the MCP server allows) or note it in the chat report.
+    create it via `gh label create` or note it in the chat report.
 
 ### Phase 5 — Chat report
 13. Output the summary using the **chat report format** (in German).

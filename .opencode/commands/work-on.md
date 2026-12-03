@@ -12,8 +12,9 @@ Ich möchte an Issue #$ISSUE_NUMBER arbeiten. Führe folgenden Ablauf durch:
 
 ## Phase 1 — Issue laden
 
-1. `git remote get-url origin` → Repo-Owner und Repo-Name ermitteln
-2. Über den forgejo MCP-Server: Issue #$ISSUE_NUMBER vollständig laden
+1. `gh repo view --json nameWithOwner -q .nameWithOwner` → Repository ermitteln
+2. Mit `gh issue view $ISSUE_NUMBER --comments --json number,title,body,labels,assignees,state,comments`:
+   Issue #$ISSUE_NUMBER vollständig laden
    - Titel, Beschreibung, alle Kommentare, Labels, zugewiesene Person
 3. Alle vorhandenen Kommentare lesen — besonders auf bereits diskutierte
    Lösungsansätze oder Hinweise achten
@@ -72,7 +73,7 @@ Ich möchte an Issue #$ISSUE_NUMBER arbeiten. Führe folgenden Ablauf durch:
 
 ## Phase 4 — "In Arbeit"-Kommentar ins Ticket schreiben
 
-9. Über den forgejo MCP-Server folgenden Kommentar zu Issue #$ISSUE_NUMBER hinzufügen:
+9. Mit `gh issue comment $ISSUE_NUMBER --body-file <datei>` folgenden Kommentar zu Issue #$ISSUE_NUMBER hinzufügen:
 
 ```
 ## 🚧 In Bearbeitung
@@ -108,13 +109,16 @@ Erst nach ausdrücklicher Bestätigung mit der Implementierung beginnen.
 11. Plan schrittweise umsetzen
 12. Nach jedem größeren Teilschritt kurz im Chat bestätigen was erledigt wurde
 13. Tests ausführen: `!python manage.py test` und/oder `!npm run check`
+13a. **`README.md` aktualisieren** — jede Umsetzung prüft und pflegt die README
+     (Features, Setup, Env-Variablen, Befehle, Projektstruktur). Ebenso `CLAUDE.md`/`AGENTS.md`
+     und bei fachlichen Änderungen `fachlichkeit.md`.
 
 ---
 
 ## Phase 7 — Abschluss-Kommentar ins Ticket
 
 14. Nach erfolgreicher Implementierung und bestandenen Tests über den
-    forgejo MCP-Server folgenden Kommentar zu Issue #$ISSUE_NUMBER hinzufügen:
+    `gh issue comment $ISSUE_NUMBER --body-file <datei>` folgenden Kommentar zu Issue #$ISSUE_NUMBER hinzufügen:
 
 ```
 ## ✅ Implementierung abgeschlossen
@@ -136,6 +140,8 @@ Erst nach ausdrücklicher Bestätigung mit der Implementierung beginnen.
 *Dieser Kommentar wurde automatisch von OpenCode erstellt.*
 ```
 
-15. Im Chat abschließend melden:
-"Implementierung abgeschlossen. Kommentar in Issue #$ISSUE_NUMBER hinterlegt.
-Bitte das Ticket manuell auf 'In Review' / 'Closed' setzen wenn der PR gemergt ist."
+15. Label setzen: `gh issue edit $ISSUE_NUMBER --add-label "IN REVIEW"`
+    (Ticket bleibt offen; geschlossen wird erst nach Review/Merge durch den Nutzer.)
+
+16. Im Chat abschließend melden:
+"Implementierung abgeschlossen. Kommentar in Issue #$ISSUE_NUMBER hinterlegt und Label `IN REVIEW` gesetzt."

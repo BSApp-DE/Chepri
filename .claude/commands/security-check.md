@@ -11,6 +11,6 @@ ermittelt selbstständig:
 - alle uncommitted Änderungen
 
 und erstellt anschließend den vollständigen Sicherheitsbericht im vorgegebenen Format,
-inkl. Issue-Erstellung/-Kommentierung auf Codeberg bei KRITISCH/HOCH-Funden.
+inkl. Issue-Erstellung/-Kommentierung auf GitHub (via `gh`) bei KRITISCH/HOCH-Funden.
 
 Gib den Bericht des Subagenten anschließend vollständig an den Nutzer weiter.

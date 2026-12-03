@@ -55,8 +55,8 @@ WebAppTemplate/
 ## Schnellstart
 
 ### Voraussetzungen
-- Python 3.14+
-- Node.js 24+
+- Python 3.15+
+- Node.js 26+ (LTS)
 
 ### Backend starten
 
