@@ -42,6 +42,7 @@ API docs (Swagger UI): `http://localhost:8000/api/docs`
 - `backend/backend/` — project config: `settings.py`, `urls.py` (routes `/api/` and `/admin/`)
 - `backend/api.py` — central `NinjaExtraAPI` instance; registers JWT controller and all app controllers here
 - `backend/accounts/` — auth module: `api.py` (AuthController with `/auth/register`, `/auth/me`, `/auth/profile`, `/auth/change-password`), `schemas.py` (Pydantic: RegisterSchema, UserSchema)
+- `backend/users/` — custom `User` model (UUID `sub`, profile fields), avatar upload/serving
 - `backend/user_management/` — user/group management: `api.py` (UserController at `/users`, GroupController at `/groups`), `schemas.py`
 
 **New Django app convention:** When adding a new top-level `/api/` resource, create a new Django app (`__init__.py`, `schemas.py`, `api.py`), register its controller in `backend/api.py`. `apps.py` is optional — only needed for signals or custom `ready()` hooks.
@@ -87,6 +88,7 @@ Copy `.env.example` to `.env` in the repo root. Key variables:
 - `ENABLE_DJANGO_ADMIN` — mounts `/django-admin/` only if `True` (default `False` → 404)
 - `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` — strictly from env, no wildcard defaults
 - `SECURE_SSL_REDIRECT` (default `True`), `SECURE_PROXY_SSL_HEADER` (e.g. `HTTP_X_FORWARDED_PROTO,https`) — only active when `DEBUG=False`
+- `MEDIA_ROOT` — avatar storage (default `backend/media`, outside static root)
 - `CORS_ALLOWED_ORIGINS` — add frontend origin in production
 
 In Docker the frontend API URL is hardcoded to `/api` (same origin); the Vite dev server proxies `/api` → `http://localhost:8000` locally so no env var is needed in dev either.
@@ -277,6 +279,17 @@ lieber nachfragen als eine unsichere Implementierung vorschlagen.
 - **Passwörter** nur mit Django's `make_password` / `check_password` — niemals selbst hashen
 
 Nach jeder Implementierung: Rufe den @security Subagenten auf um die Änderungen zu prüfen.
+
+## Custom User-Modell & Avatar (Issue #2)
+
+- `AUTH_USER_MODEL = 'users.User'` (`backend/users/`, `AbstractUser`). Immer `get_user_model()` bzw. `settings.AUTH_USER_MODEL` verwenden, nie `django.contrib.auth.models.User`.
+- Felder: `sub` (UUID, unveränderlich, `editable=False`, OIDC-`sub`, in keinem Schema änderbar), `display_name`, `locale` (`de`/`en`), `avatar`, plus `first_name`/`last_name`/`email`.
+- E-Mail ist case-insensitiv eindeutig (`UniqueConstraint(Lower('email'))`, leere E-Mails ausgenommen); Code prüft mit `email__iexact`.
+- Migrationen wurden bei Einführung neu aufgesetzt; ein bestehendes Dev-`db.sqlite3` muss gelöscht werden.
+- `/api/auth/me` liefert `sub`, Profilfelder und `avatar_url`.
+- **Avatar:** `POST`/`DELETE /api/me/avatar` (JWT), `GET /api/users/{sub}/avatar` (öffentlich). Regeln (`users/avatar.py`): max. 2 MB (Middleware prüft `Content-Length` vorab, danach begrenztes Lesen), Typ per Inhalt (Pillow `verify()`), nur JPEG/PNG/WebP (kein SVG/GIF/animiert), max. 4096×4096 (`MAX_IMAGE_PIXELS`), Re-Encode zu 256×256-WebP (Center-Crop) ohne Metadaten, zufälliger Dateiname `uuid4().hex.webp`. Auslieferung nur über die View mit `image/webp`, `nosniff`, `inline`, Cache-Header.
+- `MEDIA_ROOT` (Env `MEDIA_ROOT`, Default `backend/media`) liegt außerhalb von Static-/Whitenoise-Root; in Docker auf ein Volume legen.
+- Tests: `DEBUG=True python manage.py test users`
 
 ## Branch-Workflow
 

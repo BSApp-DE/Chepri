@@ -12,7 +12,8 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 |---|---|
 | ✅ | Zweistufiger Login (Passwort + E-Mail-PIN/TOTP), Benutzer-/Rollenverwaltung |
 | ✅ | Security-Baseline: Argon2, CSP, HSTS u.a. Header, gehärtete Cookies, Django-Admin standardmäßig aus |
-| 🛣️ | Roadmap: allauth-Integration, UUID-User-Modell, Passkeys, OIDC-Provider, App-Portal, Audit-Log … |
+| ✅ | Eigenes User-Modell: UUID-`sub`, Profilfelder (Anzeigename, Sprache), sicherer Avatar-Upload (WebP 256×256, ohne Metadaten) |
+| 🛣️ | Roadmap: allauth-Integration, Passkeys, OIDC-Provider, App-Portal, Audit-Log … |
 
 Roadmap und offene Tickets: [GitHub Issues](https://github.com/BSApp-DE/Chepri/issues).
 
@@ -29,6 +30,7 @@ Chepri/
 ├── backend/
 │   ├── backend/        # settings.py, urls.py, middleware.py (Permissions-Policy), tests.py
 │   ├── accounts/       # Auth, MFA
+│   ├── users/          # User-Modell (UUID-sub), Avatar
 │   └── user_management/# Benutzer & Gruppen
 ├── frontend/           # SvelteKit-SPA (src/routes, src/lib)
 ├── Dockerfile, docker-compose.yml, entrypoint.sh
@@ -83,6 +85,7 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 | `SECURE_SSL_REDIRECT` | `True` | Nur bei `DEBUG=False`; hinter TLS-Proxy ggf. `False` |
 | `SECURE_PROXY_SSL_HEADER` | leer | z.B. `HTTP_X_FORWARDED_PROTO,https` (nur hinter vertrauenswürdigem Proxy) |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | siehe `.env.example` | SMTP |
+| `MEDIA_ROOT` | `backend/media` | Speicherort der Avatare (außerhalb des Static-Roots; in Docker als Volume mounten) |
 | `DEFAULT_FROM_EMAIL` | `noreply@chepri.local` | Absender |
 | `MFA_APP_NAME` | `Chepri` | Name in der Authenticator-App |
 
@@ -92,6 +95,7 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 - Cookies: `chepri_session` (HttpOnly, SameSite=Lax), `chepri_csrftoken` (JS-lesbar für die SPA); in Produktion `Secure`.
 - Header in Produktion: CSP (ohne `unsafe-inline`; Inline-Script des SPA per Hash), HSTS, `nosniff`, Referrer-Policy, `X-Frame-Options: DENY`, COOP `same-origin`, Permissions-Policy (WebAuthn bleibt erlaubt).
 - Django-Admin ist standardmäßig deaktiviert.
+- Avatare: max. 2 MB, Typ per Inhalt geprüft (nur JPEG/PNG/WebP), Re-Encode zu WebP ohne Metadaten, zufällige Dateinamen, Auslieferung nur per API-View mit `nosniff`.
 - `check --deploy` besteht; `security.W021` (HSTS-Preload) ist bewusst silenced, weil Preload praktisch irreversibel ist.
 - **Dieses README wird von jedem Ticket aktualisiert.**
 

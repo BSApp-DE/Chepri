@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     'ninja_extra',
     'ninja_jwt',
     'ninja_jwt.token_blacklist',
+    'users',
     'accounts',
 ]
 
@@ -64,6 +65,7 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.middleware.csp.ContentSecurityPolicyMiddleware',
     'backend.middleware.PermissionsPolicyMiddleware',
+    'backend.middleware.AvatarUploadLimitMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -142,6 +144,14 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 FRONTEND_BUILD_DIR = Path(os.getenv('FRONTEND_BUILD_DIR', str(BASE_DIR.parent / 'frontend' / 'build')))
 WHITENOISE_ROOT = str(FRONTEND_BUILD_DIR)
 WHITENOISE_INDEX_FILE = True
+
+AUTH_USER_MODEL = 'users.User'
+
+# User uploads (avatars): outside STATIC_ROOT and the whitenoise root, served only via the API view
+MEDIA_ROOT = Path(os.getenv('MEDIA_ROOT', str(BASE_DIR / 'media')))
+MEDIA_URL = None
+FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
+DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

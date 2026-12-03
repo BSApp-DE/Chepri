@@ -32,8 +32,14 @@ class RegisterSchema(BaseModel):
 
 class UserSchema(BaseModel):
     id: int
+    sub: str
     username: str
     email: str
+    first_name: str = ''
+    last_name: str = ''
+    display_name: str = ''
+    locale: str = 'de'
+    avatar_url: str | None = None
     is_staff: bool
     groups: list[str] = []
     permissions: list[str] = []

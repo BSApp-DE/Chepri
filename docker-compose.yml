@@ -14,6 +14,8 @@ services:
       ALLOW_REGISTRATION: "False"
     volumes:
       - db_data:/app/db.sqlite3
+      - media_data:/app/media
 
 volumes:
   db_data:
+  media_data:

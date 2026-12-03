@@ -70,6 +70,8 @@ class UserController:
             raise HttpError(403, 'Forbidden')
         if User.objects.filter(username=data.username).exists():
             raise HttpError(400, 'Username already taken')
+        if data.email and User.objects.filter(email__iexact=data.email).exists():
+            raise HttpError(400, 'Email already in use')
         try:
             validate_password(data.password)
         except DjangoValidationError as e:

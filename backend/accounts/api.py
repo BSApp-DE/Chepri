@@ -16,6 +16,8 @@ from .mfa import (
     get_totp_uri,
     verify_mfa_challenge,
 )
+from users.api import avatar_url
+
 from .models import MFAConfig
 from .schemas import (
     ChangePasswordSchema,
@@ -36,8 +38,14 @@ User = get_user_model()
 def _user_schema(user) -> dict:
     return {
         'id': user.id,
+        'sub': str(user.sub),
         'username': user.username,
         'email': user.email,
+        'first_name': user.first_name,
+        'last_name': user.last_name,
+        'display_name': user.display_name,
+        'locale': user.locale,
+        'avatar_url': avatar_url(user),
         'is_staff': user.is_staff,
         'groups': list(user.groups.values_list('name', flat=True)),
         'permissions': sorted(user.get_all_permissions()),
@@ -61,7 +69,7 @@ class AuthController:
             raise HttpError(403, 'Registration is disabled')
         if User.objects.filter(username=data.username).exists():
             raise HttpError(400, 'Username already taken')
-        if User.objects.filter(email=data.email).exists():
+        if User.objects.filter(email__iexact=data.email).exists():
             raise HttpError(400, 'Email already in use')
         try:
             validate_password(data.password)
@@ -104,7 +112,7 @@ class AuthController:
     def update_profile(self, request, data: UpdateProfileSchema):
         user = request.user
         if data.email and data.email != user.email:
-            if User.objects.filter(email=data.email).exclude(pk=user.pk).exists():
+            if User.objects.filter(email__iexact=data.email).exclude(pk=user.pk).exists():
                 raise HttpError(400, 'Email already in use')
             user.email = data.email
             user.save()

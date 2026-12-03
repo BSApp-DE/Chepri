@@ -5,6 +5,7 @@ from ninja_extra import NinjaExtraAPI
 from ninja_jwt.tokens import RefreshToken
 
 from accounts.api import AuthController
+from users.api import AvatarController, MeController
 from user_management.api import GroupController, PermissionController, UserController
 
 api = NinjaExtraAPI(
@@ -17,6 +18,8 @@ api.register_controllers(AuthController)
 api.register_controllers(UserController)
 api.register_controllers(GroupController)
 api.register_controllers(PermissionController)
+api.register_controllers(MeController)
+api.register_controllers(AvatarController)
 
 
 class _RefreshIn(Schema):
