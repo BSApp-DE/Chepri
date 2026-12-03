@@ -10,8 +10,10 @@ django-cors-headers==4.9.0
 # Pinned < 1.8: django-ninja 1.8.0 breaks django-ninja-extra 0.31.7 (OpenAPI schema 500,
 # "ControllerBoundRouter has no attribute template"). Re-check when ninja-extra releases a fix.
 django-ninja==1.7.3
+django-allauth[mfa]==65.23.0
+fido2==2.2.1
+qrcode==8.2
 django-ninja-extra==0.31.7
-django-ninja-jwt==5.4.5
 gunicorn==27.0.1
 injector==0.24.0
 pillow==13.0.0
@@ -19,8 +21,6 @@ pycparser==3.12
 pydantic==2.14.4
 pydantic-settings==2.16.4
 pydantic_core==2.50.5
-PyJWT==2.15.1
-PyOTP==2.12.4
 python-dotenv==1.2.4
 sqlparse==0.6.1
 typing-inspection==0.4.5

@@ -4,10 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Stack
 
-- **Backend:** Python 3.15 + Django 6.1 + Django Ninja 1.7 (REST/OpenAPI) + django-ninja-jwt
+- **Backend:** Python 3.15 + Django 6.1 + Django Ninja 1.7 (REST/OpenAPI) + django-allauth 65 (Session-Cookie + CSRF, Headless)
 - **Frontend:** SvelteKit 3 + Svelte 5 (runes mode) + TypeScript + Bootstrap 5 / Sveltestrap
 - **Database:** SQLite (dev); swap to PostgreSQL/MySQL for production
-- **Auth:** JWT access tokens (15 min) + refresh tokens (7 days, rotating)
+- **Auth:** django-allauth headless (Session-Cookie 12 h + CSRF), kein JWT; MFA Pflicht (TOTP/Passkey)
 - **Versions-Pins:** `django-ninja` bleibt < 1.8, solange `django-ninja-extra` (0.31.7) mit 1.8 inkompatibel ist (OpenAPI-Schema → 500). TypeScript bleibt auf 6.x, bis `typescript-eslint`, `svelte-check` und `@sveltejs/kit` TS 7 unterstützen. `svelte-i18n` bekommt per npm-`overrides` ein aktuelles `esbuild` (Audit-Fix).
 
 ## Commands
@@ -40,8 +40,8 @@ API docs (Swagger UI): `http://localhost:8000/api/docs`
 
 ### Backend layout
 - `backend/backend/` — project config: `settings.py`, `urls.py` (routes `/api/` and `/admin/`)
-- `backend/api.py` — central `NinjaExtraAPI` instance; registers JWT controller and all app controllers here
-- `backend/accounts/` — auth module: `api.py` (AuthController with `/auth/register`, `/auth/me`, `/auth/profile`, `/auth/change-password`), `schemas.py` (Pydantic: RegisterSchema, UserSchema)
+- `backend/api.py` — central `NinjaExtraAPI` instance; registers all app controllers (default auth: `session_auth`) here
+- `backend/accounts/` — auth module: `api.py` (AuthController with `/auth/me`, `/auth/profile`), `adapters.py` (AccountAdapter/MFAAdapter), `auth.py` (`session_auth`), `schemas.py` (Pydantic: RegisterSchema, UserSchema)
 - `backend/users/` — custom `User` model (UUID `sub`, profile fields), avatar upload/serving
 - `backend/user_management/` — user/group management: `api.py` (UserController at `/users`, GroupController at `/groups`), `schemas.py`
 
@@ -55,7 +55,7 @@ API docs (Swagger UI): `http://localhost:8000/api/docs`
 - `src/routes/` — file-based routing; `+layout.svelte` initializes auth state and renders navbar
 
 ### Auth flow
-Login/register → `authApi` → Django Ninja endpoint → JWT token pair → stored in `AuthStore` → attached as `Authorization: Bearer <token>` on subsequent requests via `HTTPClient`.
+Login/Signup/MFA → allauth headless (`/api/_allauth/browser/v1/…`) → Session-Cookie (HttpOnly) → CSRF-Header `X-CSRFToken` auf unsicheren Methoden → Ninja-Endpoints mit `session_auth` (siehe Abschnitt Authentifizierung & MFA). Frontend-Anbindung folgt in separatem Ticket.
 
 ## Docker
 
@@ -91,39 +91,28 @@ Copy `.env.example` to `.env` in the repo root. Key variables:
 
 In Docker the frontend API URL is hardcoded to `/api` (same origin); the Vite dev server proxies `/api` → `http://localhost:8000` locally so no env var is needed in dev either.
 
-## MFA (Multi-Faktor-Authentifizierung)
+## Authentifizierung & MFA (django-allauth, Issue #3)
 
-MFA ist für alle Benutzer verpflichtend. Der Login-Ablauf ist zweistufig:
+allauth (`account`, `mfa`, `usersessions`, `headless`) ist das einzige Auth-Fundament. JWT und das frühere selbstgebaute MFA (`MFAConfig`, `MFAChallenge`, `/auth/login`, `/auth/mfa/verify`, `/auth/totp/*`, MFA-Admin-Site) sind entfernt. **Es gibt keine Tokens im Browser**: Session-Cookie `chepri_session` (HttpOnly) + CSRF-Header `X-CSRFToken` (Cookie `chepri_csrftoken`).
 
-1. `POST /api/auth/login` – Credentials prüfen → 6-stelligen PIN per E-Mail senden (oder TOTP wenn konfiguriert) → gibt `{mfa_token, method}` zurück
-2. `POST /api/auth/mfa/verify` – PIN/TOTP prüfen → gibt JWT-Tokens zurück
+**Headless-API** (same-origin, nur Client `browser`, `HEADLESS_ONLY=True`): `/api/_allauth/browser/v1/…`
+- `auth/signup`, `auth/email/verify` (E-Mail-Code, Pflicht), `auth/login`, `auth/session` (GET/DELETE = Logout), `auth/password/request|reset`
+- `auth/2fa/authenticate`, `auth/reauthenticate`, `auth/webauthn/login|signup|authenticate`
+- `account/authenticators/totp`, `…/recovery-codes`, `…/webauthn`, `account/password/change`, `account/email`
+- `HEADLESS_FRONTEND_URLS`: `/verify-email/{key}`, `/reset-password/{key}`, `/signup`
 
-**Methoden:**
-- **E-Mail (Standard):** 6-stelliger Code, 5 min gültig, wird per E-Mail gesendet
-- **TOTP:** Authenticator-App (z.B. Google Authenticator). Einrichten über `/profile` (QR-Code-Scan)
+**Regeln (`settings.py`, `accounts/adapters.py`, `accounts/auth.py`):**
+- Login mit E-Mail oder Benutzername; `ACCOUNT_EMAIL_VERIFICATION=mandatory` per Code; `ACCOUNT_PREVENT_ENUMERATION=True`; `ACCOUNT_REAUTHENTICATION_REQUIRED=True`.
+- Registrierung nur bei `ALLOW_REGISTRATION=True` (`AccountAdapter.is_open_for_signup`); `GET /api/config` liefert denselben Wert.
+- MFA: TOTP, WebAuthn/Passkeys (User Verification **required**, RP-ID aus `WEBAUTHN_RP_ID`), Recovery-Codes (nur einmal anzeigen); `MFA_TRUST_ENABLED=False`.
+- **MFA ist Pflicht:** Passwort-Login ohne eingerichteten Faktor wird mit 403 `mfa_required` abgelehnt (Ausnahme: frisch registrierter Nutzer darf einmal eine Session starten, um einen Faktor einzurichten). Solange kein Faktor existiert, lehnt `session_auth` alle geschützten `/api/*`-Endpoints ab; nur `GET /api/auth/me` (liefert `mfa_enabled`) geht.
+- Sessions: 12 h (`SESSION_COOKIE_AGE`), nicht beim Schließen verwerfen, Session-Key rotiert beim Login (allauth), `usersessions` mit `USERSESSIONS_TRACK_ACTIVITY=True`.
+- Rate-Limits (`ACCOUNT_RATE_LIMITS`): login 10/min/IP · login_failed 5/5 min je IP und je Key · signup 20/min/IP · reset_password 20/min/IP + 5/min/Key · reset_password_from_key 20/min/IP · confirm_email 1/3 min/Key · change_password 5/min/User · manage_email 10/min/User · reauthenticate 10/5 min/User. Braucht einen geteilten Cache (bei mehreren Workern Redis/DB-Cache konfigurieren).
+- **DEV:** E-Mails (Codes) landen in der Konsole (`DEBUG=True`).
 
-**DEV:** E-Mails werden in der Konsole ausgegeben (`EMAIL_BACKEND = console.EmailBackend` wenn `DEBUG=True`)
+**Env:** `WEBAUTHN_RP_ID` (Default `localhost`; in Produktion die registrierbare Domain, z.B. `chepri.example.com`), `ALLOW_REGISTRATION`, `EMAIL_*`, `DEFAULT_FROM_EMAIL`.
 
-**Django Admin** (`/django-admin/`): Login ebenfalls zweistufig – Credentials → MFA-PIN-Formular im Admin-Stil → Session
-
-**Backend-Modelle (`accounts`):**
-- `MFAConfig` – TOTP-Secret pro User (OneToOne)
-- `MFAChallenge` – temporäre PIN/TOTP-Challenge (Token ↔ User, method, expires_at)
-
-**TOTP-Endpoints:**
-- `POST /api/auth/totp/setup` – Secret generieren, QR-URI zurückgeben
-- `POST /api/auth/totp/confirm` – TOTP aktivieren (PIN bestätigen)
-- `DELETE /api/auth/totp` – TOTP deaktivieren (fällt auf E-Mail zurück)
-
-**Frontend:**
-- `auth.login(username, password)` → setzt `auth.mfaPending = true` + `auth.mfaMethod`
-- `auth.verifyMfa(pin)` → schließt Login ab, speichert Tokens
-- TOTP-Setup in `/profile` integriert (QR-Code via `qrcode` npm-Paket)
-
-**Env-Variablen (Produktion):**
-- `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`
-- `DEFAULT_FROM_EMAIL` (default: `noreply@chepri.local`)
-- `MFA_APP_NAME` (Name in der Authenticator-App, default: `Chepri`)
+**Frontend:** Die UI-Migration (Session-Cookie-Client statt JWT) ist ein separates Ticket; der alte Frontend-Login ist bis dahin defekt.
 
 ## RBAC / Berechtigungen
 
@@ -135,10 +124,10 @@ Django's eingebautes Groups-&-Permissions-System wird genutzt. Gruppen und Recht
 - `user.get_all_permissions()` gibt alle Rechte inkl. Gruppenrechte zurück
 - API-Endpoints per Decorator absichern:
   ```python
-  from ninja_jwt.authentication import JWTAuth
+  from accounts.auth import session_auth
   from ninja_extra import route
   # Nur eingeloggte User:
-  @route.get('/data', auth=JWTAuth())
+  @route.get('/data', auth=session_auth)
   # Nur Staff:
   def my_view(self, request):
       if not request.user.is_staff:
@@ -148,8 +137,8 @@ Django's eingebautes Groups-&-Permissions-System wird genutzt. Gruppen und Recht
 ### Backend-Endpoints
 
 **accounts:**
-- `PATCH /api/auth/profile` — E-Mail ändern (JWTAuth)
-- `POST /api/auth/change-password` — Passwort ändern (JWTAuth, benötigt `current_password`)
+- `GET /api/auth/me` — aktueller User inkl. `mfa_enabled` (Session, auch ohne MFA)
+- `PATCH /api/auth/profile` — Anzeigename, Vor-/Nachname, Sprache (session_auth); E-Mail/Passwort ändern über allauth headless (`account/email`, `account/password/change`)
 
 **user_management:**
 - `GET /api/users` — alle User auflisten (`auth.view_user` oder is_staff)
@@ -203,7 +192,7 @@ $effect(() => {
 - E-Mail ist case-insensitiv eindeutig (`UniqueConstraint(Lower('email'))`, leere E-Mails ausgenommen); Code prüft mit `email__iexact`.
 - Migrationen wurden bei Einführung neu aufgesetzt; ein bestehendes Dev-`db.sqlite3` muss gelöscht werden.
 - `/api/auth/me` liefert `sub`, Profilfelder und `avatar_url`.
-- **Avatar:** `POST`/`DELETE /api/me/avatar` (JWT), `GET /api/users/{sub}/avatar` (öffentlich). Regeln (`users/avatar.py`): max. 2 MB (Middleware prüft `Content-Length` vorab, danach begrenztes Lesen), Typ per Inhalt (Pillow `verify()`), nur JPEG/PNG/WebP (kein SVG/GIF/animiert), max. 4096×4096 (`MAX_IMAGE_PIXELS`), Re-Encode zu 256×256-WebP (Center-Crop) ohne Metadaten, zufälliger Dateiname `uuid4().hex.webp`. Auslieferung nur über die View mit `image/webp`, `nosniff`, `inline`, Cache-Header.
+- **Avatar:** `POST`/`DELETE /api/me/avatar` (Session), `GET /api/users/{sub}/avatar` (öffentlich). Regeln (`users/avatar.py`): max. 2 MB (Middleware prüft `Content-Length` vorab, danach begrenztes Lesen), Typ per Inhalt (Pillow `verify()`), nur JPEG/PNG/WebP (kein SVG/GIF/animiert), max. 4096×4096 (`MAX_IMAGE_PIXELS`), Re-Encode zu 256×256-WebP (Center-Crop) ohne Metadaten, zufälliger Dateiname `uuid4().hex.webp`. Auslieferung nur über die View mit `image/webp`, `nosniff`, `inline`, Cache-Header.
 - `MEDIA_ROOT` (Env `MEDIA_ROOT`, Default `backend/media`) liegt außerhalb von Static-/Whitenoise-Root; in Docker auf ein Volume legen.
 - Tests: `DEBUG=True python manage.py test users`
 
@@ -300,3 +289,4 @@ Muster für Interpolation (Zahlen, Namen):
 - CSP: kein `unsafe-inline`; das Inline-Bootstrap-Script des SPA-Builds wird in `spa_index` (`backend/urls.py`) per SHA-256-Hash erlaubt. `form-action` muss später OIDC-Redirect-URIs erlauben.
 - `check --deploy`: W021 (HSTS-Preload) ist bewusst silenced (Preload ist praktisch irreversibel).
 - Tests: `DEBUG=True python manage.py test backend`
+- Tests Auth: `DEBUG=True python manage.py test accounts`

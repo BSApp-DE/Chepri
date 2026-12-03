@@ -1,4 +1,3 @@
-from datetime import timedelta
 from pathlib import Path
 import os
 
@@ -54,8 +53,11 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'corsheaders',
     'ninja_extra',
-    'ninja_jwt',
-    'ninja_jwt.token_blacklist',
+    'allauth',
+    'allauth.account',
+    'allauth.mfa',
+    'allauth.usersessions',
+    'allauth.headless',
     'users',
     'accounts',
 ]
@@ -72,6 +74,8 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'allauth.account.middleware.AccountMiddleware',
+    'allauth.usersessions.middleware.UserSessionsMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
@@ -80,7 +84,7 @@ ROOT_URLCONF = 'backend.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -130,9 +134,6 @@ else:
 
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@chepri.local')
 
-MFA_CHALLENGE_EXPIRY_MINUTES = 5
-MFA_APP_NAME = os.getenv('MFA_APP_NAME', 'Chepri')
-
 LANGUAGE_CODE = 'de-de'
 TIME_ZONE = 'Europe/Berlin'
 USE_I18N = False
@@ -160,14 +161,53 @@ CORS_ALLOWED_ORIGINS = [
     o for o in os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost:5173').split(',') if o
 ]
 
-# JWT
-NINJA_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
-    'ROTATE_REFRESH_TOKENS': True,
-    'BLACKLIST_AFTER_ROTATION': True,
-    'UPDATE_LAST_LOGIN': True,
+# ── Authentication (django-allauth, headless browser client, session cookie + CSRF) ──
+AUTHENTICATION_BACKENDS = [
+    'django.contrib.auth.backends.ModelBackend',
+    'allauth.account.auth_backends.AuthenticationBackend',
+]
+ACCOUNT_ADAPTER = 'accounts.adapters.AccountAdapter'
+MFA_ADAPTER = 'accounts.adapters.MFAAdapter'
+ACCOUNT_LOGIN_METHODS = {'email', 'username'}
+ACCOUNT_SIGNUP_FIELDS = ['email*', 'username*', 'password1*']
+ACCOUNT_EMAIL_VERIFICATION = 'mandatory'
+ACCOUNT_EMAIL_VERIFICATION_BY_CODE_ENABLED = True
+ACCOUNT_PREVENT_ENUMERATION = True
+ACCOUNT_REAUTHENTICATION_REQUIRED = True
+ACCOUNT_USER_MODEL_USERNAME_FIELD = 'username'
+# Rate limits (allauth defaults, documented in README; stricter than default for login/signup)
+ACCOUNT_RATE_LIMITS = {
+    'login': '10/m/ip',
+    'login_failed': '5/5m/ip,5/5m/key',
+    'signup': '20/m/ip',
+    'reset_password': '20/m/ip,5/m/key',
+    'reset_password_from_key': '20/m/ip',
+    'confirm_email': '1/3m/key',
+    'change_password': '5/m/user',
+    'manage_email': '10/m/user',
+    'reauthenticate': '10/5m/user',
 }
+HEADLESS_ONLY = True
+HEADLESS_CLIENTS = ('browser',)  # no 'app' client -> no session/auth tokens ever reach JS
+HEADLESS_FRONTEND_URLS = {
+    'account_confirm_email': '/verify-email/{key}',
+    'account_reset_password': '/reset-password',
+    'account_reset_password_from_key': '/reset-password/{key}',
+    'account_signup': '/signup',
+    'socialaccount_login_error': '/login',
+}
+MFA_SUPPORTED_TYPES = ['totp', 'webauthn', 'recovery_codes']
+MFA_PASSKEY_LOGIN_ENABLED = True
+MFA_PASSKEY_SIGNUP_ENABLED = True
+MFA_TOTP_ISSUER = 'Chepri'
+MFA_RECOVERY_CODES_SHOW_ONCE = True
+MFA_TRUST_ENABLED = False
+MFA_WEBAUTHN_USER_VERIFICATION = 'required'
+MFA_WEBAUTHN_ALLOW_INSECURE_ORIGIN = DEBUG
+USERSESSIONS_TRACK_ACTIVITY = True
+SESSION_COOKIE_AGE = 12 * 60 * 60
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+WEBAUTHN_RP_ID = os.getenv('WEBAUTHN_RP_ID', 'localhost')
 
 # ── Security baseline ─────────────────────────────────────────────────────────
 SESSION_COOKIE_NAME = 'chepri_session'

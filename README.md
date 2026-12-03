@@ -10,16 +10,16 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 
 | Status | Feature |
 |---|---|
-| ✅ | Zweistufiger Login (Passwort + E-Mail-PIN/TOTP), Benutzer-/Rollenverwaltung |
+| ✅ | Authentifizierung über django-allauth (Session-Cookie + CSRF, kein JWT): Signup mit E-Mail-Code, Login, Passwort-Reset, TOTP, Passkeys (WebAuthn), Recovery-Codes, Pflicht-MFA; Benutzer-/Rollenverwaltung |
 | ✅ | Security-Baseline: Argon2, CSP, HSTS u.a. Header, gehärtete Cookies, Django-Admin standardmäßig aus |
 | ✅ | Eigenes User-Modell: UUID-`sub`, Profilfelder (Anzeigename, Sprache), sicherer Avatar-Upload (WebP 256×256, ohne Metadaten) |
-| 🛣️ | Roadmap: allauth-Integration, Passkeys, OIDC-Provider, App-Portal, Audit-Log … |
+| 🛣️ | Roadmap: Frontend-Auth-Client, OIDC-Provider, App-Portal, Audit-Log … |
 
 Roadmap und offene Tickets: [GitHub Issues](https://github.com/BSApp-DE/Chepri/issues).
 
 ## Stack
 
-- **Backend:** Python 3.15, Django 6.1, Django Ninja 1.7 (< 1.8), django-ninja-jwt, Argon2
+- **Backend:** Python 3.15, Django 6.1, Django Ninja 1.7 (< 1.8), django-allauth (headless, MFA), Argon2
 - **Frontend:** SvelteKit 3, Svelte 5 (Runes), TypeScript 6, Bootstrap 5 / Sveltestrap, svelte-i18n (DE/EN)
 - **Datenbank:** SQLite (Dev); PostgreSQL/MySQL für Produktion
 
@@ -29,7 +29,7 @@ Roadmap und offene Tickets: [GitHub Issues](https://github.com/BSApp-DE/Chepri/i
 Chepri/
 ├── backend/
 │   ├── backend/        # settings.py, urls.py, middleware.py (Permissions-Policy), tests.py
-│   ├── accounts/       # Auth, MFA
+│   ├── accounts/       # Profil-API, allauth-Adapter, Session-Auth
 │   ├── users/          # User-Modell (UUID-sub), Avatar
 │   └── user_management/# Benutzer & Gruppen
 ├── frontend/           # SvelteKit-SPA (src/routes, src/lib)
@@ -87,13 +87,14 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | siehe `.env.example` | SMTP |
 | `MEDIA_ROOT` | `backend/media` | Speicherort der Avatare (außerhalb des Static-Roots; in Docker als Volume mounten) |
 | `DEFAULT_FROM_EMAIL` | `noreply@chepri.local` | Absender |
-| `MFA_APP_NAME` | `Chepri` | Name in der Authenticator-App |
+| `WEBAUTHN_RP_ID` | `localhost` | WebAuthn Relying-Party-ID (Domain, unter der Passkeys gelten) |
 
 ## Sicherheitshinweise
 
 - Passwörter: Argon2 (PBKDF2 nur zum Verifizieren/Upgrade beim Login), Mindestlänge 12.
 - Cookies: `chepri_session` (HttpOnly, SameSite=Lax), `chepri_csrftoken` (JS-lesbar für die SPA); in Produktion `Secure`.
 - Header in Produktion: CSP (ohne `unsafe-inline`; Inline-Script des SPA per Hash), HSTS, `nosniff`, Referrer-Policy, `X-Frame-Options: DENY`, COOP `same-origin`, Permissions-Policy (WebAuthn bleibt erlaubt).
+- Auth: Session-Cookie + CSRF, keine Tokens im Browser; MFA Pflicht; Rate-Limits (login 10/min/IP, fehlgeschlagene Logins 5/5 min, signup 20/min/IP, Passwort-Reset 5/min/Key u.a.) – in Produktion geteilten Cache nutzen; Account-Enumeration unterbunden; Details in `CLAUDE.md`.
 - Django-Admin ist standardmäßig deaktiviert.
 - Avatare: max. 2 MB, Typ per Inhalt geprüft (nur JPEG/PNG/WebP), Re-Encode zu WebP ohne Metadaten, zufällige Dateinamen, Auslieferung nur per API-View mit `nosniff`.
 - `check --deploy` besteht; `security.W021` (HSTS-Preload) ist bewusst silenced, weil Preload praktisch irreversibel ist.

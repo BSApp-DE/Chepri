@@ -1,33 +1,14 @@
-from pydantic import BaseModel, model_validator
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 
 class UpdateProfileSchema(BaseModel):
-    email: str | None = None
-
-
-class ChangePasswordSchema(BaseModel):
-    current_password: str
-    new_password: str
-    new_password_confirm: str
-
-    @model_validator(mode='after')
-    def passwords_match(self) -> 'ChangePasswordSchema':
-        if self.new_password != self.new_password_confirm:
-            raise ValueError('Passwords do not match')
-        return self
-
-
-class RegisterSchema(BaseModel):
-    username: str
-    email: str
-    password: str
-    password_confirm: str
-
-    @model_validator(mode='after')
-    def passwords_match(self) -> 'RegisterSchema':
-        if self.password != self.password_confirm:
-            raise ValueError('Passwords do not match')
-        return self
+    # E-mail and password changes go through allauth (verification + reauthentication).
+    display_name: str | None = Field(default=None, max_length=150)
+    first_name: str | None = Field(default=None, max_length=150)
+    last_name: str | None = Field(default=None, max_length=150)
+    locale: Literal['de', 'en'] | None = None
 
 
 class UserSchema(BaseModel):
@@ -43,37 +24,6 @@ class UserSchema(BaseModel):
     is_staff: bool
     groups: list[str] = []
     permissions: list[str] = []
-    mfa_method: str = 'email'
+    mfa_enabled: bool = False
 
     model_config = {'from_attributes': True}
-
-
-# ── MFA schemas ──────────────────────────────────────────────────────────────
-
-class LoginSchema(BaseModel):
-    username: str
-    password: str
-
-
-class MFAChallengeSchema(BaseModel):
-    mfa_token: str
-    method: str  # 'email' | 'totp'
-
-
-class MFAVerifySchema(BaseModel):
-    mfa_token: str
-    pin: str
-
-
-class TokenPairSchema(BaseModel):
-    access: str
-    refresh: str
-
-
-class TOTPSetupSchema(BaseModel):
-    secret: str
-    uri: str
-
-
-class TOTPConfirmSchema(BaseModel):
-    pin: str

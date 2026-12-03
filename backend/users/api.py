@@ -3,7 +3,7 @@ from ninja import File
 from ninja.errors import HttpError
 from ninja.files import UploadedFile
 from ninja_extra import api_controller, route
-from ninja_jwt.authentication import JWTAuth
+from accounts.auth import session_auth
 
 from django.contrib.auth import get_user_model
 
@@ -20,7 +20,7 @@ def avatar_url(user) -> str | None:
 @api_controller('/me', tags=['Profile'])
 class MeController:
 
-    @route.post('/avatar', response=AvatarSchema, auth=JWTAuth())
+    @route.post('/avatar', response=AvatarSchema, auth=session_auth)
     def upload_avatar(self, request, file: File[UploadedFile]):
         try:
             content = process_avatar(file)
@@ -31,7 +31,7 @@ class MeController:
         user.avatar.save(content.name, content, save=True)
         return {'avatar_url': avatar_url(user)}
 
-    @route.delete('/avatar', response=AvatarSchema, auth=JWTAuth())
+    @route.delete('/avatar', response=AvatarSchema, auth=session_auth)
     def delete_avatar(self, request):
         user = request.user
         user.delete_avatar_file()

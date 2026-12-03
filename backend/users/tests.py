@@ -7,8 +7,9 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
-from ninja_jwt.tokens import RefreshToken
 from PIL import Image
+
+from accounts.testing import mfa_user
 
 User = get_user_model()
 _MEDIA = tempfile.mkdtemp(prefix='chepri-test-media-')
@@ -45,12 +46,12 @@ class UserModelTests(TestCase):
         User.objects.create_user('b', '', 'pw')
 
     def test_sub_not_changeable_via_profile_api(self):
-        u = User.objects.create_user('a', 'a@x.de', 'pw')
+        u = mfa_user()
         old = u.sub
-        tok = str(RefreshToken.for_user(u).access_token)
+        self.client.force_login(u)
         self.client.patch(
             '/api/auth/profile', data={'sub': str(uuid.uuid4())},
-            content_type='application/json', HTTP_AUTHORIZATION=f'Bearer {tok}',
+            content_type='application/json',
         )
         u.refresh_from_db()
         self.assertEqual(u.sub, old)
@@ -59,8 +60,9 @@ class UserModelTests(TestCase):
 @override_settings(MEDIA_ROOT=_MEDIA)
 class AvatarTests(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user('a', 'a@x.de', 'pw')
-        self.auth = {'HTTP_AUTHORIZATION': f'Bearer {RefreshToken.for_user(self.user).access_token}'}
+        self.user = mfa_user()
+        self.client.force_login(self.user)
+        self.auth = {}
 
     def _post(self, data, name='a.png', ctype='image/png'):
         return self.client.post(
@@ -68,6 +70,7 @@ class AvatarTests(TestCase):
         )
 
     def test_requires_auth(self):
+        self.client.logout()
         r = self.client.post('/api/me/avatar', {'file': SimpleUploadedFile('a.png', _img())})
         self.assertEqual(r.status_code, 401)
 

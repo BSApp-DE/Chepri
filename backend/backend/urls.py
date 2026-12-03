@@ -5,7 +5,7 @@ import re
 from django.conf import settings
 from django.contrib import admin
 from django.http import HttpResponse, HttpResponseNotFound
-from django.urls import path, re_path
+from django.urls import include, path, re_path
 
 from backend.api import api
 
@@ -52,6 +52,7 @@ else:
     urlpatterns.append(re_path(r'^django-admin/', lambda request: HttpResponseNotFound()))
 
 urlpatterns += [
+    path('api/_allauth/', include('allauth.headless.urls')),
     path('api/', api.urls),
     re_path(r'^.*$', spa_index),
 ]

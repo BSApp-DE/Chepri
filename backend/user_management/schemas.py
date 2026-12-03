@@ -21,7 +21,6 @@ class UserAdminSchema(BaseModel):
     is_staff: bool
     is_active: bool
     groups: list[str] = []
-    mfa_method: str = 'email'
 
 
 class UpdateUserAdminSchema(BaseModel):

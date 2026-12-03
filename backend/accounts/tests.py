@@ -1,0 +1,218 @@
+import json
+import re
+
+from allauth.mfa.models import Authenticator
+from allauth.mfa.totp.internal.auth import format_hotp_value, hotp_value, yield_hotp_counters_from_time
+from django.conf import settings
+from django.core import mail
+from django.core.cache import cache
+from django.test import Client, TestCase, override_settings
+
+from accounts.testing import mfa_user, verify_email
+
+BASE = '/api/_allauth/browser/v1'
+SECRET = 'JBSWY3DPEHPK3PXP'
+PW = 'a-very-long-passphrase-42'
+
+
+def totp_code(secret=SECRET):
+    return format_hotp_value(hotp_value(secret, next(yield_hotp_counters_from_time())))
+
+
+class Base(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def post(self, path, data, client=None):
+        return (client or self.client).post(
+            f'{BASE}{path}', json.dumps(data), content_type='application/json'
+        )
+
+    def flows(self, r):
+        return {f['id'] for f in r.json()['data'].get('flows', []) if f.get('is_pending')}
+
+
+@override_settings(ALLOW_REGISTRATION=True)
+class SignupTests(Base):
+    def signup(self, email='new@x.de', username='newuser'):
+        return self.post('/auth/signup', {'email': email, 'username': username, 'password': PW})
+
+    def test_signup_verify_by_code_and_no_token_in_response(self):
+        r = self.signup()
+        self.assertEqual(r.status_code, 401)
+        self.assertIn('verify_email', self.flows(r))
+        self.assertEqual(len(mail.outbox), 1)
+        code = re.search(r'\b([A-Z0-9]{4}-[A-Z0-9]{4})\b', mail.outbox[0].body).group(1)
+        r = self.post('/auth/email/verify', {'key': code})
+        self.assertEqual(r.status_code, 200, r.content)
+        body = r.json()
+        self.assertNotIn('session_token', json.dumps(body))
+        self.assertNotIn('access_token', json.dumps(body))
+
+    def test_login_blocked_without_mfa_factor(self):
+        from django.contrib.auth import get_user_model
+
+        verify_email(get_user_model().objects.create_user('nofactor', 'nf@x.de', PW))
+        r = self.post('/auth/login', {'username': 'nofactor', 'password': PW})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 401)
+
+    def test_protected_api_denied_until_factor_enrolled(self):
+        from django.contrib.auth import get_user_model
+
+        u = get_user_model().objects.create_user('s', 's@x.de', PW, is_staff=True)
+        self.client.force_login(u)  # e.g. session after signup
+        self.assertEqual(self.client.get('/api/users').status_code, 401)
+        me = self.client.get('/api/auth/me')
+        self.assertEqual(me.status_code, 200)
+        self.assertFalse(me.json()['mfa_enabled'])
+        Authenticator.objects.create(user=u, type=Authenticator.Type.TOTP, data={'secret': SECRET})
+        self.assertEqual(self.client.get('/api/users').status_code, 200)
+
+    def test_signup_existing_email_does_not_reveal_account(self):
+        mfa_user('taken', 'taken@x.de')
+        r1 = self.signup('taken@x.de', 'other1')
+        r2 = self.signup('fresh@x.de', 'other2')
+        self.assertEqual(r1.status_code, r2.status_code)
+        self.assertEqual(self.flows(r1), self.flows(r2))
+
+
+class RegistrationToggleTests(Base):
+    @override_settings(ALLOW_REGISTRATION=False)
+    def test_signup_impossible_when_disabled(self):
+        r = self.post('/auth/signup', {'email': 'n@x.de', 'username': 'n', 'password': PW})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(Client().get('/api/config').json(), {'allow_registration': False})
+
+    @override_settings(ALLOW_REGISTRATION=True)
+    def test_config_reflects_setting(self):
+        self.assertEqual(self.client.get('/api/config').json(), {'allow_registration': True})
+
+
+class LoginAndMFATests(Base):
+    def setUp(self):
+        super().setUp()
+        self.user = mfa_user('alice', 'alice@x.de', PW)
+
+    def test_password_login_requires_totp(self):
+        r = self.post('/auth/login', {'username': 'alice', 'password': PW})
+        self.assertEqual(r.status_code, 401)
+        self.assertIn('mfa_authenticate', self.flows(r))
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 401)
+        bad = self.post('/auth/2fa/authenticate', {'code': '000000'})
+        self.assertEqual(bad.status_code, 400)
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 401)
+        ok = self.post('/auth/2fa/authenticate', {'code': totp_code()})
+        self.assertEqual(ok.status_code, 200, ok.content)
+        me = self.client.get('/api/auth/me')
+        self.assertEqual(me.status_code, 200)
+        self.assertTrue(me.json()['mfa_enabled'])
+        self.assertEqual(self.client.get('/api/users').status_code, 403)
+
+    def test_login_by_email_works(self):
+        r = self.post('/auth/login', {'email': 'alice@x.de', 'password': PW})
+        self.assertIn('mfa_authenticate', self.flows(r))
+
+    def test_logout(self):
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.delete(f'{BASE}/auth/session').status_code, 401)
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 401)
+
+    def test_login_rate_limited(self):
+        codes = set()
+        for _ in range(8):
+            r = self.post('/auth/login', {'username': 'alice', 'password': 'wrong-password-1'})
+            codes |= {e['code'] for e in r.json().get('errors', [])}
+        self.assertIn('too_many_login_attempts', codes)
+        # even the right password is refused while locked
+        r = self.post('/auth/login', {'username': 'alice', 'password': PW})
+        self.assertEqual(r.status_code, 400)
+
+    def test_login_wrong_user_same_error_as_wrong_password(self):
+        a = self.post('/auth/login', {'username': 'alice', 'password': 'wrong-password-1'})
+        cache.clear()
+        b = self.post('/auth/login', {'username': 'ghost', 'password': 'wrong-password-1'})
+        self.assertEqual(a.status_code, b.status_code)
+        self.assertEqual(a.json()['errors'][0]['code'], b.json()['errors'][0]['code'])
+
+
+class PasswordResetTests(Base):
+    def test_reset_request_does_not_enumerate(self):
+        mfa_user('bob', 'bob@x.de')
+        known = self.post('/auth/password/request', {'email': 'bob@x.de'})
+        unknown = self.post('/auth/password/request', {'email': 'nobody@x.de'})
+        self.assertEqual(known.status_code, unknown.status_code)
+        self.assertEqual(known.status_code, 200)
+
+
+class TOTPAndRecoveryTests(Base):
+    def setUp(self):
+        super().setUp()
+        from django.contrib.auth import get_user_model
+
+        self.user = verify_email(get_user_model().objects.create_user('carol', 'carol@x.de', PW))
+        self.client.force_login(self.user)
+        r = self.post('/auth/reauthenticate', {'password': PW})
+        self.assertEqual(r.status_code, 200, r.content)
+
+    def test_totp_setup_then_recovery_codes(self):
+        r = self.client.get(f'{BASE}/account/authenticators/totp')
+        self.assertEqual(r.status_code, 404)
+        secret = r.json()['meta']['secret']
+        r = self.post('/account/authenticators/totp', {'code': totp_code(secret)})
+        self.assertEqual(r.status_code, 200, r.content)
+        r = self.client.get(f'{BASE}/account/authenticators/recovery-codes')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(r.json()['data']['unused_code_count'] > 0)
+        self.assertEqual(self.client.get('/api/users').status_code, 403)  # now MFA-enrolled, not staff
+
+    def test_webauthn_creation_options_available(self):
+        r = self.client.get(f'{BASE}/account/authenticators/webauthn')
+        self.assertIn(r.status_code, (200, 401), r.content)
+
+    def test_passkey_login_requires_user_verification(self):
+        r = self.client.get(f'{BASE}/auth/webauthn/login')
+        self.assertEqual(r.status_code, 200, r.content)
+        opts = r.json()['data']['request_options']['publicKey']
+        self.assertEqual(opts['userVerification'], 'required')
+        self.assertEqual(opts['rpId'], settings.WEBAUTHN_RP_ID)
+
+
+class SessionAuthTests(TestCase):
+    def test_no_jwt_leftovers(self):
+        self.assertFalse(hasattr(settings, 'NINJA_JWT'))
+        self.assertNotIn('ninja_jwt', ' '.join(settings.INSTALLED_APPS))
+        self.assertEqual(settings.HEADLESS_CLIENTS, ('browser',))
+        self.assertTrue(settings.HEADLESS_ONLY)
+
+    def test_bearer_token_is_not_accepted(self):
+        r = self.client.get('/api/auth/me', HTTP_AUTHORIZATION='Bearer abc')
+        self.assertEqual(r.status_code, 401)
+
+    def test_csrf_enforced_on_unsafe_methods(self):
+        u = mfa_user()
+        c = Client(enforce_csrf_checks=True)
+        c.force_login(u)
+        r = c.patch('/api/auth/profile', {'display_name': 'x'}, content_type='application/json')
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(c.get('/api/auth/me').status_code, 200)
+
+    def test_every_api_operation_has_auth_except_public_allowlist(self):
+        from backend.api import api
+
+        public = set()
+        for router_prefix, router in api._routers:
+            for path, view in router.path_operations.items():
+                for op in view.operations:
+                    if not op.auth_callbacks:
+                        public.add((router_prefix + path, tuple(sorted(op.methods))))
+        self.assertEqual(
+            {p for p, _ in public},
+            {'/config', '/users/{sub}/avatar'},
+            public,
+        )
+
+    def test_session_cookie_age_12h(self):
+        self.assertEqual(settings.SESSION_COOKIE_AGE, 12 * 3600)
+        self.assertFalse(settings.SESSION_EXPIRE_AT_BROWSER_CLOSE)
