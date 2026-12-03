@@ -1,5 +1,22 @@
+from allauth.account.internal.flows.login import get_authentication_records
 from allauth.mfa.utils import is_mfa_enabled
 from ninja.security import SessionAuth
+
+# Set in AccountAdapter.post_login once the e-mail-code stage finished (users without TOTP/WebAuthn).
+EMAIL_CODE_SESSION_KEY = 'chepri_email_code_2fa'
+
+
+def has_code_record(request, user):
+    return any(r.get('method') == 'code' for r in get_authentication_records(request, user))
+
+
+def has_second_factor(request, user):
+    """Enrolled TOTP/WebAuthn/recovery factor, or a session that passed the mandatory e-mail code."""
+    if user is None or not user.is_authenticated:
+        return False
+    if is_mfa_enabled(user):
+        return True
+    return bool(request.session.get(EMAIL_CODE_SESSION_KEY)) and has_code_record(request, user)
 
 
 class MFASessionAuth(SessionAuth):
@@ -7,7 +24,7 @@ class MFASessionAuth(SessionAuth):
 
     def authenticate(self, request, key):
         user = super().authenticate(request, key)
-        if user is not None and is_mfa_enabled(user):
+        if user is not None and has_second_factor(request, user):
             return user
         return None
 

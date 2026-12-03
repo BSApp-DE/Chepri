@@ -68,6 +68,7 @@ MIDDLEWARE = [
     'django.middleware.csp.ContentSecurityPolicyMiddleware',
     'backend.middleware.PermissionsPolicyMiddleware',
     'backend.middleware.AvatarUploadLimitMiddleware',
+    'backend.middleware.BlockStandaloneCodeLoginMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -175,6 +176,13 @@ ACCOUNT_EMAIL_VERIFICATION_BY_CODE_ENABLED = True
 ACCOUNT_PREVENT_ENUMERATION = True
 ACCOUNT_REAUTHENTICATION_REQUIRED = True
 ACCOUNT_USER_MODEL_USERNAME_FIELD = 'username'
+# E-mail code = mandatory 2nd factor for users without TOTP/WebAuthn (AccountAdapter decides per
+# user). Standalone/passwordless code login and code reauth are blocked in middleware.
+ACCOUNT_LOGIN_BY_CODE_ENABLED = True
+ACCOUNT_LOGIN_BY_CODE_REQUIRED = True
+ACCOUNT_LOGIN_BY_CODE_TIMEOUT = 180  # seconds (max 300)
+ACCOUNT_LOGIN_BY_CODE_MAX_ATTEMPTS = 3
+ACCOUNT_LOGIN_BY_CODE_TRUST_ENABLED = False
 # Rate limits (allauth defaults, documented in README; stricter than default for login/signup)
 ACCOUNT_RATE_LIMITS = {
     'login': '10/m/ip',

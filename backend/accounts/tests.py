@@ -1,6 +1,7 @@
 import json
 import re
 
+from allauth.account.models import EmailAddress
 from allauth.mfa.models import Authenticator
 from allauth.mfa.totp.internal.auth import format_hotp_value, hotp_value, yield_hotp_counters_from_time
 from django.conf import settings
@@ -48,14 +49,6 @@ class SignupTests(Base):
         body = r.json()
         self.assertNotIn('session_token', json.dumps(body))
         self.assertNotIn('access_token', json.dumps(body))
-
-    def test_login_blocked_without_mfa_factor(self):
-        from django.contrib.auth import get_user_model
-
-        verify_email(get_user_model().objects.create_user('nofactor', 'nf@x.de', PW))
-        r = self.post('/auth/login', {'username': 'nofactor', 'password': PW})
-        self.assertEqual(r.status_code, 403)
-        self.assertEqual(self.client.get('/api/auth/me').status_code, 401)
 
     def test_protected_api_denied_until_factor_enrolled(self):
         from django.contrib.auth import get_user_model
@@ -177,6 +170,105 @@ class TOTPAndRecoveryTests(Base):
         opts = r.json()['data']['request_options']['publicKey']
         self.assertEqual(opts['userVerification'], 'required')
         self.assertEqual(opts['rpId'], settings.WEBAUTHN_RP_ID)
+
+
+class EmailCodeSecondFactorTests(Base):
+    CODE_RE = r'\b([A-Z0-9]{4}-[A-Z0-9]{4}|[A-Z0-9]{6,8})\b'
+
+    def make_user(self, name='dave'):
+        from django.contrib.auth import get_user_model
+
+        return verify_email(get_user_model().objects.create_user(name, f'{name}@x.de', PW))
+
+    def login(self, name='dave'):
+        mail.outbox.clear()
+        return self.post('/auth/login', {'username': name, 'password': PW})
+
+    def sent_code(self):
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['dave@x.de'])
+        return re.search(r'\n\s*([A-Z0-9]{4}-[A-Z0-9]{4}|[A-Z0-9]{6,8})\s*\n', mail.outbox[0].body).group(1)
+
+    def test_password_only_user_needs_email_code(self):
+        self.make_user()
+        r = self.login()
+        self.assertEqual(r.status_code, 401)
+        self.assertIn('login_by_code', self.flows(r))
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 401)
+        r = self.post('/auth/code/confirm', {'code': self.sent_code()})
+        self.assertEqual(r.status_code, 200, r.content)
+        me = self.client.get('/api/auth/me')
+        self.assertEqual(me.status_code, 200)
+        self.assertTrue(me.json()['mfa_enabled'])
+        self.assertEqual(self.client.get('/api/users').status_code, 403)  # authenticated, not staff
+
+    def test_wrong_code_locks_stage(self):
+        self.make_user()
+        self.login()
+        good = self.sent_code()
+        for _ in range(3):
+            self.assertEqual(self.post('/auth/code/confirm', {'code': 'XXXX-XXXX'}).status_code, 400)
+        r = self.post('/auth/code/confirm', {'code': good})
+        self.assertNotEqual(r.status_code, 200)
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 401)
+
+    def test_expired_code_rejected(self):
+        from unittest import mock
+        import time
+
+        self.make_user()
+        self.login()
+        code = self.sent_code()
+        real = time.time
+        with mock.patch('time.time', lambda: real() + 400):
+            r = self.post('/auth/code/confirm', {'code': code})
+        self.assertNotEqual(r.status_code, 200)
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 401)
+
+    def test_totp_user_gets_totp_stage_and_no_email(self):
+        mfa_user('erin', 'erin@x.de', PW)
+        mail.outbox.clear()
+        r = self.post('/auth/login', {'username': 'erin', 'password': PW})
+        self.assertIn('mfa_authenticate', self.flows(r))
+        self.assertNotIn('login_by_code', self.flows(r))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_passkey_user_gets_no_email_code(self):
+        from django.contrib.auth import get_user_model
+
+        u = verify_email(get_user_model().objects.create_user('pk', 'pk@x.de', PW))
+        Authenticator.objects.create(user=u, type=Authenticator.Type.WEBAUTHN, data={'name': 'k'})
+        mail.outbox.clear()
+        r = self.post('/auth/login', {'username': 'pk', 'password': PW})
+        self.assertIn('mfa_authenticate', self.flows(r))
+        self.assertNotIn('login_by_code', self.flows(r))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_standalone_code_login_blocked(self):
+        self.make_user()
+        for path in ('/auth/code/request', '/auth/reauthenticate/code/request'):
+            r = self.post(path, {'email': 'dave@x.de'})
+            self.assertEqual(r.status_code, 404, path)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 401)
+
+    def test_unverified_email_gets_no_login_code(self):
+        from django.contrib.auth import get_user_model
+
+        u = get_user_model().objects.create_user('unv', 'unv@x.de', PW)
+        EmailAddress.objects.create(user=u, email=u.email, verified=False, primary=True)
+        mail.outbox.clear()
+        r = self.post('/auth/login', {'username': 'unv', 'password': PW})
+        self.assertNotIn('login_by_code', self.flows(r))
+        self.assertIn('verify_email', self.flows(r))
+
+    def test_forged_code_record_without_session_flag_denied(self):
+        u = self.make_user('frank')
+        self.client.force_login(u)
+        s = self.client.session
+        s['account_authentication_methods'] = [{'method': 'code', 'at': 1}]
+        s.save()
+        self.assertEqual(self.client.get('/api/users').status_code, 401)
 
 
 class SessionAuthTests(TestCase):

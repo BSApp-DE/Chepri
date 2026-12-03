@@ -10,7 +10,7 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 
 | Status | Feature |
 |---|---|
-| ✅ | Authentifizierung über django-allauth (Session-Cookie + CSRF, kein JWT): Signup mit E-Mail-Code, Login, Passwort-Reset, TOTP, Passkeys (WebAuthn), Recovery-Codes, Pflicht-MFA; Benutzer-/Rollenverwaltung |
+| ✅ | Authentifizierung über django-allauth (Session-Cookie + CSRF, kein JWT): Signup mit E-Mail-Code, Login, Passwort-Reset, TOTP, Passkeys (WebAuthn), Recovery-Codes, Pflicht-MFA (Fallback ohne TOTP/Passkey: E-Mail-Code nach dem Passwort); Benutzer-/Rollenverwaltung |
 | ✅ | Security-Baseline: Argon2, CSP, HSTS u.a. Header, gehärtete Cookies, Django-Admin standardmäßig aus |
 | ✅ | Eigenes User-Modell: UUID-`sub`, Profilfelder (Anzeigename, Sprache), sicherer Avatar-Upload (WebP 256×256, ohne Metadaten) |
 | 🛣️ | Roadmap: Frontend-Auth-Client, OIDC-Provider, App-Portal, Audit-Log … |
@@ -94,7 +94,7 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 - Passwörter: Argon2 (PBKDF2 nur zum Verifizieren/Upgrade beim Login), Mindestlänge 12.
 - Cookies: `chepri_session` (HttpOnly, SameSite=Lax), `chepri_csrftoken` (JS-lesbar für die SPA); in Produktion `Secure`.
 - Header in Produktion: CSP (ohne `unsafe-inline`; Inline-Script des SPA per Hash), HSTS, `nosniff`, Referrer-Policy, `X-Frame-Options: DENY`, COOP `same-origin`, Permissions-Policy (WebAuthn bleibt erlaubt).
-- Auth: Session-Cookie + CSRF, keine Tokens im Browser; MFA Pflicht; Rate-Limits (login 10/min/IP, fehlgeschlagene Logins 5/5 min, signup 20/min/IP, Passwort-Reset 5/min/Key u.a.) – in Produktion geteilten Cache nutzen; Account-Enumeration unterbunden; Details in `CLAUDE.md`.
+- Auth: Session-Cookie + CSRF, keine Tokens im Browser; MFA Pflicht (TOTP/Passkey, sonst E-Mail-Code; Code-Login allein gesperrt); Rate-Limits (login 10/min/IP, fehlgeschlagene Logins 5/5 min, signup 20/min/IP, Passwort-Reset 5/min/Key u.a.) – in Produktion geteilten Cache nutzen; Account-Enumeration unterbunden; Details in `CLAUDE.md`.
 - Django-Admin ist standardmäßig deaktiviert.
 - Avatare: max. 2 MB, Typ per Inhalt geprüft (nur JPEG/PNG/WebP), Re-Encode zu WebP ohne Metadaten, zufällige Dateinamen, Auslieferung nur per API-View mit `nosniff`.
 - `check --deploy` besteht; `security.W021` (HSTS-Preload) ist bewusst silenced, weil Preload praktisch irreversibel ist.

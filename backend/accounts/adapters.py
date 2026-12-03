@@ -1,31 +1,44 @@
 from allauth.account.adapter import DefaultAccountAdapter
-from allauth.core.exceptions import ImmediateHttpResponse
+from allauth.account.models import EmailAddress
 from allauth.mfa.adapter import DefaultMFAAdapter
+from allauth.mfa.models import Authenticator
+from allauth.mfa.utils import is_mfa_enabled
 from django.conf import settings
-from django.http import JsonResponse
+
+from .auth import EMAIL_CODE_SESSION_KEY, has_code_record
 
 
 class AccountAdapter(DefaultAccountAdapter):
     def is_open_for_signup(self, request):
         return bool(settings.ALLOW_REGISTRATION)
 
-    def pre_login(self, request, user, *, signup, **kwargs):
-        response = super().pre_login(request, user, signup=signup, **kwargs)
-        if response is not None:
-            return response
-        # MFA is mandatory: a user without any second factor/passkey cannot start a session.
-        # A fresh signup (verified e-mail) may log in once to enrol a factor; until then
-        # session_auth (accounts/auth.py) denies every protected API endpoint.
-        from allauth.mfa.utils import is_mfa_enabled
+    def is_login_by_code_required(self, login):
+        """E-mail code is the mandatory 2nd factor iff the user has no TOTP/WebAuthn.
 
-        if not signup and not is_mfa_enabled(user):
-            raise ImmediateHttpResponse(
-                JsonResponse(
-                    {'status': 403, 'errors': [{'code': 'mfa_required', 'message': 'MFA required'}]},
-                    status=403,
-                )
-            )
-        return None
+        Users with TOTP/WebAuthn get allauth's MFA stage instead (never downgraded to an
+        e-mail code). A fresh signup (e-mail just verified by code) may start one session to
+        enrol a factor; ``session_auth`` keeps protected endpoints closed until then.
+        """
+        user = login.user
+        if user is None or getattr(login, 'signup', False):
+            return False
+        if is_mfa_enabled(user, [Authenticator.Type.TOTP, Authenticator.Type.WEBAUTHN]):
+            return False
+        # Codes go only to a verified primary address. Otherwise the (mandatory) e-mail
+        # verification stage runs instead; that session has no 2nd-factor mark, so
+        # session_auth keeps protected endpoints closed until the next full login.
+        if not EmailAddress.objects.filter(user=user, primary=True, verified=True).exists():
+            return False
+        # Passwordless e-mail-code login cannot start (blocked in middleware), so this stage
+        # is only reached after a password authentication.
+        return super().is_login_by_code_required(login)
+
+    def post_login(self, request, user, *, signup, **kwargs):
+        # Reached only after every login stage (incl. the e-mail-code stage) completed.
+        # Mark the session so session_auth accepts it without TOTP/WebAuthn.
+        if not signup and has_code_record(request, user):
+            request.session[EMAIL_CODE_SESSION_KEY] = True
+        return super().post_login(request, user, signup=signup, **kwargs)
 
 
 class MFAAdapter(DefaultMFAAdapter):
