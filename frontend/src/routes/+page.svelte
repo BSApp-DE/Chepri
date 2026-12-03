@@ -4,7 +4,7 @@
 	import { Container } from '@sveltestrap/sveltestrap';
 </script>
 
-<div class="home-page">
+<div class="home-page bg-body-tertiary">
 	<Container class="text-center">
 		{#if auth.isAuthenticated}
 			<h1 class="display-5 mb-2">
@@ -27,6 +27,5 @@
 		display: flex;
 		align-items: center;
 		min-height: calc(100vh - 56px);
-		background: #f8fafc;
 	}
 </style>

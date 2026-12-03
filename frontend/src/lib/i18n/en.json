@@ -4,7 +4,10 @@
 		"login": "Login",
 		"register": "Register",
 		"profile": "Profile",
-		"admin": "Administration"
+		"admin": "Administration",
+		"portal": "Portal",
+		"security": "Profile & Security",
+		"toggle": "Toggle navigation"
 	},
 	"home": {
 		"welcome_user": "Welcome, {username}!",
@@ -145,5 +148,15 @@
 		"username_taken": "This username is already taken.",
 		"signup_closed": "Registration is disabled.",
 		"unexpected": "An unexpected error occurred."
+	},
+	"theme": {
+		"label": "Color theme",
+		"light": "Light",
+		"dark": "Dark",
+		"system": "System"
+	},
+	"brand": {
+		"logo_alt": "Chepri logo",
+		"mark_alt": "Chepri"
 	}
 }

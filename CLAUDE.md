@@ -264,6 +264,14 @@ Muster für Interpolation (Zahlen, Namen):
 {$_('admin.permissions_count', { values: { count: role.permissions.length } })}
 ```
 
+## Design & Theme (Issue #6)
+
+- Theme: Bootstrap-5.3-Farbmodi, `data-bs-theme` auf `<html>`; Wahl `light|dark|system` in `localStorage['theme']` (`stores/theme.svelte.ts`, `ThemeSwitcher.svelte`). Das blockierende Inline-Script in `app.html` setzt das Theme vor dem ersten Paint; CSP: `spa_index` hasht alle Inline-Skripte des Builds automatisch (kein Backend-Change nötig).
+- Markenfarben/Radius/Akzent zentral in `src/lib/styles/chepri.css` (`--chepri-*`, `--bs-primary`). `.btn-primary` nutzt `--chepri-blue-strong` (#3560d0) für AA-Kontrast mit weißem Text.
+- Logo (`lib/assets/chepri-logo.svg`, `chepri-mark.svg`) **nur per `<img>`**, nie inline (enthält `<style>` mit generischen Klassen). Favicons/Manifest in `frontend/static/`. Follow-up: Schriftzug in Pfade umwandeln.
+- Layouts: `AuthLayout.svelte` (zentrierte Karte, Logo; `AuthCard` nutzt es), `AppLayout.svelte` (Navbar, in `+layout.svelte`). Keine hartkodierten Hell-Farben (`bg-light`, `#f8fafc`) – `bg-body*`-Utilities verwenden.
+- DEV im LAN: `.env` (git-ignoriert) mit `ALLOWED_HOSTS=*`; `CSRF_TRUSTED_ORIGINS` braucht jede Origin explizit (keine IP-Wildcards); Vite lauscht mit `host: true`.
+
 ## Frontend component conventions
 
 - **Sveltestrap first**: Use Sveltestrap components (`Navbar`, `Button`, `Card`, `Alert`, `Form`, `Spinner`, …) — never plain HTML if a Sveltestrap equivalent exists

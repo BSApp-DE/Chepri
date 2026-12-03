@@ -1,0 +1,12 @@
+{
+	"name": "Chepri",
+	"short_name": "Chepri",
+	"icons": [
+		{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+		{ "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+	],
+	"theme_color": "#4C7EF3",
+	"background_color": "#2B2B2E",
+	"display": "standalone",
+	"start_url": "/"
+}

@@ -10,6 +10,7 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 
 | Status | Feature |
 |---|---|
+| ✅ | Design-Grundlage: Hell/Dunkel/System-Theme (Bootstrap-Farbmodi, kein Flackern), Chepri-Logo/Favicons, Markenfarben in `frontend/src/lib/styles/chepri.css`, `AuthLayout`/`AppLayout` |
 | ✅ | Frontend-Auth-Client auf allauth headless (Session-Cookie + CSRF-Header, `src/lib/api/allauth.ts`, Session-basierter `AuthStore`, keine Tokens im Browser-Storage) |
 | ✅ | Authentifizierung über django-allauth (Session-Cookie + CSRF, kein JWT): Signup mit E-Mail-Code, Login, Passwort-Reset, TOTP, Passkeys (WebAuthn), Recovery-Codes, Pflicht-MFA (Fallback ohne TOTP/Passkey: E-Mail-Code nach dem Passwort); Benutzer-/Rollenverwaltung |
 | ✅ | Security-Baseline: Argon2, CSP, HSTS u.a. Header, gehärtete Cookies, Django-Admin standardmäßig aus |
@@ -79,7 +80,7 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 | `SECRET_KEY` | – | **Pflicht** bei `DEBUG=False`; fehlend/Platzhalter → Start schlägt fehl |
 | `DEBUG` | `False` | Nur lokal `True` |
 | `ALLOWED_HOSTS` | leer | Kommagetrennt, kein Wildcard-Default |
-| `CSRF_TRUSTED_ORIGINS` | leer | Kommagetrennt (inkl. Schema) |
+| `CSRF_TRUSTED_ORIGINS` | leer | Kommagetrennt (inkl. Schema); keine IP-Wildcards – im LAN-Dev jede Origin (`http://10.0.1.4:5173`) auflisten |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Frontend-Origins |
 | `ALLOW_REGISTRATION` | `False` | Öffentliche Registrierung |
 | `ENABLE_DJANGO_ADMIN` | `False` | Mountet `/django-admin/` (sonst 404) |

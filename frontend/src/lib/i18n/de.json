@@ -4,7 +4,10 @@
 		"login": "Anmelden",
 		"register": "Registrieren",
 		"profile": "Profil",
-		"admin": "Administration"
+		"admin": "Administration",
+		"portal": "Portal",
+		"security": "Profil & Sicherheit",
+		"toggle": "Navigation umschalten"
 	},
 	"home": {
 		"welcome_user": "Willkommen, {username}!",
@@ -145,5 +148,15 @@
 		"username_taken": "Dieser Benutzername ist bereits vergeben.",
 		"signup_closed": "Die Registrierung ist deaktiviert.",
 		"unexpected": "Ein unerwarteter Fehler ist aufgetreten."
+	},
+	"theme": {
+		"label": "Farbschema",
+		"light": "Hell",
+		"dark": "Dunkel",
+		"system": "System"
+	},
+	"brand": {
+		"logo_alt": "Chepri-Logo",
+		"mark_alt": "Chepri"
 	}
 }

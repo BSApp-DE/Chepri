@@ -412,7 +412,7 @@
 						<p class="small text-muted mb-1">{$_('totp.secret_label')}</p>
 						<!-- prettier-ignore: no whitespace inside, the secret is copied via user-select-all -->
 						<!-- prettier-ignore -->
-						<code class="d-block mb-3 p-2 bg-light rounded small user-select-all">{totpSecret}</code>
+						<code class="d-block mb-3 p-2 bg-body-secondary rounded small user-select-all">{totpSecret}</code>
 
 						<Form onsubmit={confirmTotp}>
 							<FormField
