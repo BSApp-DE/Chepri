@@ -31,7 +31,8 @@
 		"passkey": "Sign in with passkey",
 		"passkey_failed": "Passkey sign-in failed.",
 		"or": "or",
-		"forgot_password": "Forgot password?"
+		"forgot_password": "Forgot password?",
+		"registered": "Account created. Sign in with your password; we will send you an email code."
 	},
 	"register": {
 		"title": "Register",
@@ -188,5 +189,38 @@
 	},
 	"code": {
 		"box_label": "Character {index} of {total}"
+	},
+	"signup": {
+		"step_code": "Verify your email",
+		"step_passkey": "Create your passkey",
+		"step_totp": "Set up authenticator app",
+		"step_recovery": "Save your recovery codes",
+		"choose_hint": "Choose how you want to sign in. Every option protects your account with a second factor.",
+		"with_passkey": "Register with passkey",
+		"recommended": "Recommended – fastest and most secure",
+		"passkey_unsupported": "Passkeys are not supported by this browser.",
+		"with_password": "Register with password",
+		"password_hint": "At least {min} characters. Avoid common or personal words.",
+		"continue": "Continue",
+		"back": "← Back",
+		"code_hint": "If the address is valid, you will receive a code by email (8 letters, format XXXX-XXXX). Enter it to verify your address.",
+		"passkey_hint": "Your email is verified. Now create a passkey on this device; it replaces the password.",
+		"create_passkey": "Create passkey",
+		"passkey_name": "Passkey",
+		"passkey_cancelled": "Passkey creation was cancelled. Please try again.",
+		"totp_hint": "Optional: scan the QR code with an authenticator app and enter the code. Without it, an email code is your second factor at every sign-in.",
+		"skip_totp": "Skip – use email codes",
+		"skip_totp_hint": "You will be signed out and can sign in with your password and an email code.",
+		"recovery_hint": "Use these codes to sign in if you lose access to your second factor. Each code works once.",
+		"recovery_once": "These codes are shown only once. Store them somewhere safe.",
+		"copy": "Copy",
+		"copied": "Copied",
+		"download": "Download",
+		"recovery_confirm": "I have stored my recovery codes safely."
+	},
+	"verify_email": {
+		"title": "Verify email",
+		"checking": "Verifying…",
+		"invalid": "This verification link is invalid or has expired."
 	}
 }

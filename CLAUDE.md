@@ -117,6 +117,8 @@ allauth (`account`, `mfa`, `usersessions`, `headless`) ist das einzige Auth-Fund
 
 **Login-UI (Issue #7):** `/login` (Passkey-Button + Conditional UI via `autocomplete="username webauthn"`, Passwort-Formular), `/login/mfa` (TOTP/Recovery-Code, WebAuthn als 2. Faktor), `/login/code` (E-Mail-Code mit Resend/30-s-Cooldown via `auth/code/resend`), `/reset-password` + `/reset-password/[key]` (kein Auto-Login nach Reset → 2. Faktor bleibt Pflicht). WebAuthn nativ über `navigator.credentials` (`src/lib/utils/webauthn.ts`, kein `@simplewebauthn`; allauth liefert WebAuthn-JSON). **`?next=` immer über `safeNext()`** (`src/lib/utils/redirect.ts`, nur relative Pfade mit einem `/`, mehrfach dekodiert geprüft; Tests mit Vitest: `npm test`). Code-Eingabe über `CodeInput.svelte` (einzelne Boxen mit Paste/Autofill): E-Mail-Code = 8 Buchstaben `XXXX-XXXX` (allauth, Bindestrich optional), TOTP = 6 Ziffern, Recovery-Code = 8 Ziffern. Hilfen: `utils/next.ts`, `utils/authResult.ts` (generische Fehlerkeys).
 
+**Signup-Wizard (Issue #8):** `/signup` (`/register` leitet um; nur bei `allow_registration`, sonst → `/login`). Schritte: Methodenwahl (Passkey empfohlen / Passwort) → Formular → E-Mail-Code (`verify_email`, im Wizard statt `/login/code`) → Passkey erstellen (`mfa_signup_webauthn`: `POST`/`GET`/`PUT auth/webauthn/signup`, `createCredential()` in `utils/webauthn.ts`) bzw. optional TOTP (QR via `qrcode`) → Recovery-Codes einmalig (`RecoveryCodes.svelte`, Pflicht-Checkbox). TOTP überspringen = Logout + `/login?registered=1` (E-Mail-Code ist 2. Faktor). `/verify-email/[key]` für `HEADLESS_FRONTEND_URLS`.
+
 ## RBAC / Berechtigungen
 
 Django's eingebautes Groups-&-Permissions-System wird genutzt. Gruppen und Rechte werden über `/api/auth/me` ans Frontend geliefert.

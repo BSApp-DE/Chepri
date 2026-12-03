@@ -31,7 +31,8 @@
 		"passkey": "Mit Passkey anmelden",
 		"passkey_failed": "Anmeldung mit Passkey fehlgeschlagen.",
 		"or": "oder",
-		"forgot_password": "Passwort vergessen?"
+		"forgot_password": "Passwort vergessen?",
+		"registered": "Konto erstellt. Melde dich mit deinem Passwort an; wir senden dir einen E-Mail-Code."
 	},
 	"register": {
 		"title": "Registrieren",
@@ -188,5 +189,38 @@
 	},
 	"code": {
 		"box_label": "Zeichen {index} von {total}"
+	},
+	"signup": {
+		"step_code": "E-Mail bestätigen",
+		"step_passkey": "Passkey erstellen",
+		"step_totp": "Authenticator-App einrichten",
+		"step_recovery": "Recovery-Codes sichern",
+		"choose_hint": "Wähle, wie du dich anmelden möchtest. Jede Variante schützt dein Konto mit einem zweiten Faktor.",
+		"with_passkey": "Mit Passkey registrieren",
+		"recommended": "Empfohlen – am schnellsten und sichersten",
+		"passkey_unsupported": "Dieser Browser unterstützt keine Passkeys.",
+		"with_password": "Mit Passwort registrieren",
+		"password_hint": "Mindestens {min} Zeichen. Vermeide häufige oder persönliche Wörter.",
+		"continue": "Weiter",
+		"back": "← Zurück",
+		"code_hint": "Wenn die Adresse gültig ist, erhältst du einen Code per E-Mail (8 Buchstaben, Format XXXX-XXXX). Gib ihn ein, um die Adresse zu bestätigen.",
+		"passkey_hint": "Deine E-Mail ist bestätigt. Erstelle jetzt einen Passkey auf diesem Gerät; er ersetzt das Passwort.",
+		"create_passkey": "Passkey erstellen",
+		"passkey_name": "Passkey",
+		"passkey_cancelled": "Die Passkey-Erstellung wurde abgebrochen. Bitte erneut versuchen.",
+		"totp_hint": "Optional: Scanne den QR-Code mit einer Authenticator-App und gib den Code ein. Ohne App ist ein E-Mail-Code bei jeder Anmeldung dein zweiter Faktor.",
+		"skip_totp": "Überspringen – E-Mail-Codes nutzen",
+		"skip_totp_hint": "Du wirst abgemeldet und kannst dich mit Passwort und E-Mail-Code anmelden.",
+		"recovery_hint": "Mit diesen Codes meldest du dich an, falls du den zweiten Faktor verlierst. Jeder Code gilt nur einmal.",
+		"recovery_once": "Diese Codes werden nur einmal angezeigt. Bewahre sie sicher auf.",
+		"copy": "Kopieren",
+		"copied": "Kopiert",
+		"download": "Herunterladen",
+		"recovery_confirm": "Ich habe meine Recovery-Codes sicher gespeichert."
+	},
+	"verify_email": {
+		"title": "E-Mail bestätigen",
+		"checking": "Wird geprüft…",
+		"invalid": "Dieser Bestätigungslink ist ungültig oder abgelaufen."
 	}
 }

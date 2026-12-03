@@ -5,7 +5,12 @@ import { allauth, type AuthResult, type FlowId } from '#lib/api/allauth';
 /** Flows the UI can currently handle after the password step. */
 export type PendingFlow = Extract<
 	FlowId,
-	'verify_email' | 'login_by_code' | 'mfa_authenticate' | 'reauthenticate' | 'mfa_reauthenticate'
+	| 'verify_email'
+	| 'login_by_code'
+	| 'mfa_authenticate'
+	| 'reauthenticate'
+	| 'mfa_reauthenticate'
+	| 'mfa_signup_webauthn'
 >;
 
 const HANDLED: ReadonlySet<string> = new Set<PendingFlow>([
@@ -13,7 +18,8 @@ const HANDLED: ReadonlySet<string> = new Set<PendingFlow>([
 	'login_by_code',
 	'mfa_authenticate',
 	'reauthenticate',
-	'mfa_reauthenticate'
+	'mfa_reauthenticate',
+	'mfa_signup_webauthn'
 ]);
 
 class AuthStore {
@@ -117,6 +123,16 @@ class AuthStore {
 
 	signup(username: string, email: string, password: string) {
 		return this.run(() => allauth.signup({ username, email, password }));
+	}
+
+	/** Start a passkey signup; the next pending flow tells which step follows. */
+	signupWithPasskey(username: string, email: string) {
+		return this.run(() => allauth.webauthnSignup({ username, email }));
+	}
+
+	/** Finish the passkey signup with the created credential. */
+	finishPasskeySignup(name: string, credential: unknown) {
+		return this.run(() => allauth.webauthnSignupFinish(name, credential));
 	}
 
 	/** Submit the code for whichever step is pending (e-mail code, TOTP/recovery code, e-mail verification). */

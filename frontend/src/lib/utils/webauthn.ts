@@ -98,3 +98,62 @@ export async function getAssertion(
 		throw e;
 	}
 }
+
+interface CreationOptionsJSON {
+	challenge: string;
+	user: { id: string; [key: string]: unknown };
+	excludeCredentials?: { id: string; type: string; transports?: string[] }[];
+	[key: string]: unknown;
+}
+
+function parseCreationOptions(json: CreationOptionsJSON): PublicKeyCredentialCreationOptions {
+	if (typeof PublicKeyCredential.parseCreationOptionsFromJSON === 'function') {
+		return PublicKeyCredential.parseCreationOptionsFromJSON(
+			json as unknown as PublicKeyCredentialCreationOptionsJSON
+		);
+	}
+	return {
+		...(json as object),
+		challenge: b64urlToBuf(json.challenge),
+		user: { ...json.user, id: b64urlToBuf(json.user.id) },
+		excludeCredentials: json.excludeCredentials?.map((c) => ({ ...c, id: b64urlToBuf(c.id) }))
+	} as PublicKeyCredentialCreationOptions;
+}
+
+function attestationToJSON(cred: PublicKeyCredential): unknown {
+	if (typeof cred.toJSON === 'function') return cred.toJSON();
+	const r = cred.response as AuthenticatorAttestationResponse;
+	return {
+		type: cred.type,
+		id: cred.id,
+		rawId: bufToB64url(cred.rawId),
+		authenticatorAttachment: cred.authenticatorAttachment,
+		clientExtensionResults: cred.getClientExtensionResults(),
+		response: {
+			clientDataJSON: bufToB64url(r.clientDataJSON),
+			attestationObject: bufToB64url(r.attestationObject),
+			transports: r.getTransports?.() ?? []
+		}
+	};
+}
+
+/**
+ * Create a new passkey with options as delivered by allauth
+ * (`data.creation_options`, i.e. `{ publicKey: {...} }`).
+ * Returns the credential JSON, or `null` if the user cancelled.
+ */
+export async function createCredential(creationOptions: unknown): Promise<unknown | null> {
+	const json = (creationOptions as { publicKey?: CreationOptionsJSON })?.publicKey;
+	if (!json) throw new Error('Invalid WebAuthn options');
+	try {
+		const cred = (await navigator.credentials.create({
+			publicKey: parseCreationOptions(json)
+		})) as PublicKeyCredential | null;
+		return cred ? attestationToJSON(cred) : null;
+	} catch (e) {
+		if (e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'AbortError')) {
+			return null;
+		}
+		throw e;
+	}
+}

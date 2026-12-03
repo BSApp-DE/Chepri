@@ -154,9 +154,14 @@ export const allauth = {
 	webauthnLogin: (credential: unknown) => call('POST', '/auth/webauthn/login', { credential }),
 	webauthnAuthenticate: (credential: unknown) =>
 		call('POST', '/auth/webauthn/authenticate', { credential }),
-	webauthnSignupOptions: () => call('GET', '/auth/webauthn/signup'),
+	/** Creation options for the pending passkey-signup stage (`mfa_signup_webauthn`). */
+	webauthnSignupOptions: () => call<{ creation_options: unknown }>('GET', '/auth/webauthn/signup'),
+	/** Start a passkey signup (no password). */
 	webauthnSignup: (body: { email: string; username?: string }) =>
 		call('POST', '/auth/webauthn/signup', body),
+	/** Finish a passkey signup with the created credential. */
+	webauthnSignupFinish: (name: string, credential: unknown) =>
+		call('PUT', '/auth/webauthn/signup', { name, credential }),
 
 	// Password
 	requestPasswordReset: (email: string) => call('POST', '/auth/password/request', { email }),

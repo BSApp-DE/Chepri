@@ -106,7 +106,7 @@
 				{#if appConfig.allowRegistration}
 					<NavItem class="mb-1 mb-md-0">
 						<NavLink
-							href="/register"
+							href="/signup"
 							class="btn btn-primary btn-sm text-white w-100 w-md-auto"
 							onclick={closeNav}
 						>

@@ -79,6 +79,9 @@
 </script>
 
 <AuthCard title={$_('login.title')}>
+	{#if page.url.searchParams.get('registered')}
+		<Alert color="success" class="py-2 mb-3">{$_('login.registered')}</Alert>
+	{/if}
 	{#if passkeyAvailable}
 		<Button
 			type="button"

@@ -12,7 +12,7 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 |---|---|
 | ✅ | Design-Grundlage: Hell/Dunkel/System-Theme (Bootstrap-Farbmodi, kein Flackern), Chepri-Logo/Favicons, Markenfarben in `frontend/src/lib/styles/chepri.css`, `AuthLayout`/`AppLayout` |
 | ✅ | Frontend-Auth-Client auf allauth headless (Session-Cookie + CSRF-Header, `src/lib/api/allauth.ts`, Session-basierter `AuthStore`, keine Tokens im Browser-Storage) |
-| ✅ | Authentifizierung über django-allauth (Session-Cookie + CSRF, kein JWT): Signup mit E-Mail-Code, Login, Passwort-Reset, TOTP, Passkeys (WebAuthn), Recovery-Codes, Pflicht-MFA (Fallback ohne TOTP/Passkey: E-Mail-Code nach dem Passwort); Benutzer-/Rollenverwaltung; Login-UI (Issue #7): Passkey-Button + Conditional UI, Passwort + TOTP/Recovery/E-Mail-Code, Passwort-Reset-Seiten, sicheres `?next=` |
+| ✅ | Authentifizierung über django-allauth (Session-Cookie + CSRF, kein JWT): Signup mit E-Mail-Code, Login, Passwort-Reset, TOTP, Passkeys (WebAuthn), Recovery-Codes, Pflicht-MFA (Fallback ohne TOTP/Passkey: E-Mail-Code nach dem Passwort); Benutzer-/Rollenverwaltung; Login-UI (Issue #7): Passkey-Button + Conditional UI, Passwort + TOTP/Recovery/E-Mail-Code, Passwort-Reset-Seiten, sicheres `?next=`; Registrierungs-Wizard (Issue #8) unter `/signup` mit Wahl Passkey/Passwort, E-Mail-Code, optionalem TOTP-Setup (QR) und einmaliger Recovery-Code-Anzeige, `/verify-email/[key]` |
 | ✅ | Security-Baseline: Argon2, CSP, HSTS u.a. Header, gehärtete Cookies, Django-Admin standardmäßig aus |
 | ✅ | Eigenes User-Modell: UUID-`sub`, Profilfelder (Anzeigename, Sprache), sicherer Avatar-Upload (WebP 256×256, ohne Metadaten) |
 | 🛣️ | Roadmap: OIDC-Provider, App-Portal, Audit-Log … |
