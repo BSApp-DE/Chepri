@@ -50,7 +50,7 @@ class UserModelTests(TestCase):
         old = u.sub
         self.client.force_login(u)
         self.client.patch(
-            '/api/auth/profile', data={'sub': str(uuid.uuid4())},
+            '/api/me/profile', data={'sub': str(uuid.uuid4())},
             content_type='application/json',
         )
         u.refresh_from_db()

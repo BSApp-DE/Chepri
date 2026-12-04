@@ -300,7 +300,7 @@ class SessionAuthTests(TestCase):
         u = mfa_user()
         c = Client(enforce_csrf_checks=True)
         c.force_login(u)
-        r = c.patch('/api/auth/profile', {'display_name': 'x'}, content_type='application/json')
+        r = c.patch('/api/me/profile', {'display_name': 'x'}, content_type='application/json')
         self.assertEqual(r.status_code, 403)
         self.assertEqual(c.get('/api/auth/me').status_code, 200)
 
@@ -322,3 +322,62 @@ class SessionAuthTests(TestCase):
     def test_session_cookie_age_12h(self):
         self.assertEqual(settings.SESSION_COOKIE_AGE, 12 * 3600)
         self.assertFalse(settings.SESSION_EXPIRE_AT_BROWSER_CLOSE)
+
+
+class ProfileAndLastMethodTests(Base):
+    WEBAUTHN = f'{BASE}/account/authenticators/webauthn'
+
+    def _passkey(self, user, name='k'):
+        return Authenticator.objects.create(
+            user=user, type=Authenticator.Type.WEBAUTHN, data={'name': name, 'credential': {}}
+        )
+
+    def _delete(self, ids):
+        return self.client.delete(
+            self.WEBAUTHN, json.dumps({'authenticators': ids}), content_type='application/json'
+        )
+
+    def _login(self, user):
+        from accounts.testing import fresh_login
+
+        fresh_login(self.client, user)
+
+    def test_profile_patch_updates_only_own_whitelisted_fields(self):
+        u = mfa_user()
+        self._login(u)
+        r = self.client.patch(
+            '/api/me/profile',
+            {'first_name': 'A', 'locale': 'en'},
+            content_type='application/json',
+        )
+        self.assertEqual(r.status_code, 200)
+        u.refresh_from_db()
+        self.assertEqual((u.first_name, u.locale), ('A', 'en'))
+        bad = self.client.patch('/api/me/profile', {'locale': 'xx'}, content_type='application/json')
+        self.assertEqual(bad.status_code, 422)
+
+    def test_last_passkey_of_passwordless_user_cannot_be_deleted(self):
+        u = mfa_user()
+        u.set_unusable_password()
+        u.save()
+        key = self._passkey(u)
+        self._login(u)
+        r = self._delete([key.pk])
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.json()['errors'][0]['code'], 'last_login_method')
+        self.assertTrue(Authenticator.objects.filter(pk=key.pk).exists())
+
+    def test_one_of_two_passkeys_can_be_deleted(self):
+        u = mfa_user()
+        u.set_unusable_password()
+        u.save()
+        k1, k2 = self._passkey(u, 'a'), self._passkey(u, 'b')
+        self._login(u)
+        self.assertEqual(self._delete([k1.pk, k2.pk]).status_code, 400)
+        self.assertNotEqual(self._delete([k1.pk]).status_code, 400)  # 401 = allauth reauth, not us
+
+    def test_passkey_can_be_deleted_when_password_exists(self):
+        u = mfa_user()
+        key = self._passkey(u)
+        self._login(u)
+        self.assertNotEqual(self._delete([key.pk]).status_code, 400)  # 401 = allauth reauth, not us

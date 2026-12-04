@@ -4,6 +4,7 @@ from ninja.errors import HttpError
 from ninja.files import UploadedFile
 from ninja_extra import api_controller, route
 from accounts.auth import session_auth
+from accounts.schemas import UpdateProfileSchema, UserSchema
 
 from django.contrib.auth import get_user_model
 
@@ -19,6 +20,19 @@ def avatar_url(user) -> str | None:
 
 @api_controller('/me', tags=['Profile'])
 class MeController:
+
+    @route.patch('/profile', response=UserSchema, auth=session_auth)
+    def update_profile(self, request, data: UpdateProfileSchema):
+        from accounts.api import user_schema  # lazy: accounts.api imports this module
+
+        # No ID in the URL: users can only modify themselves.
+        user = request.user
+        changes = data.model_dump(exclude_unset=True, exclude_none=True)
+        for field, value in changes.items():
+            setattr(user, field, value)
+        if changes:
+            user.save(update_fields=list(changes))
+        return user_schema(request, user)
 
     @route.post('/avatar', response=AvatarSchema, auth=session_auth)
     def upload_avatar(self, request, file: File[UploadedFile]):

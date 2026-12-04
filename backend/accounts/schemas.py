@@ -25,5 +25,6 @@ class UserSchema(BaseModel):
     groups: list[str] = []
     permissions: list[str] = []
     mfa_enabled: bool = False
+    has_usable_password: bool = True
 
     model_config = {'from_attributes': True}

@@ -3,13 +3,13 @@ from ninja_extra import api_controller, route
 
 from users.api import avatar_url
 
-from .auth import has_second_factor, session_auth, session_auth_no_mfa
-from .schemas import UpdateProfileSchema, UserSchema
+from .auth import has_second_factor, session_auth_no_mfa
+from .schemas import UserSchema
 
 User = get_user_model()
 
 
-def _user_schema(request, user) -> dict:
+def user_schema(request, user) -> dict:
     return {
         'id': user.id,
         'sub': str(user.sub),
@@ -24,6 +24,7 @@ def _user_schema(request, user) -> dict:
         'groups': list(user.groups.values_list('name', flat=True)),
         'permissions': sorted(user.get_all_permissions()),
         'mfa_enabled': has_second_factor(request, user),
+        'has_usable_password': user.has_usable_password(),
     }
 
 
@@ -34,14 +35,4 @@ class AuthController:
 
     @route.get('/me', response=UserSchema, auth=session_auth_no_mfa)
     def me(self, request):
-        return _user_schema(request, request.user)
-
-    @route.patch('/profile', response=UserSchema, auth=session_auth)
-    def update_profile(self, request, data: UpdateProfileSchema):
-        user = request.user
-        changes = data.model_dump(exclude_unset=True, exclude_none=True)
-        for field, value in changes.items():
-            setattr(user, field, value)
-        if changes:
-            user.save(update_fields=list(changes))
-        return _user_schema(request, user)
+        return user_schema(request, request.user)

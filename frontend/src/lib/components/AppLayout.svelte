@@ -60,7 +60,7 @@
 					</NavLink>
 				</NavItem>
 				<NavItem>
-					<NavLink href="/profile" onclick={closeNav}>
+					<NavLink href="/account/security" onclick={closeNav}>
 						<Icon name="shield-check" class="me-1" />{$_('nav.security')}
 					</NavLink>
 				</NavItem>
@@ -91,8 +91,11 @@
 							{/if}{auth.user?.display_name || auth.user?.email || '…'}
 						</DropdownToggle>
 						<DropdownMenu end>
-							<DropdownItem href="/profile" onclick={closeNav}>
+							<DropdownItem href="/account/profile" onclick={closeNav}>
 								<Icon name="person-gear" class="me-2" />{$_('nav.profile')}
+							</DropdownItem>
+							<DropdownItem href="/account/security" onclick={closeNav}>
+								<Icon name="shield-lock" class="me-2" />{$_('nav.security_page')}
 							</DropdownItem>
 							<li><hr class="dropdown-divider" /></li>
 							<DropdownItem onclick={logout}>

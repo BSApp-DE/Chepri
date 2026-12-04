@@ -47,7 +47,9 @@ export type AuthResult<D = unknown> =
 	| { kind: 'forbidden'; errors: FieldError[] }
 	| { kind: 'not_found'; meta?: Record<string, unknown>; data?: D }
 	| { kind: 'gone' }
-	| { kind: 'error'; status: number };
+	| { kind: 'error'; status: number }
+	/** The user dismissed the re-authentication prompt. */
+	| { kind: 'cancelled' };
 
 interface Envelope {
 	status?: number;
@@ -142,6 +144,12 @@ export const allauth = {
 	resendLoginCode: () => call('POST', '/auth/code/resend'),
 	resendEmailVerification: () => call('POST', '/auth/email/verify/resend'),
 	reauthenticate: (password: string) => call('POST', '/auth/reauthenticate', { password }),
+	/** Re-authenticate with a TOTP or recovery code. */
+	mfaReauthenticate: (code: string) => call('POST', '/auth/2fa/reauthenticate', { code }),
+	webauthnReauthOptions: () =>
+		call<{ request_options: unknown }>('GET', '/auth/webauthn/reauthenticate'),
+	webauthnReauthenticate: (credential: unknown) =>
+		call('POST', '/auth/webauthn/reauthenticate', { credential }),
 
 	// WebAuthn
 	/** Options for passwordless (passkey) login. */
@@ -167,7 +175,8 @@ export const allauth = {
 		call('GET', '/auth/password/reset', undefined, { 'X-Password-Reset-Key': key }),
 	resetPassword: (key: string, password: string) =>
 		call('POST', '/auth/password/reset', { key, password }),
-	changePassword: (current_password: string, new_password: string) =>
+	/** `current_password` is omitted for accounts without a usable password (passkey signup). */
+	changePassword: (current_password: string | undefined, new_password: string) =>
 		call('POST', '/account/password/change', { current_password, new_password }),
 
 	// E-mail addresses
@@ -185,7 +194,11 @@ export const allauth = {
 		call<{ unused_codes?: string[] }>('GET', '/account/authenticators/recovery-codes'),
 	regenerateRecoveryCodes: () => call('POST', '/account/authenticators/recovery-codes'),
 	listWebauthn: () => call<Authenticator[]>('GET', '/account/authenticators/webauthn'),
-	webauthnCreateOptions: () => call('GET', '/account/authenticators/webauthn'),
+	/** Creation options for registering an additional passkey. */
+	webauthnCreateOptions: () =>
+		call<{ creation_options: unknown }>('GET', '/account/authenticators/webauthn'),
+	renameWebauthn: (id: number, name: string) =>
+		call('PUT', '/account/authenticators/webauthn', { id, name }),
 	addWebauthn: (name: string, credential: unknown) =>
 		call('POST', '/account/authenticators/webauthn', { name, credential }),
 	removeWebauthn: (ids: number[]) =>
@@ -213,7 +226,8 @@ const ERROR_KEYS: Record<string, string> = {
 	password_entirely_numeric: 'auth_error.password_weak',
 	password_too_similar: 'auth_error.password_weak',
 	email_taken: 'auth_error.email_taken',
-	signup_closed: 'auth_error.signup_closed'
+	signup_closed: 'auth_error.signup_closed',
+	last_login_method: 'auth_error.last_method'
 };
 
 export function errorKey(errors: FieldError[]): string | null {

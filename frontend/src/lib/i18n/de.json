@@ -7,7 +7,8 @@
 		"admin": "Administration",
 		"portal": "Portal",
 		"security": "Profil & Sicherheit",
-		"toggle": "Navigation umschalten"
+		"toggle": "Navigation umschalten",
+		"security_page": "Sicherheit"
 	},
 	"home": {
 		"welcome_user": "Willkommen, {username}!",
@@ -67,7 +68,30 @@
 		"error_wrong_password": "Das aktuelle Passwort ist falsch.",
 		"error_failed": "Ein Fehler ist aufgetreten. Bitte erneut versuchen.",
 		"mfa_active": "Aktive Methode",
-		"email_added": "Bestätigungs-E-Mail gesendet. Die Adresse wird nach Bestätigung aktiv."
+		"email_added": "Bestätigungs-E-Mail gesendet. Die Adresse wird nach Bestätigung aktiv.",
+		"go_security": "Sicherheitseinstellungen",
+		"section_avatar": "Profilbild",
+		"avatar_alt": "Profilbild",
+		"avatar_choose": "Bild auswählen",
+		"avatar_hint": "JPEG, PNG oder WebP, max. 2 MB, bis 4096×4096 px. Es wird quadratisch zugeschnitten.",
+		"avatar_warning": "Die Datei wirkt zu groß oder hat einen nicht unterstützten Typ. Der Server entscheidet endgültig.",
+		"avatar_upload": "Hochladen",
+		"avatar_delete": "Bild entfernen",
+		"avatar_confirm_delete": "Profilbild wirklich entfernen?",
+		"first_name": "Vorname",
+		"last_name": "Nachname",
+		"display_name": "Anzeigename",
+		"language": "Sprache",
+		"language_de": "Deutsch",
+		"language_en": "English",
+		"info_saved": "Profil gespeichert.",
+		"section_email": "E-Mail-Adresse",
+		"email_current": "Aktuelle Adresse",
+		"email_new": "Neue E-Mail-Adresse",
+		"email_hint": "Die neue Adresse muss per Code bestätigt werden, bevor sie aktiv wird. An die aktuelle Adresse geht eine Benachrichtigung.",
+		"email_change": "E-Mail ändern",
+		"section_set_password": "Passwort festlegen",
+		"set_password_hint": "Du hast dich ohne Passwort registriert. Du kannst eines als zusätzliche Anmeldemethode hinzufügen."
 	},
 	"mfa": {
 		"step_title": "Zwei-Faktor-Authentifizierung",
@@ -159,7 +183,8 @@
 		"password_weak": "Das Passwort ist zu schwach (mind. 12 Zeichen, nicht zu gebräuchlich).",
 		"email_taken": "Diese E-Mail-Adresse wird bereits verwendet.",
 		"signup_closed": "Die Registrierung ist deaktiviert.",
-		"unexpected": "Ein unerwarteter Fehler ist aufgetreten."
+		"unexpected": "Ein unerwarteter Fehler ist aufgetreten.",
+		"last_method": "Die letzte Anmeldemethode kann nicht entfernt werden. Lege zuerst ein Passwort fest oder füge einen weiteren Passkey hinzu."
 	},
 	"theme": {
 		"label": "Farbschema",
@@ -218,5 +243,45 @@
 		"title": "E-Mail bestätigen",
 		"checking": "Wird geprüft…",
 		"invalid": "Dieser Bestätigungslink ist ungültig oder abgelaufen."
+	},
+	"reauth": {
+		"title": "Bitte bestätigen",
+		"hint": "Das ist eine sicherheitskritische Aktion. Bitte bestätige deine Identität, um fortzufahren.",
+		"methods": "Bestätigungsmethode",
+		"mode_password": "Passwort",
+		"mode_code": "Code",
+		"mode_passkey": "Passkey",
+		"code_label": "Authenticator- oder Recovery-Code"
+	},
+	"passkeys": {
+		"section": "Passkeys",
+		"none": "Noch keine Passkeys registriert.",
+		"name": "Name",
+		"name_placeholder": "z. B. Laptop",
+		"created": "Erstellt",
+		"last_used": "Zuletzt benutzt",
+		"never": "nie",
+		"rename": "Umbenennen",
+		"delete": "Löschen",
+		"add": "Passkey hinzufügen",
+		"create": "Passkey erstellen",
+		"unsupported": "Dieser Browser unterstützt keine Passkeys.",
+		"last_hint": "Dein einziger Passkey kann nicht entfernt werden, solange das Konto kein Passwort hat. Lege zuerst ein Passwort fest oder füge einen weiteren Passkey hinzu.",
+		"added_ok": "Passkey hinzugefügt.",
+		"deleted_ok": "Passkey gelöscht.",
+		"error_failed": "Die Passkey-Aktion ist fehlgeschlagen. Bitte erneut versuchen.",
+		"confirm_delete": "Passkey „{name}“ wirklich löschen?"
+	},
+	"recovery": {
+		"section": "Recovery-Codes",
+		"status": "Ungenutzte Codes:",
+		"remaining": "{count} von {total}",
+		"regenerate": "Neue Codes erzeugen",
+		"confirm_regenerate": "Neue Recovery-Codes erzeugen? Die alten Codes werden sofort ungültig.",
+		"none": "Recovery-Codes entstehen, wenn du eine Authenticator-App oder einen Passkey einrichtest."
+	},
+	"security": {
+		"title": "Sicherheit",
+		"go_profile": "Profil bearbeiten"
 	}
 }

@@ -77,6 +77,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'allauth.account.middleware.AccountMiddleware',
     'allauth.usersessions.middleware.UserSessionsMiddleware',
+    'backend.middleware.LastLoginMethodMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 

@@ -28,7 +28,7 @@ export async function rawRequest(
 ): Promise<{ status: number; data: unknown }> {
 	const method = (options.method ?? 'GET').toUpperCase();
 	const headers: Record<string, string> = { Accept: 'application/json' };
-	if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+	if (typeof options.body === 'string') headers['Content-Type'] = 'application/json';
 	if (!SAFE_METHODS.has(method)) {
 		const csrf = readCookie(CSRF_COOKIE);
 		if (csrf) headers['X-CSRFToken'] = csrf;
@@ -57,5 +57,7 @@ export const apiClient = {
 		request<T>(endpoint, { method: 'POST', body: JSON.stringify(body) }),
 	patch: <T>(endpoint: string, body: unknown) =>
 		request<T>(endpoint, { method: 'PATCH', body: JSON.stringify(body) }),
+	/** Multipart upload; the browser sets the Content-Type boundary itself. */
+	upload: <T>(endpoint: string, body: FormData) => request<T>(endpoint, { method: 'POST', body }),
 	delete: <T>(endpoint: string) => request<T>(endpoint, { method: 'DELETE' })
 };

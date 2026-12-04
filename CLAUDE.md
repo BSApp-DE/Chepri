@@ -119,6 +119,8 @@ allauth (`account`, `mfa`, `usersessions`, `headless`) ist das einzige Auth-Fund
 
 **Signup-Wizard (Issue #8):** `/signup` (`/register` leitet um; nur bei `allow_registration`, sonst → `/login`). Schritte: Methodenwahl (Passkey empfohlen / Passwort) → Formular (nur E-Mail [+ Passwort], kein Benutzername) → E-Mail-Code (`verify_email`, im Wizard statt `/login/code`) → Passkey erstellen (`mfa_signup_webauthn`: `POST`/`GET`/`PUT auth/webauthn/signup`, `createCredential()` in `utils/webauthn.ts`) bzw. optional TOTP (QR via `qrcode`) → Recovery-Codes einmalig (`RecoveryCodes.svelte`, Pflicht-Checkbox). TOTP überspringen = Logout + `/login?registered=1` (E-Mail-Code ist 2. Faktor). `/verify-email/[key]` für `HEADLESS_FRONTEND_URLS`.
 
+**Profil & Sicherheit (Issue #9):** Reauth zentral über `stores/reauth.svelte.ts` (`reauth.guarded(action)` öffnet bei `reauth_required` `ReauthModal.svelte` mit Passwort/TOTP-Recovery/Passkey und wiederholt die Aktion; Ergebnis `cancelled` bei Abbruch). Sektionen in `lib/components/security/`. **Letzte Login-Methode:** allauth headless ruft `MFAAdapter.can_delete_authenticator` beim Passkey-Löschen nicht auf, daher `LastLoginMethodMiddleware` (`backend/middleware.py`, Logik `accounts/auth.py: would_lose_last_login_method`): `DELETE …/account/authenticators/webauthn` → 400 `last_login_method`, wenn danach weder nutzbares Passwort noch Passkey bliebe. `/api/auth/me` liefert `has_usable_password`.
+
 ## RBAC / Berechtigungen
 
 Django's eingebautes Groups-&-Permissions-System wird genutzt. Gruppen und Rechte werden über `/api/auth/me` ans Frontend geliefert.
@@ -143,7 +145,7 @@ Django's eingebautes Groups-&-Permissions-System wird genutzt. Gruppen und Recht
 
 **accounts:**
 - `GET /api/auth/me` — aktueller User inkl. `mfa_enabled` (Session, auch ohne MFA)
-- `PATCH /api/auth/profile` — Anzeigename, Vor-/Nachname, Sprache (session_auth); E-Mail/Passwort ändern über allauth headless (`account/email`, `account/password/change`)
+- `PATCH /api/me/profile` — Anzeigename, Vor-/Nachname, Sprache (session_auth, keine ID in der URL; liegt in `users/api.py`); E-Mail/Passwort ändern über allauth headless (`account/email`, `account/password/change`)
 
 **user_management:**
 - `GET /api/users` — alle User auflisten (`auth.view_user` oder is_staff)
@@ -157,7 +159,7 @@ Django's eingebautes Groups-&-Permissions-System wird genutzt. Gruppen und Recht
 - `GET /api/permissions` — alle vergabbaren Berechtigungen auflisten (`auth.add_group` oder `auth.change_group` oder is_staff); interne Apps (admin, contenttypes, sessions) werden gefiltert
 
 ### Frontend-Seiten
-- `/profile` — E-Mail + Passwort ändern, Gruppen anzeigen
+- `/account/profile` — Name/Anzeigename/Sprache (schaltet UI-Locale), Avatar, E-Mail ändern, Gruppen; `/account/security` — Passkeys (Liste/Hinzufügen/Umbenennen/Löschen), TOTP, Recovery-Codes (Status/Neu erzeugen), Passwort setzen/ändern; `/profile` leitet um
 - `/admin` — Benutzerverwaltung (Tabelle + Edit-Modal), Gruppenübersicht; nur sichtbar/zugänglich wenn Admin-Recht
 
 ### Frontend-Store

@@ -60,3 +60,38 @@ class BlockStandaloneCodeLoginMiddleware:
                 status=404,
             )
         return self.get_response(request)
+
+
+class LastLoginMethodMiddleware:
+    """Never let an account end up without any way to sign in.
+
+    allauth headless does not consult ``MFAAdapter.can_delete_authenticator`` when removing
+    passkeys, so the check is enforced here: deleting passkeys is refused when the user would
+    afterwards have neither a usable password nor a remaining passkey.
+    """
+
+    PATH = '/api/_allauth/browser/v1/account/authenticators/webauthn'
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if request.method == 'DELETE' and request.path.rstrip('/') == self.PATH:
+            from accounts.auth import would_lose_last_login_method
+
+            if would_lose_last_login_method(request):
+                from django.http import JsonResponse
+
+                return JsonResponse(
+                    {
+                        'status': 400,
+                        'errors': [
+                            {
+                                'code': 'last_login_method',
+                                'message': 'The last login method cannot be removed.',
+                            }
+                        ],
+                    },
+                    status=400,
+                )
+        return self.get_response(request)
