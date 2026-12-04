@@ -1,3 +1,5 @@
+from django.db.models import Q
+
 from .models import MANAGE_ALL
 
 
@@ -17,3 +19,22 @@ def manages_apps(user) -> bool:
     if not (user and user.is_authenticated and user.is_active):
         return False
     return can_manage_all(user) or user.owned_apps.exists()
+
+
+def user_may_access(user, profile) -> bool:
+    """Active user and, if the app is restricted to groups, member of one of them."""
+    if not (user and user.is_active):
+        return False
+    restricted = profile.restrict_to_groups.all()
+    return not restricted.exists() or user.groups.filter(pk__in=restricted).exists()
+
+
+def accessible_profiles(user):
+    """Profiles the user may access (same rule as :func:`user_may_access`, as a queryset)."""
+    from .models import ClientProfile
+
+    if not (user and user.is_active):
+        return ClientProfile.objects.none()
+    return ClientProfile.objects.filter(
+        Q(restrict_to_groups__isnull=True) | Q(restrict_to_groups__in=user.groups.all())
+    ).distinct()

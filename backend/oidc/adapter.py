@@ -2,6 +2,7 @@ from allauth.idp.oidc.adapter import DefaultOIDCAdapter
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from apps_registry.models import AppRole, ClientProfile
+from apps_registry.perms import user_may_access
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 
@@ -31,13 +32,10 @@ class ChepriOIDCAdapter(DefaultOIDCAdapter):
 
     def is_user_allowed(self, user, client):
         """Active users; if the app is restricted to groups, only members of one of them."""
-        if not (user and user.is_active):
-            return False
         profile = ClientProfile.objects.filter(client_id=client.pk).first()
         if profile is None:
-            return True
-        restricted = profile.restrict_to_groups.all()
-        return not restricted.exists() or user.groups.filter(pk__in=restricted).exists()
+            return bool(user and user.is_active)
+        return user_may_access(user, profile)
 
     def get_app_roles(self, user, client):
         """Direct + group-derived app roles of the user for THIS client only."""

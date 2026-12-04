@@ -18,6 +18,7 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 | ✅ | Eigenes User-Modell: UUID-`sub`, Profilfelder (Anzeigename, Sprache), sicherer Avatar-Upload (WebP 256×256, ohne Metadaten) |
 | 🧩 | App-Verwaltungs-API (Clients, Gruppenbeschränkung, App-Rollen, App-Verantwortliche, Logo) |
 | 🛠️ | App-Verwaltungs-Oberfläche `/apps/manage` (Tabs Allgemein · OIDC · Zugriff · Rollen · Verantwortliche; Owner sehen nur ihre Apps ohne Admin-Controls) |
+| 🛠️ | App-Portal auf `/`: Kachel-Übersicht der erlaubten Apps (Gruppenbeschränkung, Suche ab > 8 Apps), `GET /api/portal/apps` |
 | 👥 | Admin-Verwaltung (`/admin/users`, `/admin/groups`): Nutzer anlegen/einladen, bearbeiten, deaktivieren (beendet Sitzungen, widerruft Tokens), MFA zurücksetzen (Reauth), Gruppen & Mitglieder, Schutz des letzten Chepri-Admins |
 | 🪪 | OIDC-Provider (Authorization Code + PKCE S256, JWT-Access-Tokens, rotierende Refresh-Tokens, RP-Initiated Logout, Claims `profile`/`email`/`groups`/`roles`) |
 | 🔁 | OIDC-Übergabeseiten (Issue #12): Login-Weiterleitung mit App-Logo/-Name, Consent-, Logout-Bestätigungs- („Nur aus App“ / „Auch aus Chepri abmelden“) und Fehlerseite im Chepri-Design (hell/dunkel, DE/EN) |
@@ -38,6 +39,7 @@ Chepri/
 ├── backend/
 │   ├── backend/        # settings.py, urls.py, middleware.py (Permissions-Policy), tests.py
 │   ├── accounts/       # Profil-API, allauth-Adapter, Session-Auth
+│   ├── portal/         # App-Portal: GET /api/portal/apps (nur erlaubte, startbare Apps)
 │   ├── apps_registry/  # App-Verwaltung: Clients, Gruppenbeschränkung, App-Rollen, Owner, Logo
 │   ├── oidc/           # OIDC-Provider: Adapter (Claims), Client-Info-API, Template-Tags, CSS, Tests
 │   ├── locale/         # gettext-Kataloge (DE) für die Server-Seiten; `python locale/compile_mo.py` kompiliert .po → .mo (kein msgfmt nötig)

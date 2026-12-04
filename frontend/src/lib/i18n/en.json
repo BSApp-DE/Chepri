@@ -18,6 +18,13 @@
 		"login_hint_1": "Please",
 		"login_hint_2": "to continue."
 	},
+	"portal": {
+		"title": "Your apps",
+		"empty": "No apps are available for you yet.",
+		"load_error": "The apps could not be loaded.",
+		"search_placeholder": "Search apps",
+		"no_results": "No apps match your search."
+	},
 	"login": {
 		"title": "Login",
 		"password": "Password",

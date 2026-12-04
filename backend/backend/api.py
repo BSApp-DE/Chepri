@@ -5,6 +5,7 @@ from accounts.api import AuthController
 from accounts.auth import session_auth
 from apps_registry.api import AppController
 from oidc.api import OIDCController
+from portal.api import PortalController
 from users.api import AvatarController, MeController
 from user_management.api import GroupController, PermissionController, UserController
 
@@ -24,6 +25,7 @@ api.register_controllers(MeController)
 api.register_controllers(AvatarController)
 api.register_controllers(AppController)
 api.register_controllers(OIDCController)
+api.register_controllers(PortalController)
 
 
 @api.get('/config', auth=None, tags=['Config'])

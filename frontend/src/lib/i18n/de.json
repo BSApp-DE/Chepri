@@ -18,6 +18,13 @@
 		"login_hint_1": "Bitte",
 		"login_hint_2": "um fortzufahren."
 	},
+	"portal": {
+		"title": "Deine Apps",
+		"empty": "Für dich sind noch keine Apps verfügbar.",
+		"load_error": "Die Apps konnten nicht geladen werden.",
+		"search_placeholder": "Apps durchsuchen",
+		"no_results": "Keine Apps passen zur Suche."
+	},
 	"login": {
 		"title": "Anmelden",
 		"password": "Passwort",

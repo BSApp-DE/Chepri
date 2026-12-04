@@ -347,3 +347,9 @@ Muster für Interpolation (Zahlen, Namen):
 - `check --deploy`: W021 (HSTS-Preload) ist bewusst silenced (Preload ist praktisch irreversibel).
 - Tests: `DEBUG=True python manage.py test backend`
 - Tests Auth: `DEBUG=True python manage.py test accounts`
+
+## App-Portal (Issue #15)
+
+- `backend/portal/` — `GET /api/portal/apps` (`session_auth`, nicht `django_auth`, wegen MFA-Pflicht): Apps mit `show_in_portal=True` **und** `launch_url`, auf die der Nutzer zugreifen darf. Zugriffsregel zentral in `apps_registry/perms.py` (`user_may_access`, `accessible_profiles`), auch von `ChepriOIDCAdapter.is_user_allowed` genutzt. Antwort nur `id`, `display_name`, `description`, `launch_url`, `logo_url`.
+- Frontend: `/` = Portal für angemeldete Nutzer (sonst → `/login`); `lib/api/portal.ts`, `lib/components/portal/AppTile.svelte`; Suche ab > 8 Apps; i18n `portal.*`.
+- Tests: `DEBUG=True python manage.py test portal`
