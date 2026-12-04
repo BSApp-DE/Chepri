@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     'allauth.mfa',
     'allauth.usersessions',
     'allauth.headless',
+    'allauth.idp.oidc',
     'users',
     'accounts',
 ]
@@ -78,6 +79,7 @@ MIDDLEWARE = [
     'allauth.account.middleware.AccountMiddleware',
     'allauth.usersessions.middleware.UserSessionsMiddleware',
     'backend.middleware.LastLoginMethodMiddleware',
+    'backend.middleware.OIDCAuthorizeHardeningMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
@@ -217,6 +219,77 @@ USERSESSIONS_TRACK_ACTIVITY = True
 SESSION_COOKIE_AGE = 12 * 60 * 60
 SESSION_EXPIRE_AT_BROWSER_CLOSE = False
 WEBAUTHN_RP_ID = os.getenv('WEBAUTHN_RP_ID', 'localhost')
+
+# ── OpenID Connect Provider (allauth.idp.oidc, Issue #10) ─────────────────────
+# Issuer: https URL without trailing slash (env CHEPRI_ISSUER). Empty in DEV -> derived from request.
+CHEPRI_ISSUER = os.getenv('CHEPRI_ISSUER', '').strip().rstrip('/')
+if not DEBUG and not CHEPRI_ISSUER.startswith('https://'):
+    raise ImproperlyConfigured('CHEPRI_ISSUER must be the public https URL when DEBUG=False')
+LOGIN_URL = '/login'  # authorize endpoint sends anonymous users to the SPA: /login?next=<authorize-url>
+
+
+def _load_oidc_private_keys():
+    """Signing keys (RS256) from a secret file or env — never committed.
+
+    OIDC_PRIVATE_KEYS_FILE: JSON list of {"pem", "issued_at", "not_before", "expires_at"}
+    (rotation: add a newer key, keep the old one until its expires_at; see README).
+    OIDC_PRIVATE_KEY: single PEM ("\\n" allowed as newline). DEV: auto-generated key file.
+    """
+    import json
+
+    keys_file = os.getenv('OIDC_PRIVATE_KEYS_FILE')
+    if keys_file:
+        with open(keys_file, encoding='utf-8') as fh:
+            keys = json.load(fh)
+        if not isinstance(keys, list) or not keys:
+            raise ImproperlyConfigured('OIDC_PRIVATE_KEYS_FILE must contain a non-empty JSON list')
+        return keys
+    pem = os.getenv('OIDC_PRIVATE_KEY', '').replace('\\n', '\n').strip()
+    if pem:
+        return [{'pem': pem}]
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            'OIDC_PRIVATE_KEYS_FILE or OIDC_PRIVATE_KEY is required when DEBUG=False'
+        )
+    dev_key = BASE_DIR / '.oidc-dev-key.pem'  # git-ignored, DEV only
+    if not dev_key.exists():
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+
+        private = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+        dev_key.write_bytes(
+            private.private_bytes(
+                serialization.Encoding.PEM,
+                serialization.PrivateFormat.PKCS8,
+                serialization.NoEncryption(),
+            )
+        )
+        dev_key.chmod(0o600)
+    return [{'pem': dev_key.read_text()}]
+
+
+IDP_OIDC_ADAPTER = 'oidc.adapter.ChepriOIDCAdapter'
+IDP_OIDC_PRIVATE_KEYS = _load_oidc_private_keys()
+IDP_OIDC_ACCESS_TOKEN_FORMAT = 'jwt'
+IDP_OIDC_ACCESS_TOKEN_EXPIRES_IN = 900
+IDP_OIDC_ID_TOKEN_EXPIRES_IN = 300
+IDP_OIDC_AUTHORIZATION_CODE_EXPIRES_IN = 60
+IDP_OIDC_ROTATE_REFRESH_TOKEN = True
+IDP_OIDC_REFRESH_TOKEN_EXPIRES_IN = 30 * 24 * 60 * 60
+IDP_OIDC_SCOPE_CHOICES = [
+    ('openid', 'OpenID'),
+    ('profile', 'Profile'),
+    ('email', 'E-mail'),
+    ('groups', 'Groups'),
+    ('roles', 'Roles'),
+    ('offline_access', 'Offline access'),
+]
+IDP_OIDC_INTROSPECTION_ENABLED = True
+# Confidential clients only: no 'none' auth method on introspection, no cross-client introspection
+IDP_OIDC_INTROSPECTION_AUTH_METHODS = ['client_secret_basic', 'client_secret_post']
+IDP_OIDC_INTROSPECTION_CROSS_CLIENT_ALLOWED = False
+IDP_OIDC_DCR_ENABLED = False
+IDP_OIDC_CIMD_ENABLED = False
 
 # ── Security baseline ─────────────────────────────────────────────────────────
 SESSION_COOKIE_NAME = 'chepri_session'

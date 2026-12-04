@@ -52,6 +52,8 @@ else:
     urlpatterns.append(re_path(r'^django-admin/', lambda request: HttpResponseNotFound()))
 
 urlpatterns += [
+    # OIDC provider (/.well-known/*, /identity/o/*) — must precede the SPA catch-all
+    path('', include('allauth.idp.urls')),
     path('api/_allauth/', include('allauth.headless.urls')),
     path('api/', api.urls),
     re_path(r'^.*$', spa_index),

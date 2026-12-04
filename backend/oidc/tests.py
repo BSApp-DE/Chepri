@@ -1,0 +1,346 @@
+import base64
+import hashlib
+import secrets
+from urllib.parse import parse_qs, urlparse
+
+import jwt
+from accounts.testing import fresh_login, mfa_user
+from allauth.idp.oidc.models import Client, Token
+from django.contrib.auth.models import Group
+from django.test import TestCase
+
+REDIRECT = 'https://app.example.com/callback'
+SECRET = 'client-secret-for-tests'
+AUTHORIZE = '/identity/o/authorize'
+TOKEN = '/identity/o/api/token'
+
+
+def pkce_pair():
+    verifier = secrets.token_urlsafe(48)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b'=')
+    return verifier, challenge.decode()
+
+
+class OIDCTestBase(TestCase):
+    def setUp(self):
+        self.user = mfa_user(first_name='Erika', last_name='Muster', display_name='Erika M.')
+        self.user.groups.add(Group.objects.create(name='Trainer'), Group.objects.create(name='Admins'))
+        self.client_obj = self.make_client('confidential')
+        fresh_login(self.client, self.user)
+
+    def make_client(self, type_, grants='authorization_code\nrefresh_token'):
+        obj = Client(
+            id=f'{type_}-app',
+            name=type_,
+            type=type_,
+            scopes='openid\nprofile\nemail\ngroups\nroles\noffline_access',
+            default_scopes='openid',
+            grant_types=grants,
+            redirect_uris=REDIRECT,
+            skip_consent=True,
+        )
+        obj.set_secret(SECRET)
+        obj.set_post_logout_redirect_uris(['https://app.example.com/bye'])
+        obj.save()
+        return obj
+
+    def authorize(self, client_id='confidential-app', challenge=None, method='S256', **extra):
+        params = {
+            'client_id': client_id,
+            'response_type': 'code',
+            'redirect_uri': REDIRECT,
+            'scope': 'openid profile email groups roles offline_access',
+            'state': 'xyz',
+            **extra,
+        }
+        if challenge:
+            params['code_challenge'] = challenge
+            params['code_challenge_method'] = method
+        return self.client.get(AUTHORIZE, params)
+
+    def get_code(self, client_id='confidential-app'):
+        verifier, challenge = pkce_pair()
+        response = self.authorize(client_id, challenge)
+        self.assertEqual(response.status_code, 302, response.content)
+        self.assertTrue(response['Location'].startswith(REDIRECT), response['Location'])
+        qs = parse_qs(urlparse(response['Location']).query)
+        self.assertEqual(qs['state'], ['xyz'])
+        return qs['code'][0], verifier
+
+    def token(self, **data):
+        data.setdefault('client_id', 'confidential-app')
+        data.setdefault('client_secret', SECRET)
+        return self.client.post(TOKEN, data)
+
+    def full_flow(self):
+        code, verifier = self.get_code()
+        response = self.token(
+            grant_type='authorization_code', code=code, redirect_uri=REDIRECT, code_verifier=verifier
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()
+
+
+class DiscoveryTests(OIDCTestBase):
+    def test_discovery_and_jwks(self):
+        config = self.client.get('/.well-known/openid-configuration').json()
+        self.assertEqual(config['authorization_endpoint'].split('/identity')[1], '/o/authorize')
+        self.assertIn('S256', config['code_challenge_methods_supported'])
+        self.assertNotIn('plain', config['code_challenge_methods_supported'])
+        self.assertNotIn('registration_endpoint', config)
+        keys = self.client.get('/.well-known/jwks.json').json()['keys']
+        self.assertEqual(len(keys), 1)
+        self.assertEqual(keys[0]['kty'], 'RSA')
+        self.assertNotIn('d', keys[0])  # never leak the private part
+
+    def test_discovery_not_shadowed_by_spa(self):
+        response = self.client.get('/.well-known/openid-configuration')
+        self.assertEqual(response['Content-Type'], 'application/json')
+
+    def test_dcr_and_device_flow_disabled(self):
+        from django.urls import NoReverseMatch, reverse
+
+        with self.assertRaises(NoReverseMatch):
+            reverse('idp:oidc:client_registration')  # DCR route is not mounted
+        self.assertEqual(self.client.post('/identity/o/api/device/code', {}).status_code, 404)
+        self.assertEqual(self.client.get('/identity/o/device').status_code, 404)
+
+
+class FlowTests(OIDCTestBase):
+    def test_code_flow_tokens_claims_and_userinfo(self):
+        tokens = self.full_flow()
+        keys = self.client.get('/.well-known/jwks.json').json()['keys']
+        key = jwt.PyJWK(keys[0]).key
+
+        header = jwt.get_unverified_header(tokens['access_token'])
+        self.assertEqual(header['alg'], 'RS256')
+        access = jwt.decode(tokens['access_token'], key, algorithms=['RS256'], options={'verify_aud': False})
+        self.assertEqual(access['sub'], str(self.user.sub))
+        self.assertEqual(access['exp'] - access['iat'], 900)
+        self.assertEqual(tokens['expires_in'], 900)
+
+        idt = jwt.decode(tokens['id_token'], key, algorithms=['RS256'], audience='confidential-app')
+        self.assertEqual(idt['exp'] - idt['iat'], 300)
+        self.assertEqual(idt['sub'], str(self.user.sub))
+        self.assertEqual(idt['email'], self.user.email)
+        self.assertTrue(idt['email_verified'])
+        self.assertEqual(idt['name'], 'Erika M.')
+        self.assertEqual(idt['given_name'], 'Erika')
+        self.assertEqual(idt['family_name'], 'Muster')
+        self.assertEqual(idt['groups'], ['Admins', 'Trainer'])
+        self.assertEqual(idt['roles'], [])
+
+        info = self.client.get(
+            '/identity/o/api/userinfo', headers={'Authorization': f'Bearer {tokens["access_token"]}'}
+        ).json()
+        self.assertEqual(info['sub'], str(self.user.sub))
+        self.assertEqual(info['groups'], ['Admins', 'Trainer'])
+        self.assertEqual(info['roles'], [])
+
+    def test_claims_scoped(self):
+        verifier, challenge = pkce_pair()
+        response = self.authorize(challenge=challenge, scope='openid email')
+        code = parse_qs(urlparse(response['Location']).query)['code'][0]
+        tokens = self.token(
+            grant_type='authorization_code', code=code, redirect_uri=REDIRECT, code_verifier=verifier
+        ).json()
+        idt = jwt.decode(tokens['id_token'], options={'verify_signature': False})
+        self.assertIn('email', idt)
+        self.assertNotIn('groups', idt)
+        self.assertNotIn('name', idt)
+
+    def test_code_single_use_and_wrong_verifier(self):
+        code, verifier = self.get_code()
+        bad = self.token(
+            grant_type='authorization_code', code=code, redirect_uri=REDIRECT, code_verifier='x' * 50
+        )
+        self.assertEqual(bad.status_code, 400)
+        ok = self.token(
+            grant_type='authorization_code', code=code, redirect_uri=REDIRECT, code_verifier=verifier
+        )
+        self.assertIn(ok.status_code, (200, 400))  # a failed attempt may burn the code
+        again = self.token(
+            grant_type='authorization_code', code=code, redirect_uri=REDIRECT, code_verifier=verifier
+        )
+        self.assertEqual(again.status_code, 400)
+
+    def test_refresh_rotation(self):
+        tokens = self.full_flow()
+        refreshed = self.token(grant_type='refresh_token', refresh_token=tokens['refresh_token'])
+        self.assertEqual(refreshed.status_code, 200, refreshed.content)
+        self.assertNotEqual(refreshed.json()['refresh_token'], tokens['refresh_token'])
+        # old token is dead after rotation
+        reuse = self.token(grant_type='refresh_token', refresh_token=tokens['refresh_token'])
+        self.assertEqual(reuse.status_code, 400)
+
+    def test_revocation(self):
+        tokens = self.full_flow()
+        response = self.client.post(
+            '/identity/o/api/revoke',
+            {
+                'token': tokens['refresh_token'],
+                'token_type_hint': 'refresh_token',
+                'client_id': 'confidential-app',
+                'client_secret': SECRET,
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        after = self.token(grant_type='refresh_token', refresh_token=tokens['refresh_token'])
+        self.assertEqual(after.status_code, 400)
+
+    def test_introspection_confidential_only(self):
+        tokens = self.full_flow()
+        ok = self.client.post(
+            '/identity/o/api/introspect',
+            {'token': tokens['access_token'], 'client_id': 'confidential-app', 'client_secret': SECRET},
+        )
+        self.assertTrue(ok.json().get('active'))
+        anonymous = self.client.post('/identity/o/api/introspect', {'token': tokens['access_token']})
+        self.assertIn(anonymous.status_code, (400, 401))
+        self.assertFalse(anonymous.json().get('active', False))
+
+
+class PkceAndGrantPolicyTests(OIDCTestBase):
+    def test_missing_pkce_rejected_for_confidential_and_public(self):
+        public = self.make_client('public')
+        for client_id in ('confidential-app', public.id):
+            response = self.authorize(client_id)
+            self.assertEqual(response.status_code, 400, client_id)
+            self.assertEqual(response.json()['error'], 'invalid_request')
+
+    def test_plain_rejected(self):
+        _, challenge = pkce_pair()
+        response = self.authorize(challenge=challenge, method='plain')
+        self.assertEqual(response.status_code, 400)
+
+    def test_public_client_with_s256_works(self):
+        self.make_client('public')
+        _, challenge = pkce_pair()
+        self.assertEqual(self.authorize('public-app', challenge).status_code, 302)
+
+    def test_implicit_and_hybrid_rejected(self):
+        _, challenge = pkce_pair()
+        for rt in ('token', 'id_token', 'code id_token', 'code token'):
+            response = self.authorize(challenge=challenge, response_type=rt)
+            self.assertEqual(response.status_code, 400, rt)
+            self.assertEqual(response.json()['error'], 'unsupported_response_type')
+
+    def test_password_and_client_credentials_grants_rejected(self):
+        for grant in ('password', 'client_credentials'):
+            response = self.token(grant_type=grant, username='a', password='b')
+            self.assertEqual(response.status_code, 400, grant)
+            self.assertEqual(response.json()['error'], 'unsupported_grant_type')
+
+    def test_inactive_user_denied(self):
+        self.user.is_active = False
+        self.user.save()
+        _, challenge = pkce_pair()
+        response = self.authorize(challenge=challenge)
+        self.assertNotIn('code=', response.get('Location', ''))
+
+    def test_unknown_redirect_uri_not_followed(self):
+        _, challenge = pkce_pair()
+        response = self.authorize(challenge=challenge, redirect_uri='https://evil.example/cb')
+        self.assertNotEqual(response.status_code, 302)
+
+    def test_anonymous_user_sent_to_spa_login(self):
+        self.client.logout()
+        _, challenge = pkce_pair()
+        response = self.authorize(challenge=challenge)
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response['Location'].startswith('/login?next='), response['Location'])
+
+
+class KeyRotationAndCspTests(OIDCTestBase):
+    @staticmethod
+    def _key(issued_at, expires_at=None, not_before=None):
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+
+        pem = (
+            rsa.generate_private_key(public_exponent=65537, key_size=2048)
+            .private_bytes(
+                serialization.Encoding.PEM,
+                serialization.PrivateFormat.PKCS8,
+                serialization.NoEncryption(),
+            )
+            .decode()
+        )
+        key = {'pem': pem, 'issued_at': issued_at}
+        if expires_at:
+            key['expires_at'] = expires_at
+        if not_before:
+            key['not_before'] = not_before
+        return key
+
+    @staticmethod
+    def _kid_of(key):
+        from allauth.core.internal import jwkkit
+
+        return jwkkit.load_jwk_from_pem(key['pem'])[0]['kid']
+
+    def _kids(self):
+        return {k['kid'] for k in self.client.get('/.well-known/jwks.json').json()['keys']}
+
+    def test_rotation_new_key_signs_old_key_still_published_until_expiry(self):
+        from datetime import timedelta
+
+        from django.test import override_settings
+        from django.utils import timezone
+
+        now = timezone.now()
+        old = self._key((now - timedelta(days=30)).isoformat(), (now + timedelta(days=1)).isoformat())
+        new = self._key((now - timedelta(days=1)).isoformat())
+        with override_settings(IDP_OIDC_PRIVATE_KEYS=[old, new]):
+            self.assertEqual(len(self._kids()), 2)
+            kid = jwt.get_unverified_header(self.full_flow()['access_token'])['kid']
+            self.assertEqual(kid, self._kid_of(new))  # most recently issued key signs
+        expired = self._key((now - timedelta(days=60)).isoformat(), (now - timedelta(days=1)).isoformat())
+        with override_settings(IDP_OIDC_PRIVATE_KEYS=[expired, new]):
+            self.assertEqual(len(self._kids()), 1)  # expired key no longer published
+        future = self._key((now + timedelta(days=1)).isoformat(), not_before=(now + timedelta(days=1)).isoformat())
+        with override_settings(IDP_OIDC_PRIVATE_KEYS=[new, future]):
+            kid_now = jwt.get_unverified_header(self.full_flow()['access_token'])['kid']
+            self.assertEqual(kid_now, self._kid_of(new))  # not-yet-active key never signs
+            self.assertEqual(len(self._kids()), 2)  # future key pre-published for rollover
+
+    def test_form_action_allows_validated_redirect_origin(self):
+        self.client_obj.skip_consent = False
+        self.client_obj.save()
+        verifier, challenge = pkce_pair()
+        page = self.authorize(challenge=challenge)
+        self.assertEqual(page.status_code, 200)  # consent page
+        self.assertNotIn('app.example.com', page.headers.get('Content-Security-Policy', ''))
+        form = page.context['form']
+        response = self.client.post(
+            AUTHORIZE + '?' + page.wsgi_request.META['QUERY_STRING'],
+            {'request': form.initial.get('request') or form['request'].value(), 'scopes': form['scopes'].value() or [], 'action': 'grant'},
+        )
+        self.assertEqual(response.status_code, 302, response.content)
+        self.assertIn('form-action', response.headers['Content-Security-Policy'])
+        self.assertIn('https://app.example.com', response.headers['Content-Security-Policy'])
+
+
+class LogoutTests(OIDCTestBase):
+    def test_rp_initiated_logout_rejects_unregistered_redirect(self):
+        response = self.client.get(
+            '/identity/o/logout', {'client_id': 'confidential-app', 'post_logout_redirect_uri': 'https://evil.example/'}
+        )
+        self.assertNotEqual(response.status_code, 302)
+
+    def test_rp_initiated_logout_registered_redirect(self):
+        tokens = self.full_flow()
+        params = {
+            'client_id': 'confidential-app',
+            'id_token_hint': tokens['id_token'],
+            'post_logout_redirect_uri': 'https://app.example.com/bye',
+            'state': 's1',
+        }
+        page = self.client.get('/identity/o/logout', params)
+        self.assertEqual(page.status_code, 200)  # asks the user (OP logout confirmation)
+        response = self.client.post('/identity/o/logout', {**params, 'action': 'logout', 'csrfmiddlewaretoken': page.context['csrf_token']})
+        self.assertEqual(response.status_code, 302, response.content)
+        self.assertEqual(response['Location'], 'https://app.example.com/bye?state=s1')
+        self.assertFalse(
+            Token.objects.filter(user=self.user, type=Token.Type.REFRESH_TOKEN).exists()
+        )

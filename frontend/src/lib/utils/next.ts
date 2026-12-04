@@ -14,3 +14,25 @@ export function loginStep(
 	const next = safeNext(raw, '');
 	return next ? `${path}?next=${encodeURIComponent(next)}` : path;
 }
+
+/** Backend-served paths (OIDC provider) that the SPA router must not handle. */
+const BACKEND_PREFIXES = ['/identity/', '/.well-known/'];
+
+export function isBackendPath(target: string): boolean {
+	return BACKEND_PREFIXES.some((p) => target.startsWith(p));
+}
+
+/**
+ * Navigate to a validated `next` target. OIDC authorize URLs are served by Django, so they need
+ * a full page load; `goto()` would render the SPA's 404 page.
+ */
+export function followNext(
+	target: string,
+	goto: (url: string, opts?: { replaceState?: boolean }) => unknown
+) {
+	if (isBackendPath(target)) {
+		window.location.assign(target);
+		return;
+	}
+	void goto(target, { replaceState: true });
+}

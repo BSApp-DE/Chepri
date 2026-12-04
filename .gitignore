@@ -97,3 +97,7 @@ fabric.properties
 .env.*
 !.env.example
 !.env.dev.example
+
+# OIDC dev signing key (generated automatically when DEBUG=True)
+backend/.oidc-dev-key.pem
+*.pem

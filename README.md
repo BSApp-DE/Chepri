@@ -16,7 +16,8 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 | ✅ | Profil & Sicherheit (Issue #9): `/account/profile` (Name, Anzeigename, Sprache, Avatar mit Zuschnitt (verschieben + zoomen, `AvatarCropper.svelte`)/Upload/Löschen, E-Mail ändern) und `/account/security` (Passkeys verwalten, TOTP, Recovery-Codes neu erzeugen, Passwort setzen/ändern) mit Reauth-Modal (Passwort/TOTP/Passkey); die letzte Login-Methode kann nicht entfernt werden (Backend-Middleware) |
 | ✅ | Security-Baseline: Argon2, CSP, HSTS u.a. Header, gehärtete Cookies, Django-Admin standardmäßig aus |
 | ✅ | Eigenes User-Modell: UUID-`sub`, Profilfelder (Anzeigename, Sprache), sicherer Avatar-Upload (WebP 256×256, ohne Metadaten) |
-| 🛣️ | Roadmap: OIDC-Provider, App-Portal, Audit-Log … |
+| 🪪 | OIDC-Provider (Authorization Code + PKCE S256, JWT-Access-Tokens, rotierende Refresh-Tokens, RP-Initiated Logout, Claims `profile`/`email`/`groups`/`roles`) |
+| 🛣️ | Roadmap: App-Portal, Audit-Log … |
 
 Roadmap und offene Tickets: [GitHub Issues](https://github.com/BSApp-DE/Chepri/issues).
 
@@ -33,6 +34,7 @@ Chepri/
 ├── backend/
 │   ├── backend/        # settings.py, urls.py, middleware.py (Permissions-Policy), tests.py
 │   ├── accounts/       # Profil-API, allauth-Adapter, Session-Auth
+│   ├── oidc/           # OIDC-Provider: Adapter (Claims), Tests
 │   ├── users/          # User-Modell (UUID-sub), Avatar
 │   └── user_management/# Benutzer & Gruppen
 ├── frontend/           # SvelteKit-SPA (src/routes, src/lib)
@@ -90,7 +92,13 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | siehe `.env.example` | SMTP |
 | `MEDIA_ROOT` | `backend/media` | Speicherort der Avatare (außerhalb des Static-Roots; in Docker als Volume mounten) |
 | `DEFAULT_FROM_EMAIL` | `noreply@chepri.local` | Absender |
+| `CHEPRI_ISSUER` | leer (DEV) | **Pflicht** bei `DEBUG=False`: öffentliche `https://`-URL des OIDC-Issuers |
+| `OIDC_PRIVATE_KEYS_FILE` / `OIDC_PRIVATE_KEY` | – | **Pflicht** bei `DEBUG=False`: Signing-Key(s) (RSA, RS256) als JSON-Datei bzw. einzelnes PEM; nie committen |
 | `WEBAUTHN_RP_ID` | `localhost` | WebAuthn Relying-Party-ID (Domain, unter der Passkeys gelten) |
+
+## OIDC-Provider
+
+Technische Details, Key-Erzeugung und Key-Rotation: Abschnitt „OpenID Connect Provider“ in [CLAUDE.md](CLAUDE.md). Discovery: `<CHEPRI_ISSUER>/.well-known/openid-configuration`. Clients werden im Django-Admin (`ENABLE_DJANGO_ADMIN=True`) angelegt; PKCE (S256) ist für alle Clients Pflicht.
 
 ## Sicherheitshinweise
 

@@ -43,6 +43,7 @@ API docs (Swagger UI): `http://localhost:8000/api/docs`
 - `backend/api.py` — central `NinjaExtraAPI` instance; registers all app controllers (default auth: `session_auth`) here
 - `backend/accounts/` — auth module: `api.py` (AuthController with `/auth/me`, `/auth/profile`), `adapters.py` (AccountAdapter/MFAAdapter), `auth.py` (`session_auth`), `schemas.py` (Pydantic: RegisterSchema, UserSchema)
 - `backend/users/` — custom `User` model (UUID `sub`, profile fields), avatar upload/serving
+- `backend/oidc/` — OIDC-Provider-Adapter (`adapter.py`: Claims, Zugriffs-Hook) + Tests; Policy-Middleware in `backend/middleware.py`
 - `backend/user_management/` — user/group management: `api.py` (UserController at `/users`, GroupController at `/groups`), `schemas.py`
 
 **New Django app convention:** When adding a new top-level `/api/` resource, create a new Django app (`__init__.py`, `schemas.py`, `api.py`), register its controller in `backend/api.py`. `apps.py` is optional — only needed for signals or custom `ready()` hooks.
@@ -89,6 +90,7 @@ Copy `.env.example` to `.env` in the repo root. Key variables:
 - `SECURE_SSL_REDIRECT` (default `True`), `SECURE_PROXY_SSL_HEADER` (e.g. `HTTP_X_FORWARDED_PROTO,https`) — only active when `DEBUG=False`
 - `MEDIA_ROOT` — avatar storage (default `backend/media`, outside static root)
 - `CORS_ALLOWED_ORIGINS` — add frontend origin in production
+- `CHEPRI_ISSUER`, `OIDC_PRIVATE_KEYS_FILE` | `OIDC_PRIVATE_KEY` — OIDC-Provider (Pflicht bei `DEBUG=False`, siehe Abschnitt OpenID Connect Provider)
 
 In Docker the frontend API URL is hardcoded to `/api` (same origin); the Vite dev server proxies `/api` → `http://localhost:8000` locally so no env var is needed in dev either.
 
@@ -120,6 +122,27 @@ allauth (`account`, `mfa`, `usersessions`, `headless`) ist das einzige Auth-Fund
 **Signup-Wizard (Issue #8):** `/signup` (`/register` leitet um; nur bei `allow_registration`, sonst → `/login`). Schritte: Methodenwahl (Passkey empfohlen / Passwort) → Formular (nur E-Mail [+ Passwort], kein Benutzername) → E-Mail-Code (`verify_email`, im Wizard statt `/login/code`) → Passkey erstellen (`mfa_signup_webauthn`: `POST`/`GET`/`PUT auth/webauthn/signup`, `createCredential()` in `utils/webauthn.ts`) bzw. optional TOTP (QR via `qrcode`) → Recovery-Codes einmalig (`RecoveryCodes.svelte`, Pflicht-Checkbox). TOTP überspringen = Logout + `/login?registered=1` (E-Mail-Code ist 2. Faktor). `/verify-email/[key]` für `HEADLESS_FRONTEND_URLS`.
 
 **Profil & Sicherheit (Issue #9):** Reauth zentral über `stores/reauth.svelte.ts` (`reauth.guarded(action)` öffnet bei `reauth_required` `ReauthModal.svelte` mit Passwort/TOTP-Recovery/Passkey und wiederholt die Aktion; Ergebnis `cancelled` bei Abbruch). Sektionen in `lib/components/security/`. **Letzte Login-Methode:** allauth headless ruft `MFAAdapter.can_delete_authenticator` beim Passkey-Löschen nicht auf, daher `LastLoginMethodMiddleware` (`backend/middleware.py`, Logik `accounts/auth.py: would_lose_last_login_method`): `DELETE …/account/authenticators/webauthn` → 400 `last_login_method`, wenn danach weder nutzbares Passwort noch Passkey bliebe. `/api/auth/me` liefert `has_usable_password`.
+
+## OpenID Connect Provider (Issue #10)
+
+`allauth.idp.oidc` (`pip: django-allauth[idp-oidc]`; zusätzlich `requests`, weil allauth es unbedingt importiert) ist der OIDC-Provider; URLs liegen im Root (`backend/urls.py`, **vor** dem SPA-Catch-all): `/.well-known/openid-configuration`, `/.well-known/jwks.json`, `/identity/o/authorize|logout`, `/identity/o/api/token|userinfo|revoke|introspect`.
+
+- **Clients** werden im Django-Admin angelegt (Modell `allauth_idp_oidc.Client`); DCR, CIMD und Device-Flow sind aus (Device-Endpunkte → 404).
+- **Settings (`settings.py`):** JWT-Access-Tokens 900 s, ID-Token 300 s, Auth-Code 60 s, rotierende Refresh-Tokens (30 Tage absolut ab Ausgabe/Rotation), Scopes `openid profile email groups roles offline_access`, Introspection nur confidential (`client_secret_basic|post`, kein Cross-Client). `LOGIN_URL=/login` → Authorize leitet anonyme Nutzer auf `/login?next=<authorize-url>`; das Frontend folgt Backend-Pfaden (`/identity/`, `/.well-known/`) per Full-Page-Navigation (`utils/next.ts: followNext`).
+- **Policy (`backend/middleware.py: OIDCAuthorizeHardeningMiddleware`):** `response_type=code` Pflicht, PKCE **S256 für alle Clients** (allauth erzwingt es nur für public Clients), `plain`/implicit/hybrid → 400, Token-Endpoint nur `authorization_code` + `refresh_token`, Zugriffs-Hook `ChepriOIDCAdapter.is_user_allowed` (jetzt: aktive Nutzer). Fehler werden lokal gerendert, nie an eine ungeprüfte `redirect_uri` geschickt. Nach Consent-/Logout-POST wird die Origin der von allauth validierten Redirect-URI **nur für diese Response** in die CSP `form-action` aufgenommen.
+- **Claims (`oidc/adapter.py`):** `sub` = `User.sub` (UUID); `profile`: `name` (display_name), `given_name`, `family_name`, `preferred_username` (E-Mail), `picture` (absolute Avatar-URL), `locale`; `email`: `email`, `email_verified`; `groups`: Gruppennamen; `roles`: App-Rollen für diesen Client (`get_app_roles`, Stub `[]` bis zur Client-Verwaltung).
+- **Env:** `CHEPRI_ISSUER` (Pflicht bei `DEBUG=False`, `https://…`, ohne Slash am Ende), `OIDC_PRIVATE_KEYS_FILE` (JSON-Liste, bevorzugt; als Secret mounten) oder `OIDC_PRIVATE_KEY` (einzelnes PEM, `\n` erlaubt). Ohne Key startet Prod nicht. DEV: Key wird automatisch in `backend/.oidc-dev-key.pem` (git-ignoriert) erzeugt.
+- **Signing-Key erzeugen (RSA 3072; allauth signiert ausschließlich RS256):**
+  ```bash
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out oidc-key.pem
+  python - <<'PY'   # → oidc-keys.json
+  import json, datetime
+  print(json.dumps([{"pem": open("oidc-key.pem").read(), "issued_at": datetime.datetime.now(datetime.UTC).isoformat()}]))
+  PY
+  ```
+- **Key-Rotation:** neuen Key erzeugen und mit neuerem `issued_at` (optional `not_before` in der Zukunft = vorab in der JWKS veröffentlicht) **zusätzlich** in `OIDC_PRIVATE_KEYS_FILE` aufnehmen; es signiert immer der zuletzt ausgestellte, bereits aktive Key. Den alten Key mit `expires_at` (≥ Access-Token-Lebensdauer + JWKS-Cache `3600 s` nach dem Wechsel) versehen und danach entfernen. Getestet in `oidc/tests.py`.
+- **Offene Punkte (Follow-up-Issue):** Refresh-Grace-Window/Familien-Widerruf bei Reuse (allauth löscht das alte Token bei Rotation, kein Hook) und `typ: at+jwt` im Access-Token-Header (allauth setzt `JWT`, kein Hook).
+- Tests: `DEBUG=True python manage.py test oidc` (Discovery, JWKS, Code+PKCE, Token, Userinfo, Refresh, Revocation, Introspection, Logout, Policy, Key-Rotation).
 
 ## RBAC / Berechtigungen
 
@@ -301,7 +324,7 @@ Muster für Interpolation (Zahlen, Namen):
 - Passwörter: Argon2 (PBKDF2 nur zum Verifizieren/Upgrade beim Login), Mindestlänge 12.
 - Cookies: `chepri_session` (HttpOnly, Lax, Secure in Prod), `chepri_csrftoken` (JS-lesbar für SPA-Header).
 - Header (Prod): HSTS, nosniff, Referrer-Policy, X-Frame-Options DENY, COOP same-origin, CSP (`SECURE_CSP`), Permissions-Policy (`backend/middleware.py`, WebAuthn bleibt erlaubt).
-- CSP: kein `unsafe-inline`; das Inline-Bootstrap-Script des SPA-Builds wird in `spa_index` (`backend/urls.py`) per SHA-256-Hash erlaubt. `form-action` muss später OIDC-Redirect-URIs erlauben.
+- CSP: kein `unsafe-inline`; das Inline-Bootstrap-Script des SPA-Builds wird in `spa_index` (`backend/urls.py`) per SHA-256-Hash erlaubt. `form-action` wird für OIDC-Redirects pro Response erweitert (siehe Abschnitt OpenID Connect Provider).
 - `check --deploy`: W021 (HSTS-Preload) ist bewusst silenced (Preload ist praktisch irreversibel).
 - Tests: `DEBUG=True python manage.py test backend`
 - Tests Auth: `DEBUG=True python manage.py test accounts`

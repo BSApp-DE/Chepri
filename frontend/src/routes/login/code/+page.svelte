@@ -7,7 +7,7 @@
 	import { Alert, Button, Form, Spinner } from '@sveltestrap/sveltestrap';
 	import AuthCard from '#lib/components/AuthCard.svelte';
 	import CodeInput from '#lib/components/CodeInput.svelte';
-	import { nextTarget } from '#lib/utils/next';
+	import { nextTarget, followNext } from '#lib/utils/next';
 	import { failureKey } from '#lib/utils/authResult';
 
 	const RESEND_COOLDOWN = 30;
@@ -35,7 +35,7 @@
 
 	$effect(() => {
 		if (!auth.initialized) return;
-		if (auth.isAuthenticated) goto(nextTarget(page.url), { replaceState: true });
+		if (auth.isAuthenticated) followNext(nextTarget(page.url), goto);
 		else if (auth.pendingFlow !== 'login_by_code' && auth.pendingFlow !== 'verify_email')
 			goto('/login', { replaceState: true });
 	});

@@ -95,3 +95,81 @@ class LastLoginMethodMiddleware:
                     status=400,
                 )
         return self.get_response(request)
+
+
+class OIDCAuthorizeHardeningMiddleware:
+    """OIDC policy that allauth only enforces partially (Issue #10).
+
+    - Authorize: ``response_type`` must be exactly ``code`` (no implicit/hybrid) and PKCE with
+      ``S256`` is mandatory for EVERY client (allauth requires PKCE for public clients only,
+      and accepts missing challenges for confidential ones).
+    - Token: only ``authorization_code`` and ``refresh_token`` grants (no password,
+      client_credentials, device_code).
+    - Device flow endpoints are disabled (404).
+    Errors are rendered locally (never redirected) because the redirect_uri is not yet validated.
+    """
+
+    AUTHORIZE = '/identity/o/authorize'
+    LOGOUT = '/identity/o/logout'
+    TOKEN = '/identity/o/api/token'
+    DISABLED = ('/identity/o/device', '/identity/o/api/device/code')
+    GRANTS = ('authorization_code', 'refresh_token')
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    @staticmethod
+    def _error(status, error, description):
+        from django.http import JsonResponse
+
+        response = JsonResponse({'error': error, 'error_description': description}, status=status)
+        response['Cache-Control'] = 'no-store'
+        return response
+
+    @staticmethod
+    def _user_allowed(request, params):
+        """Access-control hook (adapter.is_user_allowed): deny inactive / not permitted users."""
+        from allauth.idp.oidc.adapter import get_adapter
+        from allauth.idp.oidc.models import Client
+
+        client = Client.objects.filter(pk=params.get('client_id', '')).first()
+        return client is not None and get_adapter().is_user_allowed(request.user, client)
+
+    def __call__(self, request):
+        path = request.path.rstrip('/')
+        if path in self.DISABLED:
+            return self._error(404, 'not_found', 'Not found')
+        if path == self.AUTHORIZE and request.method == 'GET':
+            params = request.GET
+            if params.get('response_type') != 'code':
+                return self._error(
+                    400, 'unsupported_response_type', 'Only response_type=code is supported'
+                )
+            if not params.get('code_challenge') or params.get('code_challenge_method') != 'S256':
+                return self._error(
+                    400, 'invalid_request', 'PKCE with code_challenge_method=S256 is required'
+                )
+            if request.user.is_authenticated and not self._user_allowed(request, params):
+                return self._error(403, 'access_denied', 'User is not allowed to use this client')
+        if path == self.TOKEN and request.method == 'POST':
+            if request.POST.get('grant_type') not in self.GRANTS:
+                return self._error(400, 'unsupported_grant_type', 'Unsupported grant_type')
+        response = self.get_response(request)
+        if path in (self.AUTHORIZE, self.LOGOUT) and response.status_code in (301, 302, 303):
+            self._allow_form_action_redirect(response)
+        return response
+
+    @staticmethod
+    def _allow_form_action_redirect(response):
+        """Browsers apply ``form-action`` to the redirect that follows a form POST (consent /
+        logout confirmation). The Location here was validated against the client's registered
+        (post-logout) redirect URIs by allauth, so allow exactly its origin for this response."""
+        from urllib.parse import urlsplit
+
+        from django.conf import settings
+
+        parts = urlsplit(response['Location'])
+        if parts.scheme in ('http', 'https') and parts.netloc:
+            csp = dict(settings.SECURE_CSP)
+            csp['form-action'] = [*csp.get('form-action', []), f'{parts.scheme}://{parts.netloc}']
+            response._csp_config = csp

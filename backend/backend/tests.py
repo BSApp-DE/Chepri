@@ -109,7 +109,43 @@ class SecretKeyTests(SimpleTestCase):
         with self.assertRaises(ImproperlyConfigured):
             self._import_settings(SECRET_KEY='change-me-in-production')
 
+    @staticmethod
+    def _pem():
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+
+        return (
+            rsa.generate_private_key(public_exponent=65537, key_size=2048)
+            .private_bytes(
+                serialization.Encoding.PEM,
+                serialization.PrivateFormat.PKCS8,
+                serialization.NoEncryption(),
+            )
+            .decode()
+        )
+
+    def _prod_env(self, **extra):
+        env = {
+            'SECRET_KEY': 'x' * 60,
+            'CHEPRI_ISSUER': 'https://chepri.example.com/',
+            'OIDC_PRIVATE_KEY': self._pem().replace('\n', '\\n'),
+        }
+        env.update(extra)
+        return env
+
     def test_real_secret_key_accepted(self):
-        s = self._import_settings(SECRET_KEY='x' * 60)
+        s = self._import_settings(**self._prod_env())
         self.assertEqual(s.SECRET_KEY, 'x' * 60)
         self.assertFalse(s.ENABLE_DJANGO_ADMIN)
+        self.assertEqual(s.CHEPRI_ISSUER, 'https://chepri.example.com')  # trailing slash stripped
+        self.assertTrue(s.IDP_OIDC_PRIVATE_KEYS[0]['pem'].startswith('-----BEGIN'))
+
+    def test_oidc_issuer_required_in_prod(self):
+        with self.assertRaises(ImproperlyConfigured):
+            self._import_settings(**self._prod_env(CHEPRI_ISSUER='http://insecure.example.com'))
+
+    def test_oidc_signing_key_required_in_prod(self):
+        env = self._prod_env()
+        del env['OIDC_PRIVATE_KEY']
+        with self.assertRaises(ImproperlyConfigured):
+            self._import_settings(**env)

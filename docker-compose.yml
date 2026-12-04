@@ -12,9 +12,17 @@ services:
       # lokal ohne TLS; hinter TLS-Proxy auf "True" lassen/entfernen
       SECURE_SSL_REDIRECT: "False"
       ALLOW_REGISTRATION: "False"
+      CHEPRI_ISSUER: ${CHEPRI_ISSUER:?CHEPRI_ISSUER must be set (https URL)}
+      OIDC_PRIVATE_KEYS_FILE: /run/secrets/oidc_keys
+    secrets:
+      - oidc_keys
     volumes:
       - db_data:/app/db.sqlite3
       - media_data:/app/media
+
+secrets:
+  oidc_keys:
+    file: ${OIDC_KEYS_FILE:?OIDC_KEYS_FILE must point to the signing key JSON}
 
 volumes:
   db_data:

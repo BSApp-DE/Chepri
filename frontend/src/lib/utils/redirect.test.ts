@@ -36,3 +36,12 @@ describe('safeNext', () => {
 		expect(safeNext('//x', '/home')).toBe('/home');
 	});
 });
+
+describe('isBackendPath', () => {
+	it('detects OIDC provider paths served by Django', async () => {
+		const { isBackendPath } = await import('./next');
+		expect(isBackendPath('/identity/o/authorize?client_id=a')).toBe(true);
+		expect(isBackendPath('/.well-known/openid-configuration')).toBe(true);
+		expect(isBackendPath('/account/profile')).toBe(false);
+	});
+});

@@ -7,7 +7,7 @@
 	import { Alert, Button, Form, Icon, Spinner } from '@sveltestrap/sveltestrap';
 	import AuthCard from '#lib/components/AuthCard.svelte';
 	import CodeInput from '#lib/components/CodeInput.svelte';
-	import { nextTarget } from '#lib/utils/next';
+	import { nextTarget, followNext } from '#lib/utils/next';
 	import { failureKey } from '#lib/utils/authResult';
 	import { getAssertion, webauthnSupported } from '#lib/utils/webauthn';
 
@@ -28,7 +28,7 @@
 
 	$effect(() => {
 		if (!auth.initialized) return;
-		if (auth.isAuthenticated) goto(nextTarget(page.url), { replaceState: true });
+		if (auth.isAuthenticated) followNext(nextTarget(page.url), goto);
 		else if (auth.pendingFlow !== 'mfa_authenticate') goto('/login', { replaceState: true });
 	});
 

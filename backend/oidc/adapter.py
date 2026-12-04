@@ -1,0 +1,53 @@
+from allauth.idp.oidc.adapter import DefaultOIDCAdapter
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+
+
+def _picture_url(request, user):
+    if not user.avatar:
+        return None
+    path = f'/api/users/{user.sub}/avatar'
+    return request.build_absolute_uri(path) if request else path
+
+
+class ChepriOIDCAdapter(DefaultOIDCAdapter):
+    """Chepri claims. ``sub`` is always ``User.sub`` (UUID), never the database id."""
+
+    def get_issuer(self):
+        return settings.CHEPRI_ISSUER or super().get_issuer()
+
+    def get_user_sub(self, client, user):
+        return str(user.sub)
+
+    def get_user_by_sub(self, client, sub):
+        try:
+            user = get_user_model().objects.filter(sub=sub).first()
+        except (ValueError, ValidationError):  # malformed UUID
+            return None
+        return user if user and self.is_user_allowed(user, client) else None
+
+    def is_user_allowed(self, user, client):
+        """Access-control hook: later per-client permissions (client-management issue)."""
+        return bool(user and user.is_active)
+
+    def get_app_roles(self, user, client):
+        """App roles of the user for THIS client. Stub until client management exists."""
+        return []
+
+    def get_claims(self, purpose, user, client, scopes, email=None, **kwargs):
+        claims = super().get_claims(purpose, user, client, scopes, email=email, **kwargs)
+        scopes = set(scopes)
+        if 'profile' in scopes:
+            claims['name'] = user.display_name or user.get_full_name() or user.email
+            claims['preferred_username'] = user.email or user.username
+            if user.locale:
+                claims['locale'] = user.locale
+            picture = _picture_url(self.request, user)
+            if picture:
+                claims['picture'] = picture
+        if 'groups' in scopes:
+            claims['groups'] = sorted(user.groups.values_list('name', flat=True))
+        if 'roles' in scopes:
+            claims['roles'] = self.get_app_roles(user, client)
+        return claims
