@@ -20,12 +20,21 @@ class AvatarError(ValueError):
 
 def process_avatar(upload) -> ContentFile:
     """Validate an uploaded file and return a re-encoded 256x256 WebP with a random name."""
-    if upload.size is not None and upload.size > MAX_AVATAR_BYTES:
-        raise AvatarError('Image too large (max 2 MB)')
+    return process_image(upload, max_bytes=MAX_AVATAR_BYTES, size=AVATAR_SIZE, crop=True)
+
+
+def process_image(upload, *, max_bytes: int, size: int, crop: bool) -> ContentFile:
+    """Shared secure image pipeline (avatars, app logos): sniffed, limited, re-encoded WebP.
+
+    ``crop=True`` center-crops to ``size``x``size``; otherwise the image is scaled down to fit.
+    """
+    too_large = f'Image too large (max {max_bytes // (1024 * 1024)} MB)'
+    if upload.size is not None and upload.size > max_bytes:
+        raise AvatarError(too_large)
     # Read at most limit+1 bytes: never trust the declared size alone
-    data = upload.read(MAX_AVATAR_BYTES + 1)
-    if len(data) > MAX_AVATAR_BYTES:
-        raise AvatarError('Image too large (max 2 MB)')
+    data = upload.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise AvatarError(too_large)
 
     try:
         with Image.open(io.BytesIO(data)) as probe:
@@ -41,7 +50,11 @@ def process_avatar(upload) -> ContentFile:
             if getattr(img, 'is_animated', False):
                 raise AvatarError('Animated images are not supported')
             img = ImageOps.exif_transpose(img)
-            img = ImageOps.fit(img.convert('RGBA'), (AVATAR_SIZE, AVATAR_SIZE), Image.LANCZOS)
+            img = img.convert('RGBA')
+            if crop:
+                img = ImageOps.fit(img, (size, size), Image.LANCZOS)
+            else:
+                img.thumbnail((size, size), Image.LANCZOS)
     except AvatarError:
         raise
     except (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError, ValueError):

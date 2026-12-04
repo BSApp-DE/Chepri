@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     'allauth.headless',
     'allauth.idp.oidc',
     'users',
+    'apps_registry',
     'accounts',
 ]
 

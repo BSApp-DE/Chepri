@@ -43,6 +43,7 @@ API docs (Swagger UI): `http://localhost:8000/api/docs`
 - `backend/api.py` — central `NinjaExtraAPI` instance; registers all app controllers (default auth: `session_auth`) here
 - `backend/accounts/` — auth module: `api.py` (AuthController with `/auth/me`, `/auth/profile`), `adapters.py` (AccountAdapter/MFAAdapter), `auth.py` (`session_auth`), `schemas.py` (Pydantic: RegisterSchema, UserSchema)
 - `backend/users/` — custom `User` model (UUID `sub`, profile fields), avatar upload/serving
+- `backend/apps_registry/` — App-Verwaltung (Clients, Gruppenbeschränkung, App-Rollen, Owner, Logo), siehe Abschnitt App-Verwaltung
 - `backend/oidc/` — OIDC-Provider-Adapter (`adapter.py`: Claims, Zugriffs-Hook) + Tests; Policy-Middleware in `backend/middleware.py`
 - `backend/user_management/` — user/group management: `api.py` (UserController at `/users`, GroupController at `/groups`), `schemas.py`
 
@@ -127,10 +128,10 @@ allauth (`account`, `mfa`, `usersessions`, `headless`) ist das einzige Auth-Fund
 
 `allauth.idp.oidc` (`pip: django-allauth[idp-oidc]`; zusätzlich `requests`, weil allauth es unbedingt importiert) ist der OIDC-Provider; URLs liegen im Root (`backend/urls.py`, **vor** dem SPA-Catch-all): `/.well-known/openid-configuration`, `/.well-known/jwks.json`, `/identity/o/authorize|logout`, `/identity/o/api/token|userinfo|revoke|introspect`.
 
-- **Clients** werden im Django-Admin angelegt (Modell `allauth_idp_oidc.Client`); DCR, CIMD und Device-Flow sind aus (Device-Endpunkte → 404).
+- **Clients** werden über die App-Verwaltungs-API (`/api/apps`) oder im Django-Admin angelegt (Modell `allauth_idp_oidc.Client`); DCR, CIMD und Device-Flow sind aus (Device-Endpunkte → 404).
 - **Settings (`settings.py`):** JWT-Access-Tokens 900 s, ID-Token 300 s, Auth-Code 60 s, rotierende Refresh-Tokens (30 Tage absolut ab Ausgabe/Rotation), Scopes `openid profile email groups roles offline_access`, Introspection nur confidential (`client_secret_basic|post`, kein Cross-Client). `LOGIN_URL=/login` → Authorize leitet anonyme Nutzer auf `/login?next=<authorize-url>`; das Frontend folgt Backend-Pfaden (`/identity/`, `/.well-known/`) per Full-Page-Navigation (`utils/next.ts: followNext`).
-- **Policy (`backend/middleware.py: OIDCAuthorizeHardeningMiddleware`):** `response_type=code` Pflicht, PKCE **S256 für alle Clients** (allauth erzwingt es nur für public Clients), `plain`/implicit/hybrid → 400, Token-Endpoint nur `authorization_code` + `refresh_token`, Zugriffs-Hook `ChepriOIDCAdapter.is_user_allowed` (jetzt: aktive Nutzer). Fehler werden lokal gerendert, nie an eine ungeprüfte `redirect_uri` geschickt. Nach Consent-/Logout-POST wird die Origin der von allauth validierten Redirect-URI **nur für diese Response** in die CSP `form-action` aufgenommen.
-- **Claims (`oidc/adapter.py`):** `sub` = `User.sub` (UUID); `profile`: `name` (display_name), `given_name`, `family_name`, `preferred_username` (E-Mail), `picture` (absolute Avatar-URL), `locale`; `email`: `email`, `email_verified`; `groups`: Gruppennamen; `roles`: App-Rollen für diesen Client (`get_app_roles`, Stub `[]` bis zur Client-Verwaltung).
+- **Policy (`backend/middleware.py: OIDCAuthorizeHardeningMiddleware`):** `response_type=code` Pflicht, PKCE **S256 für alle Clients** (allauth erzwingt es nur für public Clients), `plain`/implicit/hybrid → 400, Token-Endpoint nur `authorization_code` + `refresh_token`, Zugriffs-Hook `ChepriOIDCAdapter.is_user_allowed` (aktive Nutzer + Gruppenbeschränkung der App). Fehler werden lokal gerendert, nie an eine ungeprüfte `redirect_uri` geschickt. Nach Consent-/Logout-POST wird die Origin der von allauth validierten Redirect-URI **nur für diese Response** in die CSP `form-action` aufgenommen.
+- **Claims (`oidc/adapter.py`):** `sub` = `User.sub` (UUID); `profile`: `name` (display_name), `given_name`, `family_name`, `preferred_username` (E-Mail), `picture` (absolute Avatar-URL), `locale`; `email`: `email`, `email_verified`; `groups`: Gruppennamen; `roles`: App-Rollen für diesen Client (`get_app_roles`, direkt + via Gruppe).
 - **Env:** `CHEPRI_ISSUER` (Pflicht bei `DEBUG=False`, `https://…`, ohne Slash am Ende), `OIDC_PRIVATE_KEYS_FILE` (JSON-Liste, bevorzugt; als Secret mounten) oder `OIDC_PRIVATE_KEY` (einzelnes PEM, `\n` erlaubt). Ohne Key startet Prod nicht. DEV: Key wird automatisch in `backend/.oidc-dev-key.pem` (git-ignoriert) erzeugt.
 - **Signing-Key erzeugen (RSA 3072; allauth signiert ausschließlich RS256):**
   ```bash
@@ -143,6 +144,20 @@ allauth (`account`, `mfa`, `usersessions`, `headless`) ist das einzige Auth-Fund
 - **Key-Rotation:** neuen Key erzeugen und mit neuerem `issued_at` (optional `not_before` in der Zukunft = vorab in der JWKS veröffentlicht) **zusätzlich** in `OIDC_PRIVATE_KEYS_FILE` aufnehmen; es signiert immer der zuletzt ausgestellte, bereits aktive Key. Den alten Key mit `expires_at` (≥ Access-Token-Lebensdauer + JWKS-Cache `3600 s` nach dem Wechsel) versehen und danach entfernen. Getestet in `oidc/tests.py`.
 - **Offene Punkte (Follow-up-Issue):** Refresh-Grace-Window/Familien-Widerruf bei Reuse (allauth löscht das alte Token bei Rotation, kein Hook) und `typ: at+jwt` im Access-Token-Header (allauth setzt `JWT`, kein Hook).
 - Tests: `DEBUG=True python manage.py test oidc` (Discovery, JWKS, Code+PKCE, Token, Userinfo, Refresh, Revocation, Introspection, Logout, Policy, Key-Rotation).
+
+## App-Verwaltung (Issue #11)
+
+App `backend/apps_registry/`: `ClientProfile` (OneToOne → allauth `Client`: `display_name`, `description`, `launch_url`, `logo`, `show_in_portal`, `restrict_to_groups`, `owners`, `offline_grace_hours`, `backchannel_logout_uri`), `AppRole`, `AppRoleAssignment` (DB-Check: genau ein Ziel user **oder** group). Permission `apps_registry.manage_all_clients` (Daten-Migration legt Gruppe `Chepri-Admins` an). `perms.can_manage(user, profile)` = Permission oder Owner; **jeder** Endpoint prüft es (`get_profile`), Unberechtigte und unbekannte IDs bekommen einheitlich 404 (kein ID-Orakel); Admin-only-Aktionen → 403. `{id}` = allauth-Client-ID (String).
+
+- `GET/POST /api/apps` (POST nur Admin; Antwort enthält `client_secret` **einmalig**, bei public `null`), `GET/PATCH/DELETE /api/apps/{id}` (DELETE nur Admin)
+- `POST /api/apps/{id}/rotate-secret` (Secret einmalig, gehasht gespeichert; nur confidential; Audit-Log `chepri.audit`)
+- `PUT …/redirect-uris`, `PUT …/post-logout-redirect-uris` — exakt, https (`http://localhost` nur bei `DEBUG`), keine Wildcards/Fragmente/Userinfo/Whitespace, max. 20 (`validators.py`)
+- `PUT …/owners` (nur Admin), `PUT …/access-groups` (leer = alle aktiven Nutzer)
+- `GET/POST …/roles`, `PATCH/DELETE …/roles/{role_id}`, `PUT …/roles/{role_id}/assignments` (`user_ids`, `group_ids`; Rolle immer über die App gescopt)
+- `POST/DELETE …/logo`, `GET …/logo` (öffentlich): gemeinsame Pipeline `users/avatar.py: process_image` (max. 1 MB, nur JPEG/PNG/WebP, Re-Encode WebP, max. 512 px, kein Crop, zufälliger Name; Upload-Limit in `AvatarUploadLimitMiddleware`)
+- Clients werden serverseitig hart konfiguriert (Scopes, Grants `authorization_code`+`refresh_token`, Response-Type `code`, keine Wildcards, Consent an).
+- **OIDC-Anbindung:** `ChepriOIDCAdapter.is_user_allowed` erzwingt `restrict_to_groups` (Authorize-GET; zusätzlich Refresh-Grant in `OIDCAuthorizeHardeningMiddleware` → `invalid_grant`); `roles`-Claim = direkte + Gruppen-Rollen nur für den anfragenden Client.
+- Tests: `DEBUG=True python manage.py test apps_registry`
 
 ## RBAC / Berechtigungen
 

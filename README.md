@@ -16,6 +16,7 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 | ✅ | Profil & Sicherheit (Issue #9): `/account/profile` (Name, Anzeigename, Sprache, Avatar mit Zuschnitt (verschieben + zoomen, `AvatarCropper.svelte`)/Upload/Löschen, E-Mail ändern) und `/account/security` (Passkeys verwalten, TOTP, Recovery-Codes neu erzeugen, Passwort setzen/ändern) mit Reauth-Modal (Passwort/TOTP/Passkey); die letzte Login-Methode kann nicht entfernt werden (Backend-Middleware) |
 | ✅ | Security-Baseline: Argon2, CSP, HSTS u.a. Header, gehärtete Cookies, Django-Admin standardmäßig aus |
 | ✅ | Eigenes User-Modell: UUID-`sub`, Profilfelder (Anzeigename, Sprache), sicherer Avatar-Upload (WebP 256×256, ohne Metadaten) |
+| 🧩 | App-Verwaltungs-API (Clients, Gruppenbeschränkung, App-Rollen, App-Verantwortliche, Logo) |
 | 🪪 | OIDC-Provider (Authorization Code + PKCE S256, JWT-Access-Tokens, rotierende Refresh-Tokens, RP-Initiated Logout, Claims `profile`/`email`/`groups`/`roles`) |
 | 🛣️ | Roadmap: App-Portal, Audit-Log … |
 
@@ -34,6 +35,7 @@ Chepri/
 ├── backend/
 │   ├── backend/        # settings.py, urls.py, middleware.py (Permissions-Policy), tests.py
 │   ├── accounts/       # Profil-API, allauth-Adapter, Session-Auth
+│   ├── apps_registry/  # App-Verwaltung: Clients, Gruppenbeschränkung, App-Rollen, Owner, Logo
 │   ├── oidc/           # OIDC-Provider: Adapter (Claims), Tests
 │   ├── users/          # User-Modell (UUID-sub), Avatar
 │   └── user_management/# Benutzer & Gruppen
@@ -98,7 +100,7 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 
 ## OIDC-Provider
 
-Technische Details, Key-Erzeugung und Key-Rotation: Abschnitt „OpenID Connect Provider“ in [CLAUDE.md](CLAUDE.md). Discovery: `<CHEPRI_ISSUER>/.well-known/openid-configuration`. Clients werden im Django-Admin (`ENABLE_DJANGO_ADMIN=True`) angelegt; PKCE (S256) ist für alle Clients Pflicht.
+Technische Details, Key-Erzeugung und Key-Rotation: Abschnitt „OpenID Connect Provider“ in [CLAUDE.md](CLAUDE.md). Discovery: `<CHEPRI_ISSUER>/.well-known/openid-configuration`. Clients (Apps) werden über die App-Verwaltungs-API (`/api/apps`, Swagger: `/api/docs`) oder im Django-Admin (`ENABLE_DJANGO_ADMIN=True`) angelegt – Chepri-Admins (Gruppe `Chepri-Admins`) verwalten alle Apps, App-Verantwortliche nur ihre eigenen (Redirect-URIs, Secret-Rotation, Gruppenbeschränkung, App-Rollen, Logo); PKCE (S256) ist für alle Clients Pflicht.
 
 ## Sicherheitshinweise
 
@@ -107,6 +109,7 @@ Technische Details, Key-Erzeugung und Key-Rotation: Abschnitt „OpenID Connect 
 - Header in Produktion: CSP (ohne `unsafe-inline`; Inline-Script des SPA per Hash), HSTS, `nosniff`, Referrer-Policy, `X-Frame-Options: DENY`, COOP `same-origin`, Permissions-Policy (WebAuthn bleibt erlaubt).
 - Auth: Session-Cookie + CSRF, keine Tokens im Browser; MFA Pflicht (TOTP/Passkey, sonst E-Mail-Code; Code-Login allein gesperrt); Rate-Limits (login 10/min/IP, fehlgeschlagene Logins 5/5 min, signup 20/min/IP, Passwort-Reset 5/min/Key u.a.) – in Produktion geteilten Cache nutzen; Account-Enumeration unterbunden; Details in `CLAUDE.md`.
 - Django-Admin ist standardmäßig deaktiviert.
+- App-Verwaltung: jeder Endpoint mit Objekt-Check (Admin/Owner, sonst 404), Secret nur einmal sichtbar, exakte https-Redirect-URIs, Logos über die Avatar-Pipeline (max. 1 MB).
 - Avatare: max. 2 MB, Typ per Inhalt geprüft (nur JPEG/PNG/WebP), Re-Encode zu WebP ohne Metadaten, zufällige Dateinamen, Auslieferung nur per API-View mit `nosniff`.
 - `check --deploy` besteht; `security.W021` (HSTS-Preload) ist bewusst silenced, weil Preload praktisch irreversibel ist.
 - **Dieses README wird von jedem Ticket aktualisiert.**

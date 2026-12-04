@@ -1,3 +1,5 @@
+import re
+
 class PermissionsPolicyMiddleware:
     """Set a restrictive Permissions-Policy header.
 
@@ -16,24 +18,30 @@ class PermissionsPolicyMiddleware:
 
 
 class AvatarUploadLimitMiddleware:
-    """Reject oversized avatar uploads by Content-Length before the body is parsed/spooled."""
+    """Reject oversized image uploads (avatar 2 MB, app logo 1 MB) by Content-Length before the
+    body is parsed/spooled."""
 
-    PATH = '/api/me/avatar'
-    MAX_BODY = 2 * 1024 * 1024 + 64 * 1024  # 2 MB file + multipart overhead
+    LIMITS = (
+        (re.compile(r'^/api/me/avatar$'), 2 * 1024 * 1024, 'Image too large (max 2 MB)'),
+        (re.compile(r'^/api/apps/[^/]+/logo$'), 1024 * 1024, 'Image too large (max 1 MB)'),
+    )
+    OVERHEAD = 64 * 1024  # multipart overhead
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.method == 'POST' and request.path == self.PATH:
-            try:
-                length = int(request.META.get('CONTENT_LENGTH') or 0)
-            except ValueError:
-                length = 0
-            if length > self.MAX_BODY:
-                from django.http import JsonResponse
+        if request.method == 'POST':
+            for pattern, limit, message in self.LIMITS:
+                if pattern.match(request.path):
+                    try:
+                        length = int(request.META.get('CONTENT_LENGTH') or 0)
+                    except ValueError:
+                        length = 0
+                    if length > limit + self.OVERHEAD:
+                        from django.http import JsonResponse
 
-                return JsonResponse({'detail': 'Image too large (max 2 MB)'}, status=413)
+                        return JsonResponse({'detail': message}, status=413)
         return self.get_response(request)
 
 
@@ -135,6 +143,20 @@ class OIDCAuthorizeHardeningMiddleware:
         client = Client.objects.filter(pk=params.get('client_id', '')).first()
         return client is not None and get_adapter().is_user_allowed(request.user, client)
 
+    @staticmethod
+    def _refresh_allowed(request) -> bool:
+        """Re-check the access hook at refresh time (e.g. user left a required group)."""
+        from allauth.idp.oidc.adapter import get_adapter
+        from allauth.idp.oidc.models import Token
+
+        value = request.POST.get('refresh_token')
+        if not value:
+            return True  # allauth/oauthlib reject the malformed request themselves
+        token = Token.objects.all().lookup(Token.Type.REFRESH_TOKEN, value)
+        if token is None:
+            return True  # unknown/expired: allauth answers invalid_grant
+        return bool(token.user) and get_adapter().is_user_allowed(token.user, token.client)
+
     def __call__(self, request):
         path = request.path.rstrip('/')
         if path in self.DISABLED:
@@ -152,8 +174,11 @@ class OIDCAuthorizeHardeningMiddleware:
             if request.user.is_authenticated and not self._user_allowed(request, params):
                 return self._error(403, 'access_denied', 'User is not allowed to use this client')
         if path == self.TOKEN and request.method == 'POST':
-            if request.POST.get('grant_type') not in self.GRANTS:
+            grant = request.POST.get('grant_type')
+            if grant not in self.GRANTS:
                 return self._error(400, 'unsupported_grant_type', 'Unsupported grant_type')
+            if grant == 'refresh_token' and not self._refresh_allowed(request):
+                return self._error(400, 'invalid_grant', 'The refresh token is no longer valid')
         response = self.get_response(request)
         if path in (self.AUTHORIZE, self.LOGOUT) and response.status_code in (301, 302, 303):
             self._allow_form_action_redirect(response)

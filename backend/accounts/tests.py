@@ -315,7 +315,7 @@ class SessionAuthTests(TestCase):
                         public.add((router_prefix + path, tuple(sorted(op.methods))))
         self.assertEqual(
             {p for p, _ in public},
-            {'/config', '/users/{sub}/avatar'},
+            {'/config', '/users/{sub}/avatar', '/apps/{app_id}/logo'},
             public,
         )
 

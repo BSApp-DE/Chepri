@@ -1,7 +1,9 @@
 from allauth.idp.oidc.adapter import DefaultOIDCAdapter
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from apps_registry.models import AppRole, ClientProfile
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 
 
 def _picture_url(request, user):
@@ -28,12 +30,21 @@ class ChepriOIDCAdapter(DefaultOIDCAdapter):
         return user if user and self.is_user_allowed(user, client) else None
 
     def is_user_allowed(self, user, client):
-        """Access-control hook: later per-client permissions (client-management issue)."""
-        return bool(user and user.is_active)
+        """Active users; if the app is restricted to groups, only members of one of them."""
+        if not (user and user.is_active):
+            return False
+        profile = ClientProfile.objects.filter(client_id=client.pk).first()
+        if profile is None:
+            return True
+        restricted = profile.restrict_to_groups.all()
+        return not restricted.exists() or user.groups.filter(pk__in=restricted).exists()
 
     def get_app_roles(self, user, client):
-        """App roles of the user for THIS client. Stub until client management exists."""
-        return []
+        """Direct + group-derived app roles of the user for THIS client only."""
+        keys = AppRole.objects.filter(profile__client_id=client.pk).filter(
+            Q(assignments__user=user) | Q(assignments__group__user=user)
+        )
+        return sorted(set(keys.values_list('key', flat=True)))
 
     def get_claims(self, purpose, user, client, scopes, email=None, **kwargs):
         claims = super().get_claims(purpose, user, client, scopes, email=email, **kwargs)
