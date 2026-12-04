@@ -288,5 +288,18 @@
 	"security": {
 		"title": "Sicherheit",
 		"go_profile": "Profil bearbeiten"
+	},
+	"oidc": {
+		"sign_in_to": "Anmeldung bei {name}",
+		"error_title": "Etwas ist schiefgelaufen",
+		"error": {
+			"access_denied": "Kein Zugriff auf diese App.",
+			"invalid_client": "Diese App ist unbekannt oder nicht mehr verfügbar.",
+			"invalid_redirect_uri": "Die Rücksprungadresse dieser App ist nicht registriert. Du wurdest nicht weitergeleitet.",
+			"invalid_request": "Die Anfrage der App ist ungültig und konnte nicht verarbeitet werden.",
+			"unknown": "Ein unbekannter Fehler ist aufgetreten."
+		},
+		"back_home": "Zur Startseite",
+		"app_logo_alt": "Logo von {name}"
 	}
 }

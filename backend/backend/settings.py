@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     'allauth.idp.oidc',
     'users',
     'apps_registry',
+    'oidc',
     'accounts',
 ]
 
@@ -73,6 +74,7 @@ MIDDLEWARE = [
     'backend.middleware.BlockStandaloneCodeLoginMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'django.middleware.locale.LocaleMiddleware',  # DE/EN for server-rendered OIDC pages (Issue #12)
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -141,7 +143,9 @@ DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@chepri.local')
 
 LANGUAGE_CODE = 'de-de'
 TIME_ZONE = 'Europe/Berlin'
-USE_I18N = False
+USE_I18N = True
+LANGUAGES = [('de', 'Deutsch'), ('en', 'English')]
+LOCALE_PATHS = [BASE_DIR / 'locale']
 USE_TZ = True
 
 STATIC_URL = '/static/'

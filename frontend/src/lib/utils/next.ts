@@ -36,3 +36,22 @@ export function followNext(
 	}
 	void goto(target, { replaceState: true });
 }
+
+/**
+ * Client identity requested by an OIDC authorize URL in `next` (for the app banner on the login
+ * pages). Untrusted input: only used as query values for the public client-info endpoint, which
+ * answers only for registered client/redirect pairs.
+ */
+export function oidcClientFromNext(
+	target: string
+): { clientId: string; redirectUri: string } | null {
+	if (!target.startsWith('/identity/o/authorize')) return null;
+	try {
+		const params = new URL(target, 'https://chepri.invalid').searchParams;
+		const clientId = params.get('client_id');
+		const redirectUri = params.get('redirect_uri');
+		return clientId && redirectUri ? { clientId, redirectUri } : null;
+	} catch {
+		return null;
+	}
+}

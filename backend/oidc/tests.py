@@ -206,7 +206,7 @@ class PkceAndGrantPolicyTests(OIDCTestBase):
         for client_id in ('confidential-app', public.id):
             response = self.authorize(client_id)
             self.assertEqual(response.status_code, 400, client_id)
-            self.assertEqual(response.json()['error'], 'invalid_request')
+            self.assertIn('idp.css', response.content.decode())  # HTML error page, no redirect
 
     def test_plain_rejected(self):
         _, challenge = pkce_pair()
@@ -223,7 +223,7 @@ class PkceAndGrantPolicyTests(OIDCTestBase):
         for rt in ('token', 'id_token', 'code id_token', 'code token'):
             response = self.authorize(challenge=challenge, response_type=rt)
             self.assertEqual(response.status_code, 400, rt)
-            self.assertEqual(response.json()['error'], 'unsupported_response_type')
+            self.assertIn('idp.css', response.content.decode())
 
     def test_password_and_client_credentials_grants_rejected(self):
         for grant in ('password', 'client_credentials'):
@@ -344,3 +344,154 @@ class LogoutTests(OIDCTestBase):
         self.assertFalse(
             Token.objects.filter(user=self.user, type=Token.Type.REFRESH_TOKEN).exists()
         )
+
+
+class HandoverPagesTests(OIDCTestBase):
+    """Issue #12: Chepri-styled consent / logout / error pages and client branding."""
+
+    def make_consent_client(self):
+        self.client_obj.skip_consent = False
+        self.client_obj.save()
+
+    def test_consent_page_shows_app_and_is_styled(self):
+        self.make_consent_client()
+        _, challenge = pkce_pair()
+        response = self.authorize(challenge=challenge)
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn('idp.css', html)
+        self.assertIn('confidential', html)  # client name
+        self.assertIn('value="grant"', html)
+        self.assertIn('csrfmiddlewaretoken', html)
+
+    def test_consent_german_and_english(self):
+        self.make_consent_client()
+        _, challenge = pkce_pair()
+        de = self.client.get(
+            AUTHORIZE,
+            {'client_id': 'confidential-app', 'response_type': 'code', 'redirect_uri': REDIRECT,
+             'scope': 'openid', 'code_challenge': challenge, 'code_challenge_method': 'S256'},
+            headers={'Accept-Language': 'de'},
+        )
+        self.assertIn('Zugriff erlauben', de.content.decode())
+        en = self.client.get(
+            AUTHORIZE,
+            {'client_id': 'confidential-app', 'response_type': 'code', 'redirect_uri': REDIRECT,
+             'scope': 'openid', 'code_challenge': challenge, 'code_challenge_method': 'S256'},
+            headers={'Accept-Language': 'en'},
+        )
+        self.assertIn('Authorize', en.content.decode())
+        self.assertNotIn('Zugriff erlauben', en.content.decode())
+
+    def test_consent_shows_app_logo(self):
+        from apps_registry.models import ClientProfile
+
+        self.make_consent_client()
+        profile = ClientProfile.objects.create(client=self.client_obj, display_name='Trainings-App')
+        profile.logo.name = 'app-logos/x.webp'
+        profile.save()
+        _, challenge = pkce_pair()
+        html = self.authorize(challenge=challenge).content.decode()
+        self.assertIn('Trainings-App', html)
+        self.assertIn('/api/apps/confidential-app/logo', html)
+
+    def test_access_denied_page_for_group_restriction(self):
+        from apps_registry.models import ClientProfile
+
+        profile = ClientProfile.objects.create(client=self.client_obj, display_name='Intern')
+        profile.restrict_to_groups.add(Group.objects.create(name='Nur-Andere'))
+        _, challenge = pkce_pair()
+        response = self.authorize(challenge=challenge, state='<script>alert(1)</script>')
+        self.assertEqual(response.status_code, 403)
+        html = response.content.decode()
+        self.assertIn('idp.css', html)
+        self.assertIn('Intern', html)
+        self.assertNotIn('<script>alert', html)
+        self.assertNotIn('code=', response.get('Location', ''))
+
+    def test_missing_pkce_renders_page_without_reflection(self):
+        response = self.authorize(client_id='<b>x</b>')
+        self.assertEqual(response.status_code, 400)
+        html = response.content.decode()
+        self.assertNotIn('<b>x</b>', html)
+        self.assertIn('idp.css', html)
+
+    def test_unknown_client_and_bad_redirect_show_error_page(self):
+        _, challenge = pkce_pair()
+        for params, status in (
+            ({'client_id': 'nope'}, 400),
+            ({'redirect_uri': 'https://evil.example/cb?x=<i>'}, 400),
+        ):
+            response = self.authorize(challenge=challenge, **params)
+            self.assertNotEqual(response.status_code, 302)
+            html = response.content.decode()
+            self.assertIn('idp.css', html)
+            self.assertNotIn('evil.example', html)
+            self.assertNotIn('<i>', html)
+
+    def test_logged_in_user_skips_login_and_prompt_login_demands_it(self):
+        response = self.authorize(challenge=pkce_pair()[1])
+        self.assertTrue(response['Location'].startswith(REDIRECT))  # no login prompt
+        response = self.authorize(challenge=pkce_pair()[1], prompt='login')
+        self.assertEqual(response.status_code, 302)
+        self.assertNotIn('code=', response['Location'])
+        self.assertTrue(response['Location'].startswith('/login?next='), response['Location'])
+        self.assertNotIn('prompt', response['Location'])  # not looping
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 401)  # re-auth required
+        # anonymous + prompt=login must not crash either
+        response = self.authorize(challenge=pkce_pair()[1], prompt='login')
+        self.assertTrue(response['Location'].startswith('/login?next='))
+
+    def test_prompt_login_with_unregistered_redirect_does_not_log_out(self):
+        response = self.authorize(
+            challenge=pkce_pair()[1], prompt='login', redirect_uri='https://evil.example/cb'
+        )
+        self.assertNotEqual(response.status_code, 302)
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 200)
+
+    def test_logout_page_both_choices(self):
+        tokens = self.full_flow()
+        params = {
+            'client_id': 'confidential-app',
+            'id_token_hint': tokens['id_token'],
+            'post_logout_redirect_uri': 'https://app.example.com/bye',
+        }
+        page = self.client.get('/identity/o/logout', params)
+        html = page.content.decode()
+        self.assertIn('value="stay"', html)
+        self.assertIn('value="logout"', html)
+        self.assertIn('confidential', html)
+        csrf = page.context['csrf_token']
+        stay = self.client.post(
+            '/identity/o/logout', {**params, 'action': 'stay', 'csrfmiddlewaretoken': csrf}
+        )
+        self.assertEqual(stay.status_code, 302)
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 200)  # still signed in at Chepri
+
+    def test_logout_unregistered_redirect_renders_error_page(self):
+        response = self.client.get(
+            '/identity/o/logout',
+            {'client_id': 'confidential-app', 'post_logout_redirect_uri': 'https://evil.example/'},
+        )
+        self.assertNotEqual(response.status_code, 302)
+        self.assertNotIn('evil.example', response.content.decode())
+
+
+class ClientInfoTests(OIDCTestBase):
+    URL = '/api/oidc/client-info'
+
+    def test_public_info_for_registered_redirect(self):
+        self.client.logout()
+        response = self.client.get(
+            self.URL, {'client_id': 'confidential-app', 'redirect_uri': REDIRECT}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['display_name'], 'confidential')
+        self.assertIsNone(response.json()['logo_url'])
+
+    def test_unregistered_redirect_and_unknown_client_look_identical(self):
+        self.client.logout()
+        a = self.client.get(self.URL, {'client_id': 'confidential-app', 'redirect_uri': 'https://evil.example/'})
+        b = self.client.get(self.URL, {'client_id': 'nope', 'redirect_uri': REDIRECT})
+        self.assertEqual((a.status_code, b.status_code), (404, 404))
+        self.assertEqual(a.content, b.content)

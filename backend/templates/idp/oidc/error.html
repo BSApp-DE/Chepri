@@ -1,0 +1,15 @@
+{% extends "idp/oidc/base.html" %}
+{% load i18n idp_ui %}
+{% block head_title %}{% trans "Error" %}{% endblock %}
+{% block card_class %}error{% endblock %}
+{% block content %}
+{% error_key error=error form=error_form key=error_key_override as key %}
+{% if app %}{% include "idp/oidc/_app.html" %}{% endif %}
+<h1>{% trans "Something went wrong" %}</h1>
+{# Fixed, translated messages only: nothing from the request or the error description is rendered. #}
+{% if key == "access_denied" %}<p>{% trans "You do not have access to this app." %}</p>
+{% elif key == "invalid_client" %}<p>{% trans "This app is unknown or no longer available." %}</p>
+{% elif key == "invalid_redirect_uri" %}<p>{% trans "The return address of this app is not registered. You have not been redirected." %}</p>
+{% else %}<p>{% trans "The request of the app is invalid and could not be processed." %}</p>
+{% endif %}
+{% endblock %}

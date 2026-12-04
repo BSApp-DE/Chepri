@@ -18,6 +18,7 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 | ✅ | Eigenes User-Modell: UUID-`sub`, Profilfelder (Anzeigename, Sprache), sicherer Avatar-Upload (WebP 256×256, ohne Metadaten) |
 | 🧩 | App-Verwaltungs-API (Clients, Gruppenbeschränkung, App-Rollen, App-Verantwortliche, Logo) |
 | 🪪 | OIDC-Provider (Authorization Code + PKCE S256, JWT-Access-Tokens, rotierende Refresh-Tokens, RP-Initiated Logout, Claims `profile`/`email`/`groups`/`roles`) |
+| 🔁 | OIDC-Übergabeseiten (Issue #12): Login-Weiterleitung mit App-Logo/-Name, Consent-, Logout-Bestätigungs- („Nur aus App“ / „Auch aus Chepri abmelden“) und Fehlerseite im Chepri-Design (hell/dunkel, DE/EN) |
 | 🛣️ | Roadmap: App-Portal, Audit-Log … |
 
 Roadmap und offene Tickets: [GitHub Issues](https://github.com/BSApp-DE/Chepri/issues).
@@ -36,7 +37,9 @@ Chepri/
 │   ├── backend/        # settings.py, urls.py, middleware.py (Permissions-Policy), tests.py
 │   ├── accounts/       # Profil-API, allauth-Adapter, Session-Auth
 │   ├── apps_registry/  # App-Verwaltung: Clients, Gruppenbeschränkung, App-Rollen, Owner, Logo
-│   ├── oidc/           # OIDC-Provider: Adapter (Claims), Tests
+│   ├── oidc/           # OIDC-Provider: Adapter (Claims), Client-Info-API, Template-Tags, CSS, Tests
+│   ├── locale/         # gettext-Kataloge (DE) für die Server-Seiten; `python locale/compile_mo.py` kompiliert .po → .mo (kein msgfmt nötig)
+│   ├── templates/idp/  # Chepri-Templates für Consent/Logout/Fehler (allauth-Overrides)
 │   ├── users/          # User-Modell (UUID-sub), Avatar
 │   └── user_management/# Benutzer & Gruppen
 ├── frontend/           # SvelteKit-SPA (src/routes, src/lib)
@@ -101,6 +104,8 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 ## OIDC-Provider
 
 Technische Details, Key-Erzeugung und Key-Rotation: Abschnitt „OpenID Connect Provider“ in [CLAUDE.md](CLAUDE.md). Discovery: `<CHEPRI_ISSUER>/.well-known/openid-configuration`. Clients (Apps) werden über die App-Verwaltungs-API (`/api/apps`, Swagger: `/api/docs`) oder im Django-Admin (`ENABLE_DJANGO_ADMIN=True`) angelegt – Chepri-Admins (Gruppe `Chepri-Admins`) verwalten alle Apps, App-Verantwortliche nur ihre eigenen (Redirect-URIs, Secret-Rotation, Gruppenbeschränkung, App-Rollen, Logo); PKCE (S256) ist für alle Clients Pflicht.
+
+**Übergabeseiten (Issue #12):** Consent, Logout-Bestätigung und Fehler sind server-gerenderte Django-Templates (`backend/templates/idp/oidc/`, Styles `oidc/static/oidc/idp.css`, Sprache per `Accept-Language`). Die Login-Seiten der SPA zeigen über `GET /api/oidc/client-info` (öffentlich, nur bei exakt registrierter `redirect_uri`) App-Logo und -Name. Fehlerseiten zeigen nur feste, übersetzte Texte – nie Query-Parameter – und leiten nie auf nicht registrierte URIs weiter. `prompt=login` beendet die Chepri-Session und führt zum vollständigen Neu-Login; `max_age` wird von allauth nicht ausgewertet.
 
 ## Sicherheitshinweise
 

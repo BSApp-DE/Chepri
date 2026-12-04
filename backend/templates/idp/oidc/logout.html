@@ -1,0 +1,18 @@
+{% extends "idp/oidc/base.html" %}
+{% load i18n idp_ui %}
+{% block head_title %}{% trans "Sign out" %}{% endblock %}
+{% block content %}
+{% app_identity form.cleaned_data.client as app %}
+{% include "idp/oidc/_app.html" %}
+<h1>{% trans "Sign out" %}</h1>
+<p>{% trans "Do you also want to sign out of BSApp - Chepri?" %}</p>
+{% url 'idp:oidc:logout' as action_url %}
+<form method="post" action="{{ action_url }}">
+	{% csrf_token %}
+	{{ form }}
+	<div class="actions">
+		<button type="submit" name="action" value="stay" class="secondary">{% trans "Sign out of the app only" %}</button>
+		<button type="submit" name="action" value="logout">{% trans "Also sign out of Chepri" %}</button>
+	</div>
+</form>
+{% endblock %}

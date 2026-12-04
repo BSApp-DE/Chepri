@@ -288,5 +288,18 @@
 	"security": {
 		"title": "Security",
 		"go_profile": "Edit profile"
+	},
+	"oidc": {
+		"sign_in_to": "Signing in to {name}",
+		"error_title": "Something went wrong",
+		"error": {
+			"access_denied": "You do not have access to this app.",
+			"invalid_client": "This app is unknown or no longer available.",
+			"invalid_redirect_uri": "The return address of this app is not registered. You have not been redirected.",
+			"invalid_request": "The request of the app is invalid and could not be processed.",
+			"unknown": "An unknown error occurred."
+		},
+		"back_home": "Back to start",
+		"app_logo_alt": "Logo of {name}"
 	}
 }

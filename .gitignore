@@ -101,3 +101,6 @@ fabric.properties
 # OIDC dev signing key (generated automatically when DEBUG=True)
 backend/.oidc-dev-key.pem
 *.pem
+
+# compiled gettext catalogs are committed (no msgfmt needed at build time)
+!backend/locale/**/*.mo

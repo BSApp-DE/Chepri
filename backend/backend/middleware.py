@@ -135,6 +135,57 @@ class OIDCAuthorizeHardeningMiddleware:
         return response
 
     @staticmethod
+    def _authorize_error(request, status, key, client_id=None):
+        """Browser navigation to authorize: a Chepri-styled page (never a redirect: the
+        redirect_uri is not validated yet). Only a fixed, translated message is shown."""
+        from allauth.idp.oidc.models import Client
+        from django.shortcuts import render
+
+        from oidc.templatetags.idp_ui import app_identity
+
+        client = Client.objects.filter(pk=client_id).first() if client_id else None
+        response = render(
+            request,
+            'idp/oidc/error.html',
+            {'error_key_override': key, 'app': app_identity(client)},
+            status=status,
+        )
+        response['Cache-Control'] = 'no-store'
+        return response
+
+    @staticmethod
+    def _valid_client_request(params) -> bool:
+        """client_id exists and redirect_uri is registered exactly (anything else gets allauth's
+        own error page; a forced re-login must not be triggerable by arbitrary links)."""
+        from allauth.idp.oidc.models import Client
+
+        client = Client.objects.filter(pk=params.get('client_id', '')[:255]).first()
+        return client is not None and params.get('redirect_uri') in client.get_redirect_uris()
+
+    @staticmethod
+    def _force_login(request):
+        """``prompt=login``: allauth would redirect to its (non-mounted, headless-only) account
+        views and crash. Instead end the Chepri session and send the user to the SPA login with
+        the authorize URL (minus ``login`` from ``prompt``) as ``next`` — full re-authentication
+        incl. 2nd factor."""
+        from urllib.parse import parse_qsl, urlencode
+
+        from django.contrib.auth import logout
+        from django.http import HttpResponseRedirect
+
+        pairs = []
+        for key, value in parse_qsl(request.META.get('QUERY_STRING', ''), keep_blank_values=True):
+            if key == 'prompt':
+                value = ' '.join(p for p in value.split() if p != 'login')
+                if not value:
+                    continue
+            pairs.append((key, value))
+        next_url = f'{request.path}?{urlencode(pairs)}'
+        if request.user.is_authenticated:
+            logout(request)
+        return HttpResponseRedirect(f'/login?{urlencode({"next": next_url})}')
+
+    @staticmethod
     def _user_allowed(request, params):
         """Access-control hook (adapter.is_user_allowed): deny inactive / not permitted users."""
         from allauth.idp.oidc.adapter import get_adapter
@@ -164,15 +215,18 @@ class OIDCAuthorizeHardeningMiddleware:
         if path == self.AUTHORIZE and request.method == 'GET':
             params = request.GET
             if params.get('response_type') != 'code':
-                return self._error(
-                    400, 'unsupported_response_type', 'Only response_type=code is supported'
-                )
+                return self._authorize_error(request, 400, 'invalid_request')
             if not params.get('code_challenge') or params.get('code_challenge_method') != 'S256':
-                return self._error(
-                    400, 'invalid_request', 'PKCE with code_challenge_method=S256 is required'
-                )
+                return self._authorize_error(request, 400, 'invalid_request')
+            if 'login' in params.get('prompt', '').split():
+                if not self._valid_client_request(params):
+                    # allauth would crash on its non-mounted reauth URLs before validating
+                    return self._authorize_error(request, 400, 'invalid_redirect_uri')
+                return self._force_login(request)
             if request.user.is_authenticated and not self._user_allowed(request, params):
-                return self._error(403, 'access_denied', 'User is not allowed to use this client')
+                return self._authorize_error(
+                    request, 403, 'access_denied', client_id=params.get('client_id')
+                )
         if path == self.TOKEN and request.method == 'POST':
             grant = request.POST.get('grant_type')
             if grant not in self.GRANTS:
