@@ -108,13 +108,16 @@ class PermissionMatrixTests(TestCase):
             self.as_(user)
             self.assertEqual(self.call('post', '/api/apps', body).status_code, expected)
         self.as_(self.owner)
-        self.assertEqual(self.call('put', '/api/apps/cid-Mine/owners', {'ids': []}).status_code, 403)
+        self.assertEqual(self.call('put', '/api/apps/cid-Mine/owners', {'user_subs': []}).status_code, 403)
         self.assertEqual(self.call('delete', '/api/apps/cid-Mine').status_code, 403)
         self.as_(self.other)
         self.assertEqual(self.call('delete', '/api/apps/cid-Mine').status_code, 403)
         self.as_(self.admin)
         self.assertEqual(
-            self.call('put', '/api/apps/cid-Mine/owners', {'ids': [self.other.id]}).status_code, 200
+            self.call(
+                'put', '/api/apps/cid-Mine/owners', {'user_subs': [str(self.other.sub)]}
+            ).status_code,
+            200,
         )
         self.assertEqual(self.call('delete', '/api/apps/cid-Mine').status_code, 204)
         self.assertFalse(Client.objects.filter(pk='cid-Mine').exists())
@@ -126,6 +129,32 @@ class PermissionMatrixTests(TestCase):
         self.assertEqual([a['id'] for a in self.call('get', '/api/apps').json()], ['cid-Mine'])
         self.as_(self.other)
         self.assertEqual(self.call('get', '/api/apps').json(), [])
+
+    def test_user_lookup_only_for_managers(self):
+        mfa_user('alice', 'alice-search@x.de').groups.clear()
+        url = '/api/apps/user-lookup?q=alice-search'
+        for user, expected in ((self.admin, 200), (self.owner, 200), (self.other, 404)):
+            self.as_(user)
+            self.assertEqual(self.call('get', url).status_code, expected)
+        self.as_(self.owner)
+        found = self.call('get', url).json()
+        self.assertEqual([u['email'] for u in found], ['alice-search@x.de'])
+        self.assertEqual(set(found[0]), {'sub', 'email', 'display_name', 'avatar_url'})
+        self.assertEqual(self.call('get', '/api/apps/user-lookup?q=a').json(), [])
+        self.client.logout()
+        self.assertEqual(self.call('get', url).status_code, 401)
+
+    def test_group_lookup_only_for_managers(self):
+        for user, expected in ((self.admin, 200), (self.owner, 200), (self.other, 404)):
+            self.as_(user)
+            self.assertEqual(self.call('get', '/api/apps/group-lookup').status_code, expected)
+        self.as_(self.owner)
+        self.assertIn('G', [g['name'] for g in self.call('get', '/api/apps/group-lookup').json()])
+
+    def test_me_reports_manages_apps(self):
+        for user, expected in ((self.admin, True), (self.owner, True), (self.other, False)):
+            self.as_(user)
+            self.assertEqual(self.call('get', '/api/auth/me').json()['manages_apps'], expected)
 
     def test_chepri_admins_group_has_permission(self):
         self.assertTrue(self.admin.has_perm('apps_registry.manage_all_clients'))
@@ -209,6 +238,22 @@ class AppApiTests(TestCase):
         r = self.put(f'/api/apps/{app}/redirect-uris', {'uris': ['http://evil.example.com/cb']})
         self.assertEqual(r.status_code, 400)
 
+    def get(self, path):
+        return self.client.get(path)
+
+    def test_owners_round_trip_resolved_users(self):
+        app = self.post('/api/apps', {'display_name': 'A'}).json()['id']
+        other = mfa_user('o2', 'o2@x.de')
+        r = self.put(f'/api/apps/{app}/owners', {'user_subs': [str(other.sub)]})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['owners'][0]['email'], 'o2@x.de')
+        self.assertNotIn('id', r.json()['owners'][0])
+        self.assertEqual(self.get(f'/api/apps/{app}').json()['owners'][0]['sub'], str(other.sub))
+        other.is_active = False
+        other.save()
+        r = self.put(f'/api/apps/{app}/owners', {'user_subs': [str(other.sub)]})
+        self.assertEqual(r.status_code, 400)
+
     def test_roles_crud_and_assignments(self):
         app = self.post('/api/apps', {'display_name': 'A'}).json()['id']
         r = self.post(f'/api/apps/{app}/roles', {'key': 'admin', 'name': 'Admin'})
@@ -219,13 +264,15 @@ class AppApiTests(TestCase):
         g = Group.objects.create(name='G')
         r = self.put(
             f'/api/apps/{app}/roles/{rid}/assignments',
-            {'user_ids': [self.admin.id], 'group_ids': [g.id]},
+            {'user_subs': [str(self.admin.sub)], 'group_ids': [g.id]},
         )
-        self.assertEqual(r.json()['user_ids'], [self.admin.id])
-        self.assertEqual(r.json()['group_ids'], [g.id])
+        self.assertEqual([u['sub'] for u in r.json()['users']], [str(self.admin.sub)])
+        self.assertEqual(r.json()['groups'], [{'id': g.id, 'name': 'G'}])
+        unknown = {'user_subs': ['00000000-0000-4000-8000-000000000000']}
         self.assertEqual(
-            self.put(f'/api/apps/{app}/roles/{rid}/assignments', {'user_ids': [99999]}).status_code, 400
+            self.put(f'/api/apps/{app}/roles/{rid}/assignments', unknown).status_code, 400
         )
+        self.assertEqual(self.get(f'/api/apps/{app}/roles').json()[0]['users'][0]['email'], self.admin.email)
         self.assertEqual(self.client.delete(f'/api/apps/{app}/roles/{rid}').status_code, 204)
 
     def test_assignment_requires_exactly_one_target(self):

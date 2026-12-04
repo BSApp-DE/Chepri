@@ -26,5 +26,6 @@ class UserSchema(BaseModel):
     permissions: list[str] = []
     mfa_enabled: bool = False
     has_usable_password: bool = True
+    manages_apps: bool = False
 
     model_config = {'from_attributes': True}

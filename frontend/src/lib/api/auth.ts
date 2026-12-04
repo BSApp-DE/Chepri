@@ -16,6 +16,7 @@ export interface User {
 	permissions: string[];
 	mfa_enabled: boolean;
 	has_usable_password: boolean;
+	manages_apps: boolean;
 }
 
 export const authApi = {

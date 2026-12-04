@@ -5,23 +5,29 @@ from allauth.idp.oidc.models import Client
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.http import Http404, HttpResponse
 from ninja import File
 from ninja.errors import HttpError
 from ninja.files import UploadedFile
 from ninja_extra import api_controller, route
+from users.api import avatar_url
 from users.avatar import AvatarError, process_image
 
 from accounts.auth import session_auth
 
 from .models import AppRole, AppRoleAssignment, ClientProfile
-from .perms import can_manage, can_manage_all
+from .perms import can_manage, can_manage_all, manages_apps
 from .schemas import (
     AppCreatedSchema,
     AppSchema,
     AssignmentsSchema,
+    GroupRefSchema,
     CreateAppSchema,
     IdListSchema,
+    OwnersSchema,
+    SubListSchema,
+    UserRefSchema,
     LogoSchema,
     RoleInSchema,
     RoleSchema,
@@ -59,11 +65,28 @@ def app_dict(user, profile) -> dict:
         'redirect_uris': client.get_redirect_uris(),
         'post_logout_redirect_uris': client.get_post_logout_redirect_uris(),
         'restrict_to_groups': sorted(profile.restrict_to_groups.values_list('id', flat=True)),
-        'owners': sorted(profile.owners.values_list('id', flat=True)),
+        'owners': [user_ref(u) for u in profile.owners.order_by('email')],
         'offline_grace_hours': profile.offline_grace_hours,
         'backchannel_logout_uri': profile.backchannel_logout_uri,
         'can_manage_all': can_manage_all(user),
     }
+
+
+def user_ref(u) -> dict:
+    return {
+        'sub': str(u.sub),
+        'email': u.email,
+        'display_name': u.display_name,
+        'avatar_url': avatar_url(u),
+    }
+
+
+def _users_by_subs(subs) -> list:
+    subs = list(dict.fromkeys(subs))
+    users = list(User.objects.filter(sub__in=subs, is_active=True))
+    if len(users) != len(subs):
+        raise HttpError(400, 'Unknown user in list')
+    return sorted(users, key=lambda u: u.email.lower())
 
 
 def get_profile(request, app_id: str) -> ClientProfile:
@@ -85,8 +108,18 @@ def role_dict(role) -> dict:
         'key': role.key,
         'name': role.name,
         'description': role.description,
-        'user_ids': sorted(a.user_id for a in role.assignments.all() if a.user_id),
-        'group_ids': sorted(a.group_id for a in role.assignments.all() if a.group_id),
+        'users': [
+            user_ref(a.user)
+            for a in sorted(
+                (a for a in role.assignments.all() if a.user_id), key=lambda a: a.user.email.lower()
+            )
+        ],
+        'groups': [
+            {'id': a.group_id, 'name': a.group.name}
+            for a in sorted(
+                (a for a in role.assignments.all() if a.group_id), key=lambda a: a.group.name.lower()
+            )
+        ],
     }
 
 
@@ -99,6 +132,33 @@ def _existing_ids(model, ids: list[int]) -> list[int]:
 
 @api_controller('/apps', tags=['Apps'])
 class AppController:
+
+    @route.get('/user-lookup', response=list[UserRefSchema], auth=session_auth)
+    def user_lookup(self, request, q: str = ''):
+        """Picker search for owners/role assignments. Only for people who manage apps."""
+        if not manages_apps(request.user):
+            raise HttpError(404, 'Not found')
+        q = q.strip()
+        if len(q) < 2:
+            return []
+        users = (
+            User.objects.filter(is_active=True)
+            .filter(
+                Q(email__icontains=q)
+                | Q(display_name__icontains=q)
+                | Q(first_name__icontains=q)
+                | Q(last_name__icontains=q)
+            )
+            .order_by('email')[:20]
+        )
+        return [user_ref(u) for u in users]
+
+    @route.get('/group-lookup', response=list[GroupRefSchema], auth=session_auth)
+    def group_lookup(self, request):
+        """All groups for the access/role pickers (owners may lack ``auth.view_group``)."""
+        if not manages_apps(request.user):
+            raise HttpError(404, 'Not found')
+        return [{'id': g.id, 'name': g.name} for g in Group.objects.order_by('name')]
 
     @route.get('', response=list[AppSchema], auth=session_auth)
     def list_apps(self, request):
@@ -209,14 +269,14 @@ class AppController:
         profile.client.save(update_fields=['data'])
         return {'uris': uris}
 
-    @route.put('/{app_id}/owners', response=IdListSchema, auth=session_auth)
-    def set_owners(self, request, app_id: str, data: IdListSchema):
+    @route.put('/{app_id}/owners', response=OwnersSchema, auth=session_auth)
+    def set_owners(self, request, app_id: str, data: SubListSchema):
         require_admin(request)
         profile = get_profile(request, app_id)
-        ids = _existing_ids(User, data.ids)
-        profile.owners.set(ids)
+        users = _users_by_subs(data.user_subs)
+        profile.owners.set(users)
         audit.info('app owners changed id=%s by user=%s', app_id, request.user.pk)
-        return {'ids': sorted(ids)}
+        return {'owners': [user_ref(u) for u in users]}
 
     @route.put('/{app_id}/access-groups', response=IdListSchema, auth=session_auth)
     def set_access_groups(self, request, app_id: str, data: IdListSchema):
@@ -262,7 +322,7 @@ class AppController:
     @route.get('/{app_id}/roles', response=list[RoleSchema], auth=session_auth)
     def list_roles(self, request, app_id: str):
         profile = get_profile(request, app_id)
-        roles = profile.roles.prefetch_related('assignments').order_by('key')
+        roles = profile.roles.prefetch_related('assignments__user', 'assignments__group').order_by('key')
         return [role_dict(r) for r in roles]
 
     @route.post('/{app_id}/roles', response={201: RoleSchema}, auth=session_auth)
@@ -277,7 +337,7 @@ class AppController:
 
     def _role(self, profile, role_id: int) -> AppRole:
         # Scoped to the app: a role id of another app is a 404 (IDOR guard)
-        role = profile.roles.prefetch_related('assignments').filter(pk=role_id).first()
+        role = profile.roles.prefetch_related('assignments__user', 'assignments__group').filter(pk=role_id).first()
         if role is None:
             raise HttpError(404, 'Not found')
         return role
@@ -300,12 +360,12 @@ class AppController:
     )
     def set_assignments(self, request, app_id: str, role_id: int, data: AssignmentsSchema):
         role = self._role(get_profile(request, app_id), role_id)
-        user_ids = _existing_ids(User, data.user_ids)
+        users = _users_by_subs(data.user_subs)
         group_ids = _existing_ids(Group, data.group_ids)
         with transaction.atomic():
             role.assignments.all().delete()
             AppRoleAssignment.objects.bulk_create(
-                [AppRoleAssignment(role=role, user_id=i) for i in user_ids]
+                [AppRoleAssignment(role=role, user=u) for u in users]
                 + [AppRoleAssignment(role=role, group_id=i) for i in group_ids]
             )
         role = self._role(role.profile, role.pk)

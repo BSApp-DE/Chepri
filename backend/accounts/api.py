@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from ninja_extra import api_controller, route
 
+from apps_registry.perms import manages_apps
 from users.api import avatar_url
 
 from .auth import has_second_factor, session_auth_no_mfa
@@ -25,6 +26,7 @@ def user_schema(request, user) -> dict:
         'permissions': sorted(user.get_all_permissions()),
         'mfa_enabled': has_second_factor(request, user),
         'has_usable_password': user.has_usable_password(),
+        'manages_apps': manages_apps(user),
     }
 
 

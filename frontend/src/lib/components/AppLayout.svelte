@@ -27,6 +27,7 @@
 	let { children }: { children: Snippet } = $props();
 	let isNavOpen = $state(false);
 
+	const showAppsLink = $derived(auth.user?.manages_apps === true);
 	const showAdminLink = $derived(can('users.view_user') || can('auth.view_group'));
 
 	async function logout() {
@@ -60,6 +61,13 @@
 						<Icon name="shield-check" class="me-1" />{$_('nav.security')}
 					</NavLink>
 				</NavItem>
+				{#if showAppsLink}
+					<NavItem>
+						<NavLink href="/apps/manage" onclick={closeNav}>
+							<Icon name="grid-3x3-gap" class="me-1" />{$_('nav.apps')}
+						</NavLink>
+					</NavItem>
+				{/if}
 				{#if showAdminLink}
 					<NavItem>
 						<NavLink href="/admin" onclick={closeNav}>

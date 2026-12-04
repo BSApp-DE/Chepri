@@ -10,3 +10,10 @@ def can_manage(user, profile) -> bool:
     if not (user and user.is_authenticated and user.is_active):
         return False
     return can_manage_all(user) or profile.owners.filter(pk=user.pk).exists()
+
+
+def manages_apps(user) -> bool:
+    """Chepri-Admin or owner of at least one app (drives the navigation entry and user lookup)."""
+    if not (user and user.is_authenticated and user.is_active):
+        return False
+    return can_manage_all(user) or user.owned_apps.exists()

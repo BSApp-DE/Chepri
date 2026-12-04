@@ -1,6 +1,19 @@
+import uuid
 from typing import Literal
 
 from pydantic import BaseModel, Field
+
+
+class UserRefSchema(BaseModel):
+    sub: str
+    email: str
+    display_name: str
+    avatar_url: str | None = None
+
+
+class GroupRefSchema(BaseModel):
+    id: int
+    name: str
 
 
 class AppSchema(BaseModel):
@@ -14,7 +27,7 @@ class AppSchema(BaseModel):
     redirect_uris: list[str]
     post_logout_redirect_uris: list[str]
     restrict_to_groups: list[int]
-    owners: list[int]
+    owners: list[UserRefSchema]
     offline_grace_hours: int
     backchannel_logout_uri: str
     can_manage_all: bool
@@ -57,6 +70,14 @@ class IdListSchema(BaseModel):
     ids: list[int]
 
 
+class SubListSchema(BaseModel):
+    user_subs: list[uuid.UUID] = Field(default=[], max_length=200)
+
+
+class OwnersSchema(BaseModel):
+    owners: list[UserRefSchema]
+
+
 class LogoSchema(BaseModel):
     logo_url: str | None = None
 
@@ -77,10 +98,10 @@ class RoleSchema(BaseModel):
     key: str
     name: str
     description: str
-    user_ids: list[int]
-    group_ids: list[int]
+    users: list[UserRefSchema]
+    groups: list[GroupRefSchema]
 
 
 class AssignmentsSchema(BaseModel):
-    user_ids: list[int] = []
-    group_ids: list[int] = []
+    user_subs: list[uuid.UUID] = Field(default=[], max_length=500)
+    group_ids: list[int] = Field(default=[], max_length=500)

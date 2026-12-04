@@ -153,11 +153,13 @@ App `backend/apps_registry/`: `ClientProfile` (OneToOne → allauth `Client`: `d
 - `GET/POST /api/apps` (POST nur Admin; Antwort enthält `client_secret` **einmalig**, bei public `null`), `GET/PATCH/DELETE /api/apps/{id}` (DELETE nur Admin)
 - `POST /api/apps/{id}/rotate-secret` (Secret einmalig, gehasht gespeichert; nur confidential; Audit-Log `chepri.audit`)
 - `PUT …/redirect-uris`, `PUT …/post-logout-redirect-uris` — exakt, https (`http://localhost` nur bei `DEBUG`), keine Wildcards/Fragmente/Userinfo/Whitespace, max. 20 (`validators.py`)
-- `PUT …/owners` (nur Admin), `PUT …/access-groups` (leer = alle aktiven Nutzer)
+- `PUT …/owners` (nur Admin; Body `user_subs`, Antwort `owners: [UserRef]`), `PUT …/access-groups` (leer = alle aktiven Nutzer)
+- **Nutzer nur über `sub`** (Issue #14): `owners` (App) und `users`/`groups` (Rolle) liefern aufgelöste `UserRef` (`sub`, `email`, `display_name`, `avatar_url`) bzw. `{id,name}`; Zuweisungen nehmen `user_subs` (nur aktive Nutzer, unbekannt → 400) + `group_ids`. Picker-Endpoints für Admin/Owner (sonst 404): `GET /api/apps/user-lookup?q=` (≥ 2 Zeichen, max. 20) und `GET /api/apps/group-lookup`. `GET /api/auth/me` enthält `manages_apps` (Admin oder Owner einer App) für den Nav-Eintrag.
 - `GET/POST …/roles`, `PATCH/DELETE …/roles/{role_id}`, `PUT …/roles/{role_id}/assignments` (`user_ids`, `group_ids`; Rolle immer über die App gescopt)
 - `POST/DELETE …/logo`, `GET …/logo` (öffentlich): gemeinsame Pipeline `users/avatar.py: process_image` (max. 1 MB, nur JPEG/PNG/WebP, Re-Encode WebP, max. 512 px, kein Crop, zufälliger Name; Upload-Limit in `AvatarUploadLimitMiddleware`)
 - Clients werden serverseitig hart konfiguriert (Scopes, Grants `authorization_code`+`refresh_token`, Response-Type `code`, keine Wildcards, Consent an).
 - **OIDC-Anbindung:** `ChepriOIDCAdapter.is_user_allowed` erzwingt `restrict_to_groups` (Authorize-GET; zusätzlich Refresh-Grant in `OIDCAuthorizeHardeningMiddleware` → `invalid_grant`); `roles`-Claim = direkte + Gruppen-Rollen nur für den anfragenden Client.
+- **Frontend (Issue #14):** `/apps/manage` (Liste; „Neue App“ nur mit `apps_registry.manage_all_clients`) und `/apps/manage/[id]` (Sveltestrap-Tabs; Tab „Verantwortliche“ und „Löschen“ nur bei `can_manage_all`). Code: `lib/api/apps.ts`, `lib/components/apps/` (`GeneralTab`, `OidcTab`, `AccessTab`, `RolesTab`, `OwnersTab`, `UserPicker`, `GroupPicker`, `CopyField`, `SecretModal`, `CreateAppModal`), `lib/utils/appValidation.ts` (Spiegel von `validators.py`, Backend bleibt maßgeblich; Tests `npm test`). Secret nur einmal im `SecretModal` (bei Anlegen und Rotation). Löschen mit getipptem App-Namen.
 - Tests: `DEBUG=True python manage.py test apps_registry`
 
 ## RBAC / Berechtigungen

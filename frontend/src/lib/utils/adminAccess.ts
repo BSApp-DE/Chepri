@@ -7,3 +7,6 @@ export const ADMIN_GROUP = 'Chepri-Admins';
 export function can(permission: string): boolean {
 	return auth.hasPermission(permission) || auth.hasGroup(ADMIN_GROUP);
 }
+
+/** Django permission that lets a user manage every app (backend `apps_registry.models.MANAGE_ALL`). */
+export const MANAGE_ALL = 'apps_registry.manage_all_clients';

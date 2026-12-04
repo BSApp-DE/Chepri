@@ -8,7 +8,8 @@
 		"portal": "Portal",
 		"security": "Profil & Sicherheit",
 		"toggle": "Navigation umschalten",
-		"security_page": "Sicherheit"
+		"security_page": "Sicherheit",
+		"apps": "Apps verwalten"
 	},
 	"home": {
 		"welcome_user": "Willkommen, {username}!",
@@ -364,5 +365,134 @@
 		},
 		"back_home": "Zur Startseite",
 		"app_logo_alt": "Logo von {name}"
+	},
+	"apps": {
+		"title": "Apps verwalten",
+		"new": "Neue App",
+		"create": "Anlegen",
+		"manage": "Verwalten",
+		"edit": "Bearbeiten",
+		"delete": "Löschen",
+		"cancel": "Abbrechen",
+		"save": "Speichern",
+		"saved": "Gespeichert.",
+		"back": "Zurück zu den Apps",
+		"not_found": "Diese App existiert nicht oder du darfst sie nicht verwalten.",
+		"empty_admin": "Noch keine Apps. Lege die erste an.",
+		"empty_owner": "Du bist noch für keine App verantwortlich.",
+		"col_name": "App",
+		"col_type": "Client-Typ",
+		"col_access": "Zugriff",
+		"access_groups_count": "{count} Gruppen",
+		"error_load": "Die Daten konnten nicht geladen werden.",
+		"error_save": "Speichern fehlgeschlagen. Bitte Eingaben prüfen.",
+		"copy": "Kopieren",
+		"copied": "Kopiert",
+		"copy_aria": "{label} kopieren",
+		"logo_alt": "Logo von {name}",
+		"type": {
+			"confidential": "Vertraulich",
+			"public": "Öffentlich"
+		},
+		"type_hint": {
+			"confidential": "Serverseitige App, die ein Client-Secret geheim halten kann.",
+			"public": "Browser- oder Mobile-App ohne Secret (nur PKCE)."
+		},
+		"tab": {
+			"general": "Allgemein",
+			"oidc": "OIDC",
+			"access": "Zugriff",
+			"roles": "Rollen",
+			"owners": "Verantwortliche",
+			"danger": "Löschen"
+		},
+		"general": {
+			"name": "Name",
+			"description": "Beschreibung",
+			"launch_url": "Start-URL",
+			"launch_url_placeholder": "https://app.example.com",
+			"show_in_portal": "Im Portal anzeigen",
+			"grace_hours": "Offline-Toleranz (Stunden)",
+			"grace_hint": "Wie lange die App ohne Kontakt zu Chepri weiterarbeiten darf.",
+			"logo": "Logo",
+			"logo_upload": "Logo hochladen",
+			"logo_hint": "PNG, JPEG oder WebP, max. 1 MB.",
+			"logo_remove": "Logo entfernen",
+			"logo_error": "Das Logo konnte nicht aktualisiert werden."
+		},
+		"oidc": {
+			"client_id": "Client-ID",
+			"discovery": "Discovery-URL von Chepri",
+			"client_type": "Client-Typ",
+			"secret": "Client-Secret",
+			"secret_hint": "Das Secret wird nur einmal angezeigt und ist danach nicht mehr abrufbar.",
+			"rotate": "Secret rotieren",
+			"rotate_title": "Client-Secret rotieren?",
+			"rotate_confirm": "Das aktuelle Secret von {name} funktioniert sofort nicht mehr. Die App muss mit dem neuen Secret aktualisiert werden.",
+			"rotate_error": "Das Secret konnte nicht rotiert werden.",
+			"redirect_uris": "Redirect-URIs",
+			"redirect_hint": "Eine URI pro Zeile, exakter Vergleich, nur https, keine Wildcards (max. {max}).",
+			"redirect_hint_create": "Eine URI pro Zeile, nur https. Spätere Änderung ist möglich.",
+			"post_logout_uris": "Post-Logout-Redirect-URIs",
+			"backchannel": "Back-Channel-Logout-URI",
+			"backchannel_hint": "Optional. Muss eine https-URL sein.",
+			"uri_placeholder": "https://app.example.com/callback",
+			"err": {
+				"empty": "Leere URI.",
+				"whitespace": "Die URI darf keine Leerzeichen enthalten: {uri}",
+				"invalid": "Keine gültige URL: {uri}",
+				"https": "Die URI muss https verwenden: {uri}",
+				"wildcard": "Wildcards sind nicht erlaubt: {uri}",
+				"fragment": "Fragmente (#) sind nicht erlaubt: {uri}",
+				"userinfo": "Benutzerinfo in der URI ist nicht erlaubt: {uri}",
+				"too_many": "Maximal {max} URIs erlaubt.",
+				"backchannel": "Die Back-Channel-Logout-URI muss eine gültige https-URL sein."
+			}
+		},
+		"access": {
+			"explain": "Beschränke diese App auf Mitglieder ausgewählter Gruppen. Ohne Auswahl dürfen alle aktiven Nutzer die App verwenden.",
+			"everyone": "Keine Beschränkung: Alle aktiven Nutzer dürfen diese App verwenden.",
+			"everyone_short": "Alle aktiven Nutzer"
+		},
+		"roles": {
+			"explain": "App-Rollen werden der App im roles-Claim übermittelt. Weise sie Nutzern oder Gruppen zu.",
+			"new": "Neue Rolle",
+			"edit": "Rolle bearbeiten",
+			"empty": "Noch keine Rollen.",
+			"key": "Schlüssel",
+			"key_hint": "Buchstaben, Ziffern, - und _. Später nicht änderbar.",
+			"name": "Name",
+			"description": "Beschreibung",
+			"users": "Nutzer",
+			"groups": "Gruppen",
+			"assigned": "{users} Nutzer, {groups} Gruppen",
+			"delete_title": "Rolle löschen?",
+			"delete_confirm": "Die Rolle {name} und alle Zuweisungen werden gelöscht.",
+			"delete_aria": "Rolle {name} löschen",
+			"delete_error": "Die Rolle konnte nicht gelöscht werden."
+		},
+		"owners": {
+			"explain": "Verantwortliche können diese App verwalten, aber keine Apps anlegen oder löschen und keine Verantwortlichen ändern."
+		},
+		"picker": {
+			"none": "Keine Auswahl",
+			"search_label": "Nutzer suchen",
+			"search_placeholder": "Nach Name oder E-Mail suchen…",
+			"min_chars": "Mindestens 2 Zeichen eingeben.",
+			"no_results": "Keine Nutzer gefunden.",
+			"no_groups": "Es gibt noch keine Gruppen.",
+			"remove": "{name} entfernen"
+		},
+		"secret": {
+			"title": "Client-Secret",
+			"warning": "Kopiere das Secret jetzt. Es wird nur einmal angezeigt und kann nicht erneut abgerufen werden.",
+			"label": "Client-Secret",
+			"done": "Ich habe das Secret gespeichert"
+		},
+		"danger_text": "Beim Löschen werden Client, Rollen und Zuweisungen endgültig entfernt. Angebundene Anwendungen können sich nicht mehr anmelden.",
+		"delete_app": "App löschen",
+		"delete_confirm": "Gib zur Bestätigung den Namen der App {name} ein.",
+		"delete_type_label": "App-Name",
+		"delete_error": "Die App konnte nicht gelöscht werden."
 	}
 }

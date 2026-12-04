@@ -8,7 +8,8 @@
 		"portal": "Portal",
 		"security": "Profile & Security",
 		"toggle": "Toggle navigation",
-		"security_page": "Security"
+		"security_page": "Security",
+		"apps": "Apps"
 	},
 	"home": {
 		"welcome_user": "Welcome, {username}!",
@@ -364,5 +365,134 @@
 		},
 		"back_home": "Back to start",
 		"app_logo_alt": "Logo of {name}"
+	},
+	"apps": {
+		"title": "Manage apps",
+		"new": "New app",
+		"create": "Create",
+		"manage": "Manage",
+		"edit": "Edit",
+		"delete": "Delete",
+		"cancel": "Cancel",
+		"save": "Save",
+		"saved": "Saved.",
+		"back": "Back to apps",
+		"not_found": "This app does not exist or you are not allowed to manage it.",
+		"empty_admin": "No apps yet. Create the first one.",
+		"empty_owner": "You are not responsible for any app yet.",
+		"col_name": "App",
+		"col_type": "Client type",
+		"col_access": "Access",
+		"access_groups_count": "{count} groups",
+		"error_load": "Could not load the data.",
+		"error_save": "Could not save. Please check your input.",
+		"copy": "Copy",
+		"copied": "Copied",
+		"copy_aria": "Copy {label}",
+		"logo_alt": "Logo of {name}",
+		"type": {
+			"confidential": "Confidential",
+			"public": "Public"
+		},
+		"type_hint": {
+			"confidential": "Server-side app that can keep a client secret.",
+			"public": "Browser or mobile app without a secret (PKCE only)."
+		},
+		"tab": {
+			"general": "General",
+			"oidc": "OIDC",
+			"access": "Access",
+			"roles": "Roles",
+			"owners": "Owners",
+			"danger": "Delete"
+		},
+		"general": {
+			"name": "Name",
+			"description": "Description",
+			"launch_url": "Launch URL",
+			"launch_url_placeholder": "https://app.example.com",
+			"show_in_portal": "Show in portal",
+			"grace_hours": "Offline grace period (hours)",
+			"grace_hint": "How long the app may keep working without contacting Chepri.",
+			"logo": "Logo",
+			"logo_upload": "Upload logo",
+			"logo_hint": "PNG, JPEG or WebP, max. 1 MB.",
+			"logo_remove": "Remove logo",
+			"logo_error": "Could not update the logo."
+		},
+		"oidc": {
+			"client_id": "Client ID",
+			"discovery": "Discovery URL of Chepri",
+			"client_type": "Client type",
+			"secret": "Client secret",
+			"secret_hint": "The secret is shown only once and cannot be retrieved afterwards.",
+			"rotate": "Rotate secret",
+			"rotate_title": "Rotate client secret?",
+			"rotate_confirm": "The current secret of {name} stops working immediately. The app must be updated with the new secret.",
+			"rotate_error": "Could not rotate the secret.",
+			"redirect_uris": "Redirect URIs",
+			"redirect_hint": "One URI per line, exact match, https only, no wildcards (max. {max}).",
+			"redirect_hint_create": "One URI per line, https only. You can change them later.",
+			"post_logout_uris": "Post-logout redirect URIs",
+			"backchannel": "Back-channel logout URI",
+			"backchannel_hint": "Optional. Must be an https URL.",
+			"uri_placeholder": "https://app.example.com/callback",
+			"err": {
+				"empty": "Empty URI.",
+				"whitespace": "URI must not contain whitespace: {uri}",
+				"invalid": "Not a valid URL: {uri}",
+				"https": "URI must use https: {uri}",
+				"wildcard": "Wildcards are not allowed: {uri}",
+				"fragment": "Fragments (#) are not allowed: {uri}",
+				"userinfo": "User info in URI is not allowed: {uri}",
+				"too_many": "At most {max} URIs are allowed.",
+				"backchannel": "The back-channel logout URI must be a valid https URL."
+			}
+		},
+		"access": {
+			"explain": "Restrict this app to members of selected groups. If no group is selected, all active users may use the app.",
+			"everyone": "No restriction: all active users may use this app.",
+			"everyone_short": "All active users"
+		},
+		"roles": {
+			"explain": "App roles are sent to the app in the roles claim. Assign them to users or groups.",
+			"new": "New role",
+			"edit": "Edit role",
+			"empty": "No roles yet.",
+			"key": "Key",
+			"key_hint": "Letters, digits, - and _. Cannot be changed later.",
+			"name": "Name",
+			"description": "Description",
+			"users": "Users",
+			"groups": "Groups",
+			"assigned": "{users} users, {groups} groups",
+			"delete_title": "Delete role?",
+			"delete_confirm": "Role {name} and all its assignments will be deleted.",
+			"delete_aria": "Delete role {name}",
+			"delete_error": "Could not delete the role."
+		},
+		"owners": {
+			"explain": "Owners can manage this app but cannot create or delete apps or change owners."
+		},
+		"picker": {
+			"none": "None selected",
+			"search_label": "Search users",
+			"search_placeholder": "Search by name or email…",
+			"min_chars": "Type at least 2 characters.",
+			"no_results": "No users found.",
+			"no_groups": "There are no groups yet.",
+			"remove": "Remove {name}"
+		},
+		"secret": {
+			"title": "Client secret",
+			"warning": "Copy the secret now. It is shown only once and cannot be displayed again.",
+			"label": "Client secret",
+			"done": "I have saved the secret"
+		},
+		"danger_text": "Deleting an app removes its client, roles and assignments permanently. Connected applications can no longer sign in.",
+		"delete_app": "Delete app",
+		"delete_confirm": "To delete {name}, type the app name to confirm.",
+		"delete_type_label": "App name",
+		"delete_error": "Could not delete the app."
 	}
 }
