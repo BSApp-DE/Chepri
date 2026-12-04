@@ -59,5 +59,7 @@ export const apiClient = {
 		request<T>(endpoint, { method: 'PATCH', body: JSON.stringify(body) }),
 	/** Multipart upload; the browser sets the Content-Type boundary itself. */
 	upload: <T>(endpoint: string, body: FormData) => request<T>(endpoint, { method: 'POST', body }),
+	put: <T>(endpoint: string, body: unknown) =>
+		request<T>(endpoint, { method: 'PUT', body: JSON.stringify(body) }),
 	delete: <T>(endpoint: string) => request<T>(endpoint, { method: 'DELETE' })
 };

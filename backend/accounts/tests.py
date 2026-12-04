@@ -5,6 +5,7 @@ from allauth.account.models import EmailAddress
 from allauth.mfa.models import Authenticator
 from allauth.mfa.totp.internal.auth import format_hotp_value, hotp_value, yield_hotp_counters_from_time
 from django.conf import settings
+from django.contrib.auth.models import Group
 from django.core import mail
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
@@ -53,7 +54,8 @@ class SignupTests(Base):
     def test_protected_api_denied_until_factor_enrolled(self):
         from django.contrib.auth import get_user_model
 
-        u = get_user_model().objects.create_user('s', 's@x.de', PW, is_staff=True)
+        u = get_user_model().objects.create_user('s', 's@x.de', PW)
+        u.groups.add(Group.objects.get(name='Chepri-Admins'))  # Chepri-Admin (is_staff no longer counts)
         self.client.force_login(u)  # e.g. session after signup
         self.assertEqual(self.client.get('/api/users').status_code, 401)
         me = self.client.get('/api/auth/me')
@@ -172,7 +174,7 @@ class TOTPAndRecoveryTests(Base):
         r = self.client.get(f'{BASE}/account/authenticators/recovery-codes')
         self.assertEqual(r.status_code, 200, r.content)
         self.assertTrue(r.json()['data']['unused_code_count'] > 0)
-        self.assertEqual(self.client.get('/api/users').status_code, 403)  # now MFA-enrolled, not staff
+        self.assertEqual(self.client.get('/api/users').status_code, 403)  # now MFA-enrolled, not admin
 
     def test_webauthn_creation_options_available(self):
         r = self.client.get(f'{BASE}/account/authenticators/webauthn')
@@ -214,7 +216,7 @@ class EmailCodeSecondFactorTests(Base):
         me = self.client.get('/api/auth/me')
         self.assertEqual(me.status_code, 200)
         self.assertTrue(me.json()['mfa_enabled'])
-        self.assertEqual(self.client.get('/api/users').status_code, 403)  # authenticated, not staff
+        self.assertEqual(self.client.get('/api/users').status_code, 403)  # authenticated, not admin
 
     def test_wrong_code_locks_stage(self):
         self.make_user()

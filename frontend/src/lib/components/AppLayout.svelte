@@ -22,16 +22,12 @@
 		Icon
 	} from '@sveltestrap/sveltestrap';
 
+	import { can } from '#lib/utils/adminAccess';
+
 	let { children }: { children: Snippet } = $props();
 	let isNavOpen = $state(false);
 
-	const showAdminLink = $derived(
-		!!(
-			auth.user?.is_staff ||
-			auth.hasPermission('auth.view_user') ||
-			auth.hasPermission('auth.view_group')
-		)
-	);
+	const showAdminLink = $derived(can('users.view_user') || can('auth.view_group'));
 
 	async function logout() {
 		isNavOpen = false;

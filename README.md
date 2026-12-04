@@ -17,6 +17,7 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 | ✅ | Security-Baseline: Argon2, CSP, HSTS u.a. Header, gehärtete Cookies, Django-Admin standardmäßig aus |
 | ✅ | Eigenes User-Modell: UUID-`sub`, Profilfelder (Anzeigename, Sprache), sicherer Avatar-Upload (WebP 256×256, ohne Metadaten) |
 | 🧩 | App-Verwaltungs-API (Clients, Gruppenbeschränkung, App-Rollen, App-Verantwortliche, Logo) |
+| 👥 | Admin-Verwaltung (`/admin/users`, `/admin/groups`): Nutzer anlegen/einladen, bearbeiten, deaktivieren (beendet Sitzungen, widerruft Tokens), MFA zurücksetzen (Reauth), Gruppen & Mitglieder, Schutz des letzten Chepri-Admins |
 | 🪪 | OIDC-Provider (Authorization Code + PKCE S256, JWT-Access-Tokens, rotierende Refresh-Tokens, RP-Initiated Logout, Claims `profile`/`email`/`groups`/`roles`) |
 | 🔁 | OIDC-Übergabeseiten (Issue #12): Login-Weiterleitung mit App-Logo/-Name, Consent-, Logout-Bestätigungs- („Nur aus App“ / „Auch aus Chepri abmelden“) und Fehlerseite im Chepri-Design (hell/dunkel, DE/EN) |
 | 🛣️ | Roadmap: App-Portal, Audit-Log … |
@@ -41,7 +42,7 @@ Chepri/
 │   ├── locale/         # gettext-Kataloge (DE) für die Server-Seiten; `python locale/compile_mo.py` kompiliert .po → .mo (kein msgfmt nötig)
 │   ├── templates/idp/  # Chepri-Templates für Consent/Logout/Fehler (allauth-Overrides)
 │   ├── users/          # User-Modell (UUID-sub), Avatar
-│   └── user_management/# Benutzer & Gruppen
+│   └── user_management/# Benutzer- & Gruppenverwaltung (API, Rechte, Schutzregeln)
 ├── frontend/           # SvelteKit-SPA (src/routes, src/lib)
 ├── Dockerfile, docker-compose.yml, entrypoint.sh
 ├── chepri-logo.svg

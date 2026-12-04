@@ -1,36 +1,135 @@
+import logging
+import uuid
+
+from allauth.account.adapter import get_adapter
+from allauth.account.internal.flows.password_reset import request_password_reset
+from allauth.account.internal.flows.reauthentication import (
+    did_recently_reauthenticate,
+    get_reauthentication_flows,
+)
+from allauth.account.models import EmailAddress
+from allauth.idp.oidc.models import Token
+from allauth.mfa.models import Authenticator
+from allauth.usersessions.models import UserSession
+from apps_registry.models import ADMIN_GROUP, AppRoleAssignment
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
-from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import validate_email
+from django.db import transaction
+from django.db.models import Q
+from django.http import JsonResponse
 from ninja.errors import HttpError
 from ninja_extra import api_controller, route
+from users.api import avatar_url
+
 from accounts.auth import session_auth
 
-
+from .perms import active_admin_count, admin_group, is_active_admin, is_chepri_admin, require_perm
 from .schemas import (
     CreateGroupSchema,
     CreateUserSchema,
     GroupDetailSchema,
+    MembersInSchema,
+    MemberSchema,
     PermissionSchema,
     UpdateGroupSchema,
     UpdateUserAdminSchema,
     UserAdminSchema,
+    UserPageSchema,
 )
 
 User = get_user_model()
+audit = logging.getLogger('chepri.audit')
 
-_EXCLUDED_APPS = {'admin', 'contenttypes', 'sessions'}
+MAX_PAGE_SIZE = 100
+LOCALES = {code for code, _ in User.LOCALE_CHOICES}
+MFA_ORDER = {
+    Authenticator.Type.TOTP: 'totp',
+    Authenticator.Type.WEBAUTHN: 'webauthn',
+    Authenticator.Type.RECOVERY_CODES: 'recovery_codes',
+}
+# Only these permissions are assignable to groups (no allauth/oidc/session internals).
+ASSIGNABLE = (
+    Q(content_type__app_label='users', content_type__model='user')
+    | Q(content_type__app_label='auth', content_type__model='group')
+    | Q(content_type__app_label='apps_registry', codename='manage_all_clients')
+)
 
 
-def _user_to_dict(user) -> dict:
-    return {
-        'id': user.id,
-        'username': user.username,
-        'email': user.email,
-        'is_staff': user.is_staff,
-        'is_active': user.is_active,
-        'groups': list(user.groups.values_list('name', flat=True)),
-    }
+# ── helpers ──────────────────────────────────────────────────────────────────
+
+
+def _users_to_dicts(users, viewer) -> list[dict]:
+    ids = [u.pk for u in users]
+    verified = set(
+        EmailAddress.objects.filter(user_id__in=ids, verified=True, primary=True).values_list(
+            'user_id', flat=True
+        )
+    )
+    mfa: dict[int, set] = {}
+    for uid, typ in Authenticator.objects.filter(user_id__in=ids).values_list('user_id', 'type'):
+        if typ in MFA_ORDER:
+            mfa.setdefault(uid, set()).add(MFA_ORDER[typ])
+    group_ids: dict[int, list[int]] = {}
+    for u in users:
+        group_ids[u.pk] = [g.pk for g in u.groups.all()]
+    all_group_ids = {gid for gids in group_ids.values() for gid in gids}
+    roles: dict[int, list[dict]] = {}
+    assignments = (
+        AppRoleAssignment.objects.filter(
+            Q(user_id__in=ids) | Q(group_id__in=all_group_ids)
+        )
+        .select_related('role__profile', 'group')
+        .order_by('role__profile__display_name', 'role__key')
+    )
+    for a in assignments:
+        targets = [a.user_id] if a.user_id else [u for u, g in group_ids.items() if a.group_id in g]
+        for uid in targets:
+            if uid not in ids:
+                continue
+            roles.setdefault(uid, []).append(
+                {
+                    'app_id': str(a.role.profile.client_id),
+                    'app_name': a.role.profile.display_name,
+                    'role_key': a.role.key,
+                    'role_name': a.role.name,
+                    'via': 'user' if a.user_id else a.group.name,
+                }
+            )
+    return [
+        {
+            'sub': u.sub,
+            'username': u.username,
+            'email': u.email,
+            'email_verified': u.pk in verified,
+            'display_name': u.display_name,
+            'first_name': u.first_name,
+            'last_name': u.last_name,
+            'locale': u.locale,
+            'avatar_url': avatar_url(u),
+            'is_active': u.is_active,
+            'is_self': u.pk == viewer.pk,
+            'groups': [{'id': g.pk, 'name': g.name} for g in u.groups.all()],
+            'mfa_methods': sorted(mfa.get(u.pk, ())),
+            'last_login': u.last_login,
+            'date_joined': u.date_joined,
+            'app_roles': roles.get(u.pk, []),
+        }
+        for u in users
+    ]
+
+
+def _one(user_pk, viewer) -> dict:
+    user = User.objects.prefetch_related('groups').get(pk=user_pk)
+    return _users_to_dicts([user], viewer)[0]
+
+
+def _get_user(sub: uuid.UUID):
+    try:
+        return User.objects.prefetch_related('groups').get(sub=sub)
+    except User.DoesNotExist:
+        raise HttpError(404, 'User not found')
 
 
 def _group_to_dict(group) -> dict:
@@ -46,76 +145,220 @@ def _group_to_dict(group) -> dict:
             }
             for p in group.permissions.select_related('content_type').all()
         ],
+        'members_count': group.user_set.count(),
+        'protected': group.name == ADMIN_GROUP,
     }
+
+
+def _end_sessions_and_tokens(user) -> None:
+    for s in UserSession.objects.filter(user=user):
+        s.end()
+    Token.objects.filter(user=user).delete()
+
+
+def _deactivate(request, user) -> None:
+    if user.pk == request.user.pk:
+        raise HttpError(400, 'cannot_deactivate_self')
+    if is_active_admin(user) and active_admin_count(exclude_pk=user.pk) == 0:
+        raise HttpError(400, 'last_admin')
+    user.is_active = False
+    user.save(update_fields=['is_active'])
+    _end_sessions_and_tokens(user)
+    audit.info('user deactivated sub=%s by user=%s', user.sub, request.user.pk)
+
+
+def _check_admin_group_change(request, user, new_ids: set[int]) -> None:
+    """Membership of Chepri-Admins is privileged: admins only; the last active admin stays."""
+    group = admin_group()
+    if group is None:
+        return
+    had = user.groups.filter(pk=group.pk).exists()
+    will = group.pk in new_ids
+    if had == will:
+        return
+    if not is_chepri_admin(request.user):
+        raise HttpError(403, 'Forbidden')
+    if had and not will and user.is_active and active_admin_count(exclude_pk=user.pk) == 0:
+        raise HttpError(400, 'last_admin')
+
+
+def _valid_groups(ids: list[int]) -> list[Group]:
+    groups = list(Group.objects.filter(pk__in=ids))
+    if len(groups) != len(set(ids)):
+        raise HttpError(400, 'unknown_group')
+    return groups
+
+
+def _send_invite(request, user) -> None:
+    request_password_reset(request, user.email, [user], None)
+
+
+# ── users ────────────────────────────────────────────────────────────────────
 
 
 @api_controller('/users', tags=['Users'])
 class UserController:
 
-    @route.get('', response=list[UserAdminSchema], auth=session_auth)
-    def list_users(self, request):
-        if not (request.user.is_staff or request.user.has_perm('auth.view_user')):
-            raise HttpError(403, 'Forbidden')
-        return [
-            _user_to_dict(u)
-            for u in User.objects.prefetch_related('groups').order_by('username')
-        ]
+    @route.get('', response=UserPageSchema, auth=session_auth)
+    def list_users(
+        self, request, q: str = '', page: int = 1, page_size: int = 25, group: int | None = None
+    ):
+        require_perm(request, 'users.view_user')
+        page_size = max(1, min(page_size, MAX_PAGE_SIZE))
+        page = max(1, page)
+        qs = User.objects.all()
+        q = q.strip()[:100]
+        if q:
+            qs = qs.filter(
+                Q(email__icontains=q)
+                | Q(username__icontains=q)
+                | Q(display_name__icontains=q)
+                | Q(first_name__icontains=q)
+                | Q(last_name__icontains=q)
+            )
+        if group is not None:
+            qs = qs.filter(groups__pk=group)
+        total = qs.count()
+        start = (page - 1) * page_size
+        users = list(
+            qs.prefetch_related('groups').order_by('email', 'pk')[start : start + page_size]
+        )
+        return {
+            'items': _users_to_dicts(users, request.user),
+            'total': total,
+            'page': page,
+            'page_size': page_size,
+        }
 
     @route.post('', response=UserAdminSchema, auth=session_auth)
     def create_user(self, request, data: CreateUserSchema):
-        if not (request.user.is_staff or request.user.has_perm('auth.add_user')):
-            raise HttpError(403, 'Forbidden')
-        if User.objects.filter(username=data.username).exists():
-            raise HttpError(400, 'Username already taken')
-        if data.email and User.objects.filter(email__iexact=data.email).exists():
-            raise HttpError(400, 'Email already in use')
+        """Create an account without password; the user gets a link to set one (invitation)."""
+        require_perm(request, 'users.add_user')
+        email = data.email.strip()
         try:
-            validate_password(data.password)
-        except DjangoValidationError as e:
-            raise HttpError(400, ' '.join(e.messages))
-        user = User.objects.create_user(
-            username=data.username,
-            email=data.email,
-            password=data.password,
-            is_staff=data.is_staff,
-            is_active=data.is_active,
-        )
-        if data.groups:
-            user.groups.set(Group.objects.filter(pk__in=data.groups))
-        return _user_to_dict(user)
-
-    @route.patch('/{user_id}', response=UserAdminSchema, auth=session_auth)
-    def update_user(self, request, user_id: int, data: UpdateUserAdminSchema):
-        if not (request.user.is_staff or request.user.has_perm('auth.change_user')):
+            validate_email(email)
+        except DjangoValidationError:
+            raise HttpError(400, 'invalid_email')
+        if User.objects.filter(email__iexact=email).exists() or EmailAddress.objects.filter(
+            email__iexact=email
+        ).exists():
+            raise HttpError(400, 'email_in_use')
+        if data.locale not in LOCALES:
+            raise HttpError(400, 'invalid_locale')
+        groups = _valid_groups(data.groups)
+        if any(g.name == ADMIN_GROUP for g in groups) and not is_chepri_admin(request.user):
             raise HttpError(403, 'Forbidden')
-        try:
-            user = User.objects.prefetch_related('groups').get(pk=user_id)
-        except User.DoesNotExist:
-            raise HttpError(404, 'User not found')
+        with transaction.atomic():
+            user = User(
+                email=email,
+                display_name=data.display_name.strip(),
+                first_name=data.first_name.strip(),
+                last_name=data.last_name.strip(),
+                locale=data.locale,
+                is_active=data.is_active,
+                username=get_adapter().generate_unique_username([email]),
+            )
+            user.set_unusable_password()
+            user.save()
+            user.groups.set(groups)
+            EmailAddress.objects.create(user=user, email=email, primary=True, verified=False)
+            if user.is_active:
+                _send_invite(request, user)
+        audit.info('user created sub=%s by user=%s', user.sub, request.user.pk)
+        return _one(user.pk, request.user)
 
-        if data.is_staff is not None:
-            user.is_staff = data.is_staff
-        if data.is_active is not None:
-            user.is_active = data.is_active
-        user.save()
+    @route.get('/{user_sub}', response=UserAdminSchema, auth=session_auth)
+    def get_user(self, request, user_sub: uuid.UUID):
+        require_perm(request, 'users.view_user')
+        return _one(_get_user(user_sub).pk, request.user)
 
+    @route.patch('/{user_sub}', response=UserAdminSchema, auth=session_auth)
+    def update_user(self, request, user_sub: uuid.UUID, data: UpdateUserAdminSchema):
+        require_perm(request, 'users.change_user')
+        user = _get_user(user_sub)
+        if data.locale is not None and data.locale not in LOCALES:
+            raise HttpError(400, 'invalid_locale')
+        groups = None
         if data.groups is not None:
-            user.groups.set(Group.objects.filter(pk__in=data.groups))
+            groups = _valid_groups(data.groups)
+            _check_admin_group_change(request, user, {g.pk for g in groups})
+        with transaction.atomic():
+            if data.is_active is False and user.is_active:
+                _deactivate(request, user)
+            elif data.is_active is True and not user.is_active:
+                user.is_active = True
+                user.save(update_fields=['is_active'])
+            changed = []
+            for field in ('display_name', 'first_name', 'last_name', 'locale'):
+                value = getattr(data, field)
+                if value is not None:
+                    setattr(user, field, value.strip() if field != 'locale' else value)
+                    changed.append(field)
+            if changed:
+                user.save(update_fields=changed)
+            if groups is not None:
+                user.groups.set(groups)
+        audit.info('user updated sub=%s by user=%s', user.sub, request.user.pk)
+        return _one(user.pk, request.user)
 
-        return _user_to_dict(user)
+    @route.post('/{user_sub}/deactivate', response=UserAdminSchema, auth=session_auth)
+    def deactivate_user(self, request, user_sub: uuid.UUID):
+        require_perm(request, 'users.change_user')
+        user = _get_user(user_sub)
+        with transaction.atomic():
+            if user.is_active:
+                _deactivate(request, user)
+        return _one(user.pk, request.user)
 
-    @route.delete('/{user_id}', response={204: None}, auth=session_auth)
-    def delete_user(self, request, user_id: int):
-        if not (request.user.is_staff or request.user.has_perm('auth.delete_user')):
-            raise HttpError(403, 'Forbidden')
-        if request.user.id == user_id:
-            raise HttpError(400, 'Cannot delete your own account')
-        try:
-            user = User.objects.get(pk=user_id)
-        except User.DoesNotExist:
-            raise HttpError(404, 'User not found')
-        user.delete()
+    @route.post('/{user_sub}/reset-mfa', response=UserAdminSchema, auth=session_auth)
+    def reset_mfa(self, request, user_sub: uuid.UUID):
+        """Delete all authenticators. The admin must have re-authenticated recently."""
+        require_perm(request, 'users.change_user')
+        user = _get_user(user_sub)
+        if user.pk == request.user.pk:
+            raise HttpError(400, 'cannot_reset_self')
+        if not did_recently_reauthenticate(request):
+            return JsonResponse(
+                {
+                    'detail': 'reauth_required',
+                    'flows': get_reauthentication_flows(request.user),
+                },
+                status=401,
+            )
+        with transaction.atomic():
+            Authenticator.objects.filter(user=user).delete()
+            _end_sessions_and_tokens(user)
+        audit.warning('user mfa reset sub=%s by user=%s', user.sub, request.user.pk)
+        return _one(user.pk, request.user)
+
+    @route.post('/{user_sub}/resend-verification', response={204: None}, auth=session_auth)
+    def resend_verification(self, request, user_sub: uuid.UUID):
+        """E-mail verification is a login-time code bound to the user's own browser session, so
+        the admin cannot trigger it. Instead resend the invitation (set-password link); the next
+        login then runs the verification/e-mail-code stage."""
+        require_perm(request, 'users.change_user')
+        user = _get_user(user_sub)
+        if not user.is_active or not user.email:
+            raise HttpError(400, 'user_not_invitable')
+        _send_invite(request, user)
+        audit.info('invitation resent sub=%s by user=%s', user.sub, request.user.pk)
         return 204, None
+
+    @route.delete('/{user_sub}', response={204: None}, auth=session_auth)
+    def delete_user(self, request, user_sub: uuid.UUID):
+        require_perm(request, 'users.delete_user')
+        user = _get_user(user_sub)
+        if user.pk == request.user.pk:
+            raise HttpError(400, 'cannot_delete_self')
+        if is_active_admin(user) and active_admin_count(exclude_pk=user.pk) == 0:
+            raise HttpError(400, 'last_admin')
+        user.delete_avatar_file()
+        user.delete()
+        audit.warning('user deleted sub=%s by user=%s', user_sub, request.user.pk)
+        return 204, None
+
+
+# ── groups ───────────────────────────────────────────────────────────────────
 
 
 @api_controller('/groups', tags=['Roles'])
@@ -123,51 +366,88 @@ class GroupController:
 
     @route.get('', response=list[GroupDetailSchema], auth=session_auth)
     def list_groups(self, request):
-        if not (request.user.is_staff or request.user.has_perm('auth.view_group')):
-            raise HttpError(403, 'Forbidden')
+        require_perm(request, 'auth.view_group')
         return [
             _group_to_dict(g)
-            for g in Group.objects.prefetch_related(
-                'permissions__content_type'
-            ).order_by('name')
+            for g in Group.objects.prefetch_related('permissions__content_type').order_by('name')
         ]
 
     @route.post('', response=GroupDetailSchema, auth=session_auth)
     def create_group(self, request, data: CreateGroupSchema):
-        if not (request.user.is_staff or request.user.has_perm('auth.add_group')):
-            raise HttpError(403, 'Forbidden')
-        if Group.objects.filter(name=data.name).exists():
-            raise HttpError(400, 'Role name already taken')
-        group = Group.objects.create(name=data.name)
-        if data.permissions:
-            group.permissions.set(Permission.objects.filter(pk__in=data.permissions))
+        require_perm(request, 'auth.add_group')
+        name = data.name.strip()
+        if not name or len(name) > 150:
+            raise HttpError(400, 'invalid_name')
+        if Group.objects.filter(name__iexact=name).exists():
+            raise HttpError(400, 'name_taken')
+        group = Group.objects.create(name=name)
+        group.permissions.set(Permission.objects.filter(ASSIGNABLE, pk__in=data.permissions))
         return _group_to_dict(group)
 
     @route.patch('/{group_id}', response=GroupDetailSchema, auth=session_auth)
     def update_group(self, request, group_id: int, data: UpdateGroupSchema):
-        if not (request.user.is_staff or request.user.has_perm('auth.change_group')):
+        require_perm(request, 'auth.change_group')
+        group = self._get(group_id)
+        if group.name == ADMIN_GROUP and not is_chepri_admin(request.user):
             raise HttpError(403, 'Forbidden')
-        try:
-            group = Group.objects.get(pk=group_id)
-        except Group.DoesNotExist:
-            raise HttpError(404, 'Role not found')
         if data.name is not None:
-            group.name = data.name
+            name = data.name.strip()
+            if group.name == ADMIN_GROUP and name != ADMIN_GROUP:
+                raise HttpError(400, 'protected_group')
+            if not name or len(name) > 150:
+                raise HttpError(400, 'invalid_name')
+            if Group.objects.filter(name__iexact=name).exclude(pk=group.pk).exists():
+                raise HttpError(400, 'name_taken')
+            group.name = name
             group.save()
         if data.permissions is not None:
-            group.permissions.set(Permission.objects.filter(pk__in=data.permissions))
+            perms = Permission.objects.filter(ASSIGNABLE, pk__in=data.permissions)
+            if group.name == ADMIN_GROUP and not perms.filter(
+                codename='manage_all_clients'
+            ).exists():
+                raise HttpError(400, 'protected_group')  # admins must keep managing apps
+            group.permissions.set(perms)
         return _group_to_dict(group)
 
     @route.delete('/{group_id}', response={204: None}, auth=session_auth)
     def delete_group(self, request, group_id: int):
-        if not (request.user.is_staff or request.user.has_perm('auth.delete_group')):
-            raise HttpError(403, 'Forbidden')
-        try:
-            group = Group.objects.get(pk=group_id)
-        except Group.DoesNotExist:
-            raise HttpError(404, 'Role not found')
+        require_perm(request, 'auth.delete_group')
+        group = self._get(group_id)
+        if group.name == ADMIN_GROUP:
+            raise HttpError(400, 'protected_group')
         group.delete()
         return 204, None
+
+    @route.get('/{group_id}/members', response=list[MemberSchema], auth=session_auth)
+    def list_members(self, request, group_id: int):
+        require_perm(request, 'auth.view_group')
+        group = self._get(group_id)
+        return list(group.user_set.order_by('email').values(
+            'sub', 'email', 'display_name', 'is_active'
+        ))
+
+    @route.put('/{group_id}/members', response=GroupDetailSchema, auth=session_auth)
+    def set_members(self, request, group_id: int, data: MembersInSchema):
+        require_perm(request, 'auth.change_group')
+        group = self._get(group_id)
+        members = list(User.objects.filter(sub__in=data.user_subs))
+        if len(members) != len(set(data.user_subs)):
+            raise HttpError(400, 'unknown_user')
+        if group.name == ADMIN_GROUP:
+            if not is_chepri_admin(request.user):
+                raise HttpError(403, 'Forbidden')
+            if not any(m.is_active for m in members):
+                raise HttpError(400, 'last_admin')
+        group.user_set.set(members)
+        audit.info('group members set id=%s by user=%s', group.pk, request.user.pk)
+        return _group_to_dict(group)
+
+    @staticmethod
+    def _get(group_id: int) -> Group:
+        try:
+            return Group.objects.get(pk=group_id)
+        except Group.DoesNotExist:
+            raise HttpError(404, 'Role not found')
 
 
 @api_controller('/permissions', tags=['Permissions'])
@@ -175,12 +455,7 @@ class PermissionController:
 
     @route.get('', response=list[PermissionSchema], auth=session_auth)
     def list_permissions(self, request):
-        if not (
-            request.user.is_staff
-            or request.user.has_perm('auth.add_group')
-            or request.user.has_perm('auth.change_group')
-        ):
-            raise HttpError(403, 'Forbidden')
+        require_perm(request, 'auth.add_group', 'auth.change_group')
         return [
             {
                 'id': p.id,
@@ -189,6 +464,6 @@ class PermissionController:
                 'app_label': p.content_type.app_label,
             }
             for p in Permission.objects.select_related('content_type')
-            .exclude(content_type__app_label__in=_EXCLUDED_APPS)
+            .filter(ASSIGNABLE)
             .order_by('content_type__app_label', 'codename')
         ]

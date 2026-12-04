@@ -45,7 +45,7 @@ API docs (Swagger UI): `http://localhost:8000/api/docs`
 - `backend/users/` — custom `User` model (UUID `sub`, profile fields), avatar upload/serving
 - `backend/apps_registry/` — App-Verwaltung (Clients, Gruppenbeschränkung, App-Rollen, Owner, Logo), siehe Abschnitt App-Verwaltung
 - `backend/oidc/` — OIDC-Provider-Adapter (`adapter.py`: Claims, Zugriffs-Hook) + Tests; Policy-Middleware in `backend/middleware.py`
-- `backend/user_management/` — user/group management: `api.py` (UserController at `/users`, GroupController at `/groups`), `schemas.py`
+- `backend/user_management/` — user/group management: `api.py` (UserController `/users`, GroupController `/groups`, PermissionController), `perms.py`, `schemas.py`
 
 **New Django app convention:** When adding a new top-level `/api/` resource, create a new Django app (`__init__.py`, `schemas.py`, `api.py`), register its controller in `backend/api.py`. `apps.py` is optional — only needed for signals or custom `ready()` hooks.
 
@@ -165,7 +165,7 @@ App `backend/apps_registry/`: `ClientProfile` (OneToOne → allauth `Client`: `d
 Django's eingebautes Groups-&-Permissions-System wird genutzt. Gruppen und Rechte werden über `/api/auth/me` ans Frontend geliefert.
 
 ### Backend
-- Gruppen und Rechte im Django Admin verwalten (`/django-admin/`)
+- Gruppen und Rechte in der Chepri-Admin-Oberfläche (`/admin/groups`) oder im Django Admin (`/django-admin/`) verwalten
 - Permissions haben das Format `app_label.codename` (z.B. `accounts.view_report`)
 - `user.get_all_permissions()` gibt alle Rechte inkl. Gruppenrechte zurück
 - API-Endpoints per Decorator absichern:
@@ -186,20 +186,21 @@ Django's eingebautes Groups-&-Permissions-System wird genutzt. Gruppen und Recht
 - `GET /api/auth/me` — aktueller User inkl. `mfa_enabled` (Session, auch ohne MFA)
 - `PATCH /api/me/profile` — Anzeigename, Vor-/Nachname, Sprache (session_auth, keine ID in der URL; liegt in `users/api.py`); E-Mail/Passwort ändern über allauth headless (`account/email`, `account/password/change`)
 
-**user_management:**
-- `GET /api/users` — alle User auflisten (`auth.view_user` oder is_staff)
-- `POST /api/users` — User anlegen (`auth.add_user` oder is_staff)
-- `PATCH /api/users/{id}` — User bearbeiten: `is_staff`, `is_active`, `groups` (IDs) (`auth.change_user` oder is_staff)
-- `DELETE /api/users/{id}` — User löschen, eigener Account nicht löschbar (`auth.delete_user` oder is_staff)
-- `GET /api/groups` — alle Rollen auflisten inkl. Berechtigungen (`auth.view_group` oder is_staff)
-- `POST /api/groups` — Rolle anlegen mit Berechtigungen (`auth.add_group` oder is_staff)
-- `PATCH /api/groups/{id}` — Rolle bearbeiten: Name + Berechtigungen (`auth.change_group` oder is_staff)
-- `DELETE /api/groups/{id}` — Rolle löschen (`auth.delete_group` oder is_staff)
-- `GET /api/permissions` — alle vergabbaren Berechtigungen auflisten (`auth.add_group` oder `auth.change_group` oder is_staff); interne Apps (admin, contenttypes, sessions) werden gefiltert
+**user_management** (`backend/user_management/`, Issue #13; Rechte = Django-Permission **oder** Mitglied in `Chepri-Admins`, `is_staff` zählt nicht; Permissions heißen wegen Custom-User `users.view_user|add_user|change_user|delete_user`, Gruppen `auth.*_group`; `perms.py`):
+- `GET /api/users?q=&page=&page_size=&group=` — paginiert (max. 100), Suche über E-Mail/Username/Namen; Antwort mit `sub` (keine numerische ID), `email_verified`, Gruppen, `mfa_methods`, `last_login`, `app_roles` (direkt + via Gruppe)
+- `POST /api/users` — Nutzer ohne Passwort anlegen (E-Mail, Name, Sprache, Gruppen); Einladung = Passwort-setzen-Link per E-Mail (`request_password_reset`)
+- `GET/PATCH/DELETE /api/users/{sub}` — PATCH: Namen, Sprache, `is_active`, `groups`
+- `POST /api/users/{sub}/deactivate` — `is_active=False`, beendet alle `usersessions`-Sitzungen, löscht alle OIDC-Tokens (Access-JWTs leben bis zu 900 s weiter, Refresh ist sofort weg)
+- `POST /api/users/{sub}/reset-mfa` — löscht alle Authenticators + Sitzungen; verlangt frische Admin-Reauth (`did_recently_reauthenticate`), sonst 401 `{"detail":"reauth_required","flows":[…]}` (Frontend: `adminApi.resetMfa` + `reauth.guarded`); Audit-Log `chepri.audit`
+- `POST /api/users/{sub}/resend-verification` — sendet die Einladung (Passwort-Link) erneut; die E-Mail-Code-Verifizierung ist an die Browser-Session der Person gebunden und läuft beim nächsten Login automatisch
+- Schutz: nie sich selbst deaktivieren/löschen/MFA zurücksetzen; letzter aktiver Chepri-Admin nicht entfernbar (`last_admin`); Mitgliedschaft in `Chepri-Admins` und die Gruppe selbst (kein Löschen/Umbenennen) nur durch Chepri-Admins
+- `GET/POST /api/groups`, `PATCH/DELETE /api/groups/{id}`, `GET/PUT /api/groups/{id}/members` (`user_subs`)
+- `GET /api/permissions` — nur zuweisbare Rechte (`users.*_user`, `auth.*_group`, `apps_registry.manage_all_clients`); allauth/oidc/Session-Interna werden nicht ausgeliefert
+- Tests: `DEBUG=True python manage.py test user_management`
 
 ### Frontend-Seiten
 - `/account/profile` — Name/Anzeigename/Sprache (schaltet UI-Locale), Avatar (Client-Zuschnitt per Canvas → 512×512-WebP, Server re-encodet weiter), E-Mail ändern, Gruppen; `/account/security` — Passkeys (Liste/Hinzufügen/Umbenennen/Löschen), TOTP, Recovery-Codes (Status/Neu erzeugen), Passwort setzen/ändern; `/profile` leitet um
-- `/admin` — Benutzerverwaltung (Tabelle + Edit-Modal), Gruppenübersicht; nur sichtbar/zugänglich wenn Admin-Recht
+- `/admin/users` (Tabelle mit Avatar, E-Mail+Verifiziert-Badge, Gruppen, MFA, Letzter Login, Suche, Pagination; Edit-Modal mit Profil, Gruppen, App-Rollen und bestätigten Aktionen Deaktivieren / MFA zurücksetzen / Einladung erneut senden / Löschen), `/admin/groups` (Gruppen anlegen/bearbeiten/löschen, Rechte, Mitglieder); `/admin` leitet um; Sichtbarkeit über `utils/adminAccess.ts: can()` (Permission oder `Chepri-Admins`)
 
 ### Frontend-Store
 - `auth.hasPermission('app.codename')` — prüft ein einzelnes Recht
