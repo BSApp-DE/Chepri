@@ -4,19 +4,21 @@
 		"login": "Anmelden",
 		"register": "Registrieren",
 		"profile": "Profil",
-		"admin": "Administration"
+		"admin": "Administration",
+		"portal": "Portal",
+		"security": "Profil & Sicherheit",
+		"toggle": "Navigation umschalten",
+		"security_page": "Sicherheit"
 	},
 	"home": {
 		"welcome_user": "Willkommen, {username}!",
 		"logged_in": "Du bist eingeloggt.",
-		"welcome": "Willkommen bei WebApp",
+		"welcome": "Willkommen bei BSApp - Chepri",
 		"login_hint_1": "Bitte",
 		"login_hint_2": "um fortzufahren."
 	},
 	"login": {
 		"title": "Anmelden",
-		"username": "Benutzername",
-		"username_placeholder": "benutzername",
 		"password": "Passwort",
 		"error_invalid": "Ungültige Anmeldedaten",
 		"error_failed": "Anmeldung fehlgeschlagen. Bitte erneut versuchen.",
@@ -24,12 +26,16 @@
 		"loading": "Anmelden…",
 		"submit": "Anmelden",
 		"no_account": "Noch kein Konto?",
-		"password_placeholder": "••••••••"
+		"password_placeholder": "••••••••",
+		"passkey": "Mit Passkey anmelden",
+		"passkey_failed": "Anmeldung mit Passkey fehlgeschlagen.",
+		"or": "oder",
+		"forgot_password": "Passwort vergessen?",
+		"registered": "Konto erstellt. Melde dich mit deinem Passwort an; wir senden dir einen E-Mail-Code.",
+		"email": "E-Mail"
 	},
 	"register": {
 		"title": "Registrieren",
-		"username": "Benutzername",
-		"username_placeholder": "benutzername",
 		"email": "E-Mail",
 		"email_placeholder": "du@beispiel.de",
 		"password": "Passwort",
@@ -40,7 +46,6 @@
 		"error_unexpected": "Ein unerwarteter Fehler ist aufgetreten.",
 		"loading": "Konto wird erstellt…",
 		"submit": "Registrieren",
-		"success": "Konto erstellt! Weiterleitung zur Anmeldung…",
 		"have_account": "Bereits ein Konto?"
 	},
 	"profile": {
@@ -62,18 +67,61 @@
 		"password_changed": "Passwort erfolgreich geändert.",
 		"error_wrong_password": "Das aktuelle Passwort ist falsch.",
 		"error_failed": "Ein Fehler ist aufgetreten. Bitte erneut versuchen.",
-		"mfa_active": "Aktive Methode"
+		"mfa_active": "Aktive Methode",
+		"email_added": "Bestätigungs-E-Mail gesendet. Die Adresse wird nach Bestätigung aktiv.",
+		"go_security": "Sicherheitseinstellungen",
+		"section_avatar": "Profilbild",
+		"avatar_alt": "Profilbild",
+		"avatar_choose": "Bild auswählen",
+		"avatar_hint": "JPEG, PNG oder WebP, max. 2 MB nach dem Zuschneiden. Den sichtbaren Bereich wählst du im nächsten Schritt.",
+		"avatar_warning": "Dieser Dateityp wird nicht unterstützt. Der Server entscheidet endgültig.",
+		"avatar_upload": "Hochladen",
+		"avatar_delete": "Bild entfernen",
+		"avatar_confirm_delete": "Profilbild wirklich entfernen?",
+		"first_name": "Vorname",
+		"last_name": "Nachname",
+		"display_name": "Anzeigename",
+		"language": "Sprache",
+		"language_de": "Deutsch",
+		"language_en": "English",
+		"info_saved": "Profil gespeichert.",
+		"section_email": "E-Mail-Adresse",
+		"email_current": "Aktuelle Adresse",
+		"email_new": "Neue E-Mail-Adresse",
+		"email_hint": "Die neue Adresse muss per Code bestätigt werden, bevor sie aktiv wird. An die aktuelle Adresse geht eine Benachrichtigung.",
+		"email_change": "E-Mail ändern",
+		"section_set_password": "Passwort festlegen",
+		"set_password_hint": "Du hast dich ohne Passwort registriert. Du kannst eines als zusätzliche Anmeldemethode hinzufügen.",
+		"crop_hint": "Bild ziehen zum Positionieren, mit Regler oder Mausrad zoomen. Der Kreis zeigt den sichtbaren Bereich.",
+		"crop_zoom": "Zoom",
+		"crop_apply": "Zuschneiden & hochladen",
+		"crop_error": "Dieses Bild konnte nicht verarbeitet werden.",
+		"crop_canvas_label": "Zuschneidebereich: ziehen oder Pfeiltasten nutzen, um das Bild zu verschieben"
 	},
 	"mfa": {
 		"step_title": "Zwei-Faktor-Authentifizierung",
-		"email_hint": "Wir haben einen 6-stelligen Code an Ihre E-Mail-Adresse gesendet.",
-		"totp_hint": "Geben Sie den Code aus Ihrer Authenticator-App ein.",
+		"email_hint": "Wir haben einen Code per E-Mail gesendet: 8 Buchstaben im Format XXXX-XXXX. Gib ihn hier ein.",
+		"totp_hint": "Gib den 6-stelligen Code aus deiner Authenticator-App ein.",
 		"pin_label": "Code",
 		"pin_placeholder": "000000",
 		"submit": "Bestätigen",
 		"back": "← Zurück zur Anmeldung",
 		"error_invalid": "Ungültiger oder abgelaufener Code.",
-		"error_unexpected": "Ein Fehler ist aufgetreten. Bitte erneut versuchen."
+		"error_unexpected": "Ein Fehler ist aufgetreten. Bitte erneut versuchen.",
+		"verify_email_hint": "Wir haben einen Code per E-Mail gesendet (8 Buchstaben, Format XXXX-XXXX). Gib ihn ein, um deine Adresse zu bestätigen.",
+		"mfa_hint": "Gib den Code aus deiner Authenticator-App oder einen Recovery-Code ein.",
+		"reauth_hint": "Bitte melde dich erneut an, um fortzufahren.",
+		"use_passkey": "Passkey / Sicherheitsschlüssel verwenden",
+		"use_recovery": "Recovery-Code verwenden",
+		"use_totp": "Code aus Authenticator-App verwenden",
+		"recovery_hint": "Gib einen deiner Recovery-Codes ein (8 Ziffern). Jeder Code ist nur einmal gültig.",
+		"recovery_label": "Recovery-Code (8 Ziffern)",
+		"recovery_placeholder": "xxxx-xxxx",
+		"resend": "Code erneut senden",
+		"resend_in": "Erneut senden in {seconds} s",
+		"resent": "Ein neuer Code wurde gesendet.",
+		"email_code_label": "E-Mail-Code (8 Buchstaben)",
+		"totp_label": "Authenticator-Code (6 Ziffern)"
 	},
 	"totp": {
 		"section": "Zwei-Faktor-Authentifizierung",
@@ -91,7 +139,9 @@
 		"disabled_ok": "TOTP deaktiviert. Sie erhalten wieder Codes per E-Mail.",
 		"error_invalid": "Ungültiger Code. Bitte versuchen Sie es erneut.",
 		"error_failed": "Ein Fehler ist aufgetreten.",
-		"confirm_disable": "TOTP wirklich deaktivieren? Sie erhalten danach Codes per E-Mail."
+		"confirm_disable": "TOTP wirklich deaktivieren? Sie erhalten danach Codes per E-Mail.",
+		"recovery_title": "Recovery-Codes",
+		"recovery_hint": "Bewahre diese Codes sicher auf. Sie werden nur einmal angezeigt."
 	},
 	"admin": {
 		"title": "Administration",
@@ -125,14 +175,131 @@
 		"error_load": "Daten konnten nicht geladen werden.",
 		"error_save": "Änderungen konnten nicht gespeichert werden.",
 		"error_create": "Anlegen fehlgeschlagen.",
-		"error_delete": "Löschen fehlgeschlagen.",
-		"mfa_section": "Zwei-Faktor-Authentifizierung",
-		"mfa_method_totp": "Authenticator-App (TOTP)",
-		"mfa_method_email": "E-Mail-Code",
-		"reset_totp": "TOTP zurücksetzen",
-		"resetting_totp": "Wird zurückgesetzt…",
-		"reset_totp_confirm": "TOTP für \"{name}\" wirklich zurücksetzen? Der Benutzer muss sich künftig per E-Mail-Code anmelden.",
-		"reset_totp_ok": "TOTP wurde zurückgesetzt. Der Benutzer erhält ab sofort Codes per E-Mail.",
-		"error_reset_totp": "TOTP konnte nicht zurückgesetzt werden."
+		"error_delete": "Löschen fehlgeschlagen."
+	},
+	"auth_error": {
+		"invalid": "Ungültige Eingabe.",
+		"required": "Dieses Feld ist erforderlich.",
+		"credentials": "Ungültige Zugangsdaten.",
+		"rate_limit": "Zu viele Versuche. Bitte später erneut versuchen.",
+		"code": "Ungültiger oder abgelaufener Code.",
+		"key": "Der Link oder Code ist ungültig oder abgelaufen.",
+		"wrong_password": "Das aktuelle Passwort ist falsch.",
+		"password_weak": "Das Passwort ist zu schwach (mind. 12 Zeichen, nicht zu gebräuchlich).",
+		"email_taken": "Diese E-Mail-Adresse wird bereits verwendet.",
+		"signup_closed": "Die Registrierung ist deaktiviert.",
+		"unexpected": "Ein unerwarteter Fehler ist aufgetreten.",
+		"last_method": "Die letzte Anmeldemethode kann nicht entfernt werden. Lege zuerst ein Passwort fest oder füge einen weiteren Passkey hinzu."
+	},
+	"theme": {
+		"label": "Farbschema",
+		"light": "Hell",
+		"dark": "Dunkel",
+		"system": "System"
+	},
+	"brand": {
+		"logo_alt": "Chepri-Logo",
+		"mark_alt": "Chepri"
+	},
+	"reset": {
+		"title": "Passwort zurücksetzen",
+		"hint": "Gib deine E-Mail-Adresse ein. Falls ein Konto existiert, senden wir dir einen Link zum Zurücksetzen.",
+		"submit": "Link anfordern",
+		"sent": "Falls ein Konto mit dieser Adresse existiert, wurde ein Link zum Zurücksetzen gesendet.",
+		"back_to_login": "Zurück zur Anmeldung",
+		"new_title": "Neues Passwort festlegen",
+		"new_password": "Neues Passwort",
+		"save": "Passwort speichern",
+		"done": "Passwort geändert. Du kannst dich jetzt anmelden – der zweite Faktor bleibt erforderlich.",
+		"request_new": "Neuen Link anfordern"
+	},
+	"code": {
+		"box_label": "Zeichen {index} von {total}"
+	},
+	"signup": {
+		"step_code": "E-Mail bestätigen",
+		"step_passkey": "Passkey erstellen",
+		"step_totp": "Authenticator-App einrichten",
+		"step_recovery": "Recovery-Codes sichern",
+		"choose_hint": "Wähle, wie du dich anmelden möchtest. Jede Variante schützt dein Konto mit einem zweiten Faktor.",
+		"with_passkey": "Mit Passkey registrieren",
+		"recommended": "Empfohlen – am schnellsten und sichersten",
+		"passkey_unsupported": "Dieser Browser unterstützt keine Passkeys.",
+		"with_password": "Mit Passwort registrieren",
+		"password_hint": "Mindestens {min} Zeichen. Vermeide häufige oder persönliche Wörter.",
+		"continue": "Weiter",
+		"back": "← Zurück",
+		"code_hint": "Wenn die Adresse gültig ist, erhältst du einen Code per E-Mail (8 Buchstaben, Format XXXX-XXXX). Gib ihn ein, um die Adresse zu bestätigen.",
+		"passkey_hint": "Deine E-Mail ist bestätigt. Erstelle jetzt einen Passkey auf diesem Gerät; er ersetzt das Passwort.",
+		"create_passkey": "Passkey erstellen",
+		"passkey_name": "Passkey",
+		"passkey_cancelled": "Die Passkey-Erstellung wurde abgebrochen. Bitte erneut versuchen.",
+		"totp_hint": "Optional: Scanne den QR-Code mit einer Authenticator-App und gib den Code ein. Ohne App ist ein E-Mail-Code bei jeder Anmeldung dein zweiter Faktor.",
+		"skip_totp": "Überspringen – E-Mail-Codes nutzen",
+		"skip_totp_hint": "Du wirst abgemeldet und kannst dich mit Passwort und E-Mail-Code anmelden.",
+		"recovery_hint": "Mit diesen Codes meldest du dich an, falls du den zweiten Faktor verlierst. Jeder Code gilt nur einmal.",
+		"recovery_once": "Diese Codes werden nur einmal angezeigt. Bewahre sie sicher auf.",
+		"copy": "Kopieren",
+		"copied": "Kopiert",
+		"download": "Herunterladen",
+		"recovery_confirm": "Ich habe meine Recovery-Codes sicher gespeichert."
+	},
+	"verify_email": {
+		"title": "E-Mail bestätigen",
+		"checking": "Wird geprüft…",
+		"invalid": "Dieser Bestätigungslink ist ungültig oder abgelaufen."
+	},
+	"reauth": {
+		"title": "Bitte bestätigen",
+		"hint": "Das ist eine sicherheitskritische Aktion. Bitte bestätige deine Identität, um fortzufahren.",
+		"methods": "Bestätigungsmethode",
+		"mode_password": "Passwort",
+		"mode_code": "Code",
+		"mode_passkey": "Passkey",
+		"code_label": "Authenticator- oder Recovery-Code"
+	},
+	"passkeys": {
+		"section": "Passkeys",
+		"none": "Noch keine Passkeys registriert.",
+		"name": "Name",
+		"name_placeholder": "z. B. Laptop",
+		"created": "Erstellt",
+		"last_used": "Zuletzt benutzt",
+		"never": "nie",
+		"rename": "Umbenennen",
+		"delete": "Löschen",
+		"add": "Passkey hinzufügen",
+		"create": "Passkey erstellen",
+		"unsupported": "Dieser Browser unterstützt keine Passkeys.",
+		"last_hint": "Dein einziger Passkey kann nicht entfernt werden, solange das Konto kein Passwort hat. Lege zuerst ein Passwort fest oder füge einen weiteren Passkey hinzu.",
+		"added_ok": "Passkey hinzugefügt.",
+		"deleted_ok": "Passkey gelöscht.",
+		"error_failed": "Die Passkey-Aktion ist fehlgeschlagen. Bitte erneut versuchen.",
+		"confirm_delete": "Passkey „{name}“ wirklich löschen?"
+	},
+	"recovery": {
+		"section": "Recovery-Codes",
+		"status": "Ungenutzte Codes:",
+		"remaining": "{count} von {total}",
+		"regenerate": "Neue Codes erzeugen",
+		"confirm_regenerate": "Neue Recovery-Codes erzeugen? Die alten Codes werden sofort ungültig.",
+		"none": "Recovery-Codes entstehen, wenn du eine Authenticator-App oder einen Passkey einrichtest."
+	},
+	"security": {
+		"title": "Sicherheit",
+		"go_profile": "Profil bearbeiten"
+	},
+	"oidc": {
+		"sign_in_to": "Anmeldung bei {name}",
+		"error_title": "Etwas ist schiefgelaufen",
+		"error": {
+			"access_denied": "Kein Zugriff auf diese App.",
+			"invalid_client": "Diese App ist unbekannt oder nicht mehr verfügbar.",
+			"invalid_redirect_uri": "Die Rücksprungadresse dieser App ist nicht registriert. Du wurdest nicht weitergeleitet.",
+			"invalid_request": "Die Anfrage der App ist ungültig und konnte nicht verarbeitet werden.",
+			"unknown": "Ein unbekannter Fehler ist aufgetreten."
+		},
+		"back_home": "Zur Startseite",
+		"app_logo_alt": "Logo von {name}"
 	}
 }

@@ -1,0 +1,49 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: de\n"
+
+msgid "Chepri logo"
+msgstr "Chepri-Logo"
+
+msgid "Authorize"
+msgstr "Zugriff erlauben"
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "Sign in to %(name)s"
+msgstr "Anmelden bei %(name)s"
+
+msgid "%(name)s wants to access your BSApp - Chepri account."
+msgstr "%(name)s möchte auf dein BSApp-Chepri-Konto zugreifen."
+
+msgid "Sign out"
+msgstr "Abmelden"
+
+msgid "Do you also want to sign out of BSApp - Chepri?"
+msgstr "Möchtest du dich auch bei BSApp - Chepri abmelden?"
+
+msgid "Sign out of the app only"
+msgstr "Nur aus App abmelden"
+
+msgid "Also sign out of Chepri"
+msgstr "Auch aus Chepri abmelden"
+
+msgid "Error"
+msgstr "Fehler"
+
+msgid "Something went wrong"
+msgstr "Etwas ist schiefgelaufen"
+
+msgid "You do not have access to this app."
+msgstr "Kein Zugriff auf diese App."
+
+msgid "This app is unknown or no longer available."
+msgstr "Diese App ist unbekannt oder nicht mehr verfügbar."
+
+msgid "The return address of this app is not registered. You have not been redirected."
+msgstr "Die Rücksprungadresse dieser App ist nicht registriert. Du wurdest nicht weitergeleitet."
+
+msgid "The request of the app is invalid and could not be processed."
+msgstr "Die Anfrage der App ist ungültig und konnte nicht verarbeitet werden."

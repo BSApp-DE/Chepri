@@ -1,117 +1,124 @@
-# WebAppTemplate
+<p align="center"><img src="chepri-logo.svg" alt="Chepri" width="160" /></p>
 
-Ein modernes Full-Stack-Template für Web-Applikationen mit Django-Backend und SvelteKit-Frontend.
+# Chepri
 
-## Tech Stack
+Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen. Anwendungen binden sich per **OpenID Connect (OIDC)** an. Fachliche Details stehen in [fachlichkeit.md](fachlichkeit.md).
 
-### Backend
-- **Django 6.0.4** – Web-Framework
-- **Django Ninja 1.6.2** – REST-API-Framework (OpenAPI/Swagger integriert)
-- **Django Ninja JWT** – JWT-Authentifizierung
-- **Pydantic v2** – Datenvalidierung und Settings-Management
-- **SQLite** – Entwicklungsdatenbank (einfach austauschbar)
+**Leitprinzip: Sicherheit vor Funktion.** Protokolle werden nicht selbst implementiert, sondern über gepflegte Bibliotheken umgesetzt.
 
-### Frontend
-- **SvelteKit 2** – Full-Stack-Framework (Svelte 5 mit Runes-Mode)
-- **TypeScript 6** – Typsicherheit
-- **Vite 8** – Build-Tool und Dev-Server
+## Features
 
-### Code-Qualität
-- **ESLint** + **typescript-eslint** + **eslint-plugin-svelte** – Linting
-- **Prettier** + **prettier-plugin-svelte** – Code-Formatierung
+| Status | Feature |
+|---|---|
+| ✅ | Design-Grundlage: Hell/Dunkel/System-Theme (Bootstrap-Farbmodi, kein Flackern), Chepri-Logo/Favicons, Markenfarben in `frontend/src/lib/styles/chepri.css`, `AuthLayout`/`AppLayout` |
+| ✅ | Frontend-Auth-Client auf allauth headless (Session-Cookie + CSRF-Header, `src/lib/api/allauth.ts`, Session-basierter `AuthStore`, keine Tokens im Browser-Storage) |
+| ✅ | Authentifizierung über django-allauth (Session-Cookie + CSRF, kein JWT): Signup mit E-Mail-Code, Login, Passwort-Reset, TOTP, Passkeys (WebAuthn), Recovery-Codes, Pflicht-MFA (Fallback ohne TOTP/Passkey: E-Mail-Code nach dem Passwort); Benutzer-/Rollenverwaltung; Login-UI (Issue #7): Passkey-Button + Conditional UI, Passwort + TOTP/Recovery/E-Mail-Code, Passwort-Reset-Seiten, sicheres `?next=`; Registrierungs-Wizard (Issue #8) unter `/signup` mit Wahl Passkey/Passwort, E-Mail-Code, optionalem TOTP-Setup (QR) und einmaliger Recovery-Code-Anzeige, `/verify-email/[key]` |
+| ✅ | Profil & Sicherheit (Issue #9): `/account/profile` (Name, Anzeigename, Sprache, Avatar mit Zuschnitt (verschieben + zoomen, `AvatarCropper.svelte`)/Upload/Löschen, E-Mail ändern) und `/account/security` (Passkeys verwalten, TOTP, Recovery-Codes neu erzeugen, Passwort setzen/ändern) mit Reauth-Modal (Passwort/TOTP/Passkey); die letzte Login-Methode kann nicht entfernt werden (Backend-Middleware) |
+| ✅ | Security-Baseline: Argon2, CSP, HSTS u.a. Header, gehärtete Cookies, Django-Admin standardmäßig aus |
+| ✅ | Eigenes User-Modell: UUID-`sub`, Profilfelder (Anzeigename, Sprache), sicherer Avatar-Upload (WebP 256×256, ohne Metadaten) |
+| 🧩 | App-Verwaltungs-API (Clients, Gruppenbeschränkung, App-Rollen, App-Verantwortliche, Logo) |
+| 🪪 | OIDC-Provider (Authorization Code + PKCE S256, JWT-Access-Tokens, rotierende Refresh-Tokens, RP-Initiated Logout, Claims `profile`/`email`/`groups`/`roles`) |
+| 🔁 | OIDC-Übergabeseiten (Issue #12): Login-Weiterleitung mit App-Logo/-Name, Consent-, Logout-Bestätigungs- („Nur aus App“ / „Auch aus Chepri abmelden“) und Fehlerseite im Chepri-Design (hell/dunkel, DE/EN) |
+| 🛣️ | Roadmap: App-Portal, Audit-Log … |
 
----
+Roadmap und offene Tickets: [GitHub Issues](https://github.com/BSApp-DE/Chepri/issues).
+
+## Stack
+
+- **Backend:** Python 3.15, Django 6.1, Django Ninja 1.7 (< 1.8), django-allauth (headless, MFA), Argon2
+- **Frontend:** SvelteKit 3, Svelte 5 (Runes), TypeScript 6, Bootstrap 5 / Sveltestrap, svelte-i18n (DE/EN)
+- **Datenbank:** SQLite (Dev); PostgreSQL/MySQL für Produktion
 
 ## Projektstruktur
 
 ```
-WebAppTemplate/
-├── backend/                    # Django-Projekt
-│   ├── backend/                # Projektkonfiguration
-│   │   ├── settings.py         # Django-Settings
-│   │   ├── urls.py             # URL-Routing
-│   │   ├── asgi.py             # ASGI-Einstiegspunkt
-│   │   └── wsgi.py             # WSGI-Einstiegspunkt
-│   ├── manage.py               # Django-CLI
-│   ├── requirements.txt        # Python-Abhängigkeiten
-│   └── db.sqlite3              # SQLite-Datenbank (Dev)
-│
-└── frontend/                   # SvelteKit-Projekt
-    ├── src/
-    │   ├── routes/             # Seiten und Layouts
-    │   │   ├── +layout.svelte  # Root-Layout
-    │   │   └── +page.svelte    # Startseite
-    │   ├── lib/                # Wiederverwendbare Komponenten/Utilities
-    │   └── app.html            # HTML-Template
-    ├── static/                 # Statische Dateien
-    ├── package.json
-    ├── svelte.config.js
-    ├── vite.config.ts
-    └── tsconfig.json
+Chepri/
+├── backend/
+│   ├── backend/        # settings.py, urls.py, middleware.py (Permissions-Policy), tests.py
+│   ├── accounts/       # Profil-API, allauth-Adapter, Session-Auth
+│   ├── apps_registry/  # App-Verwaltung: Clients, Gruppenbeschränkung, App-Rollen, Owner, Logo
+│   ├── oidc/           # OIDC-Provider: Adapter (Claims), Client-Info-API, Template-Tags, CSS, Tests
+│   ├── locale/         # gettext-Kataloge (DE) für die Server-Seiten; `python locale/compile_mo.py` kompiliert .po → .mo (kein msgfmt nötig)
+│   ├── templates/idp/  # Chepri-Templates für Consent/Logout/Fehler (allauth-Overrides)
+│   ├── users/          # User-Modell (UUID-sub), Avatar
+│   └── user_management/# Benutzer & Gruppen
+├── frontend/           # SvelteKit-SPA (src/routes, src/lib)
+├── Dockerfile, docker-compose.yml, entrypoint.sh
+├── chepri-logo.svg
+└── fachlichkeit.md
 ```
 
----
-
-## Schnellstart
-
-### Voraussetzungen
-- Python 3.15+
-- Node.js 26+ (LTS)
-
-### Backend starten
+## Setup (Entwicklung)
 
 ```bash
+cp backend/.env.dev.example backend/.env     # DEBUG=True, Dev-Werte
+
 cd backend
-python -m venv .venv
-source .venv/bin/activate       # Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python manage.py migrate
-python manage.py runserver
+python manage.py runserver                   # http://localhost:8000 (API-Docs: /api/docs)
+
+cd ../frontend
+npm install
+npm run dev                                  # http://localhost:5173
 ```
 
-Backend läuft auf: http://localhost:8000
-API-Docs (Swagger): http://localhost:8000/api/docs
-
-### Frontend starten
+## Setup (Docker)
 
 ```bash
-cd frontend
-npm install
-npm run dev
+cp .env.example .env    # SECRET_KEY etc. setzen
+docker compose up --build
 ```
 
-Frontend läuft auf: http://localhost:5173
+Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `SECURE_SSL_REDIRECT=False` für lokale Tests ohne TLS; in Produktion hinter einem TLS-Proxy `SECURE_PROXY_SSL_HEADER` setzen.
 
----
+## Befehle
 
-## Verfügbare Skripte (Frontend)
+| Befehl | Zweck |
+|---|---|
+| `DEBUG=True python manage.py test backend` | Backend-Tests |
+| `python manage.py check --deploy` | Härtungs-Checks (mit `DEBUG=False` + Prod-Env) |
+| `npm run check` / `lint` / `format` / `build` / `test` | Frontend (`test` = Vitest, z.B. `safeNext()`) |
 
-| Befehl | Beschreibung |
-|--------|-------------|
-| `npm run dev` | Entwicklungsserver starten |
-| `npm run build` | Produktion-Build erstellen |
-| `npm run preview` | Produktion-Build lokal vorschauen |
-| `npm run check` | TypeScript- und Svelte-Typen prüfen |
-| `npm run lint` | Code auf Fehler und Formatierung prüfen |
-| `npm run format` | Code automatisch formatieren |
+## Umgebungsvariablen
 
----
+| Variable | Default | Beschreibung |
+|---|---|---|
+| `SECRET_KEY` | – | **Pflicht** bei `DEBUG=False`; fehlend/Platzhalter → Start schlägt fehl |
+| `DEBUG` | `False` | Nur lokal `True` |
+| `ALLOWED_HOSTS` | leer | Kommagetrennt, kein Wildcard-Default |
+| `CSRF_TRUSTED_ORIGINS` | leer | Kommagetrennt (inkl. Schema); keine IP-Wildcards – im LAN-Dev jede Origin (`http://10.0.1.4:5173`) auflisten |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Frontend-Origins |
+| `ALLOW_REGISTRATION` | `False` | Öffentliche Registrierung |
+| `ENABLE_DJANGO_ADMIN` | `False` | Mountet `/django-admin/` (sonst 404) |
+| `SECURE_SSL_REDIRECT` | `True` | Nur bei `DEBUG=False`; hinter TLS-Proxy ggf. `False` |
+| `SECURE_PROXY_SSL_HEADER` | leer | z.B. `HTTP_X_FORWARDED_PROTO,https` (nur hinter vertrauenswürdigem Proxy) |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | siehe `.env.example` | SMTP |
+| `MEDIA_ROOT` | `backend/media` | Speicherort der Avatare (außerhalb des Static-Roots; in Docker als Volume mounten) |
+| `DEFAULT_FROM_EMAIL` | `noreply@chepri.local` | Absender |
+| `CHEPRI_ISSUER` | leer (DEV) | **Pflicht** bei `DEBUG=False`: öffentliche `https://`-URL des OIDC-Issuers |
+| `OIDC_PRIVATE_KEYS_FILE` / `OIDC_PRIVATE_KEY` | – | **Pflicht** bei `DEBUG=False`: Signing-Key(s) (RSA, RS256) als JSON-Datei bzw. einzelnes PEM; nie committen |
+| `WEBAUTHN_RP_ID` | `localhost` | WebAuthn Relying-Party-ID (Domain, unter der Passkeys gelten) |
 
-## Sicherheitshinweise für die Produktion
+## OIDC-Provider
 
-- `SECRET_KEY` in `settings.py` durch eine Umgebungsvariable ersetzen
-- `DEBUG = False` setzen
-- `ALLOWED_HOSTS` konfigurieren
-- SQLite durch PostgreSQL/MySQL ersetzen
-- CORS für das Frontend konfigurieren
+Technische Details, Key-Erzeugung und Key-Rotation: Abschnitt „OpenID Connect Provider“ in [CLAUDE.md](CLAUDE.md). Discovery: `<CHEPRI_ISSUER>/.well-known/openid-configuration`. Clients (Apps) werden über die App-Verwaltungs-API (`/api/apps`, Swagger: `/api/docs`) oder im Django-Admin (`ENABLE_DJANGO_ADMIN=True`) angelegt – Chepri-Admins (Gruppe `Chepri-Admins`) verwalten alle Apps, App-Verantwortliche nur ihre eigenen (Redirect-URIs, Secret-Rotation, Gruppenbeschränkung, App-Rollen, Logo); PKCE (S256) ist für alle Clients Pflicht.
 
----
+**Übergabeseiten (Issue #12):** Consent, Logout-Bestätigung und Fehler sind server-gerenderte Django-Templates (`backend/templates/idp/oidc/`, Styles `oidc/static/oidc/idp.css`, Sprache per `Accept-Language`). Die Login-Seiten der SPA zeigen über `GET /api/oidc/client-info` (öffentlich, nur bei exakt registrierter `redirect_uri`) App-Logo und -Name. Fehlerseiten zeigen nur feste, übersetzte Texte – nie Query-Parameter – und leiten nie auf nicht registrierte URIs weiter. `prompt=login` beendet die Chepri-Session und führt zum vollständigen Neu-Login; `max_age` wird von allauth nicht ausgewertet.
 
-## Nächste Schritte
+## Sicherheitshinweise
 
-1. Django-App erstellen: `python manage.py startapp myapp`
-2. API-Endpunkte mit Django Ninja definieren
-3. JWT-Authentifizierung aktivieren
-4. SvelteKit-Routen und API-Client implementieren
-5. CORS-Konfiguration hinzufügen (`django-cors-headers`)
-6. Docker-Setup für Deployment erstellen
+- Passwörter: Argon2 (PBKDF2 nur zum Verifizieren/Upgrade beim Login), Mindestlänge 12.
+- Cookies: `chepri_session` (HttpOnly, SameSite=Lax), `chepri_csrftoken` (JS-lesbar für die SPA); in Produktion `Secure`.
+- Header in Produktion: CSP (ohne `unsafe-inline`; Inline-Script des SPA per Hash), HSTS, `nosniff`, Referrer-Policy, `X-Frame-Options: DENY`, COOP `same-origin`, Permissions-Policy (WebAuthn bleibt erlaubt).
+- Auth: Session-Cookie + CSRF, keine Tokens im Browser; MFA Pflicht (TOTP/Passkey, sonst E-Mail-Code; Code-Login allein gesperrt); Rate-Limits (login 10/min/IP, fehlgeschlagene Logins 5/5 min, signup 20/min/IP, Passwort-Reset 5/min/Key u.a.) – in Produktion geteilten Cache nutzen; Account-Enumeration unterbunden; Details in `CLAUDE.md`.
+- Django-Admin ist standardmäßig deaktiviert.
+- App-Verwaltung: jeder Endpoint mit Objekt-Check (Admin/Owner, sonst 404), Secret nur einmal sichtbar, exakte https-Redirect-URIs, Logos über die Avatar-Pipeline (max. 1 MB).
+- Avatare: max. 2 MB, Typ per Inhalt geprüft (nur JPEG/PNG/WebP), Re-Encode zu WebP ohne Metadaten, zufällige Dateinamen, Auslieferung nur per API-View mit `nosniff`.
+- `check --deploy` besteht; `security.W021` (HSTS-Preload) ist bewusst silenced, weil Preload praktisch irreversibel ist.
+- **Dieses README wird von jedem Ticket aktualisiert.**
+
+## Lizenz
+
+Siehe [LICENSE](LICENSE).

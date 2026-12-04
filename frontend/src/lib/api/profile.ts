@@ -2,19 +2,18 @@ import { apiClient } from './client';
 import type { User } from './auth';
 
 export interface UpdateProfileData {
-	email?: string;
-}
-
-export interface ChangePasswordData {
-	current_password: string;
-	new_password: string;
-	new_password_confirm: string;
+	display_name?: string;
+	first_name?: string;
+	last_name?: string;
+	locale?: 'de' | 'en';
 }
 
 export const profileApi = {
-	update: (token: string, data: UpdateProfileData) =>
-		apiClient.patch<User>('/auth/profile', data, token),
-
-	changePassword: (token: string, data: ChangePasswordData) =>
-		apiClient.post<{ detail: string }>('/auth/change-password', data, token)
+	update: (data: UpdateProfileData) => apiClient.patch<User>('/me/profile', data),
+	uploadAvatar: (file: File) => {
+		const form = new FormData();
+		form.append('file', file);
+		return apiClient.upload<{ avatar_url: string | null }>('/me/avatar', form);
+	},
+	deleteAvatar: () => apiClient.delete<{ avatar_url: string | null }>('/me/avatar')
 };

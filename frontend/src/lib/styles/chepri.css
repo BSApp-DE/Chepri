@@ -1,0 +1,83 @@
+/* Chepri design foundation — the one place for brand colors, radius and accent. */
+:root {
+	--chepri-blue: #4c7ef3;
+	--chepri-red: #e8483a;
+	--chepri-gold: #f2bb3a;
+	--chepri-anthracite: #2b2b2e;
+	/* Darker blue shade: white text on it reaches WCAG AA (>= 4.5:1) */
+	--chepri-blue-strong: #3560d0;
+	--chepri-radius: 0.75rem;
+	--chepri-accent: var(--chepri-gold);
+
+	--bs-primary: var(--chepri-blue);
+	--bs-primary-rgb: 76, 126, 243;
+	--bs-link-color: var(--chepri-blue-strong);
+	--bs-link-color-rgb: 53, 96, 208;
+	--bs-link-hover-color: #2a4ca6;
+	--bs-link-hover-color-rgb: 42, 76, 166;
+	--bs-focus-ring-color: rgba(76, 126, 243, 0.35);
+	--bs-border-radius-lg: var(--chepri-radius);
+}
+
+[data-bs-theme='dark'] {
+	--bs-link-color: #7ea3f7;
+	--bs-link-color-rgb: 126, 163, 247;
+	--bs-link-hover-color: #a3bdfa;
+	--bs-link-hover-color-rgb: 163, 189, 250;
+	--bs-body-bg: #1b1b1e;
+	--bs-body-bg-rgb: 27, 27, 30;
+	--bs-tertiary-bg: #26262a;
+	--bs-tertiary-bg-rgb: 38, 38, 42;
+}
+
+.btn-primary {
+	--bs-btn-bg: var(--chepri-blue-strong);
+	--bs-btn-border-color: var(--chepri-blue-strong);
+	--bs-btn-hover-bg: #2a4ca6;
+	--bs-btn-hover-border-color: #2a4ca6;
+	--bs-btn-active-bg: #264391;
+	--bs-btn-active-border-color: #264391;
+	--bs-btn-disabled-bg: var(--chepri-blue-strong);
+	--bs-btn-disabled-border-color: var(--chepri-blue-strong);
+	--bs-btn-focus-shadow-rgb: 76, 126, 243;
+}
+
+.btn-outline-primary {
+	--bs-btn-color: var(--bs-link-color);
+	--bs-btn-border-color: var(--bs-link-color);
+	--bs-btn-hover-bg: var(--chepri-blue-strong);
+	--bs-btn-hover-border-color: var(--chepri-blue-strong);
+}
+
+.card {
+	--bs-card-border-radius: var(--chepri-radius);
+}
+
+/* The anthracite logo core would vanish on dark backgrounds: add a subtle light ring. */
+[data-bs-theme='dark'] .chepri-logo {
+	border-radius: 50%;
+	background: rgba(255, 255, 255, 0.92);
+	box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18);
+}
+
+/* Logo mark as page watermark; cards/modules sit in front of it. */
+body {
+	background-color: var(--bs-tertiary-bg);
+}
+
+.chepri-bg-logo {
+	position: fixed;
+	top: 50%;
+	left: 50%;
+	width: min(80vw, 640px);
+	height: auto;
+	transform: translate(-50%, -50%);
+	opacity: 0.1;
+	pointer-events: none;
+	user-select: none;
+	z-index: -1;
+}
+
+[data-bs-theme='dark'] .chepri-bg-logo {
+	opacity: 0.14;
+}

@@ -1,15 +1,29 @@
 services:
-  app:
+  chepri:
     build: .
+    image: chepri
     ports:
       - "8000:8000"
     environment:
-      SECRET_KEY: change-me-in-production
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set}
       DEBUG: "False"
-      ALLOWED_HOSTS: localhost,127.0.0.1
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+      ENABLE_DJANGO_ADMIN: "False"
+      # lokal ohne TLS; hinter TLS-Proxy auf "True" lassen/entfernen
+      SECURE_SSL_REDIRECT: "False"
       ALLOW_REGISTRATION: "False"
+      CHEPRI_ISSUER: ${CHEPRI_ISSUER:?CHEPRI_ISSUER must be set (https URL)}
+      OIDC_PRIVATE_KEYS_FILE: /run/secrets/oidc_keys
+    secrets:
+      - oidc_keys
     volumes:
       - db_data:/app/db.sqlite3
+      - media_data:/app/media
+
+secrets:
+  oidc_keys:
+    file: ${OIDC_KEYS_FILE:?OIDC_KEYS_FILE must point to the signing key JSON}
 
 volumes:
   db_data:
+  media_data:

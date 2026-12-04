@@ -1,4 +1,3 @@
-from datetime import timedelta
 from pathlib import Path
 import os
 
@@ -13,7 +12,17 @@ import warnings
 
 DEBUG = os.getenv('DEBUG', 'False') == 'True'
 
+_INSECURE_SECRET_PLACEHOLDERS = {
+    'change-me-in-production',
+    'changeme',
+    'change-me',
+    'your-secret-key-here',
+    'django-insecure-dev-only-never-use-in-production',
+}
+
 _secret_key = os.getenv('SECRET_KEY')
+if not DEBUG and _secret_key in _INSECURE_SECRET_PLACEHOLDERS:
+    raise ImproperlyConfigured('SECRET_KEY is a known placeholder — set a unique random value')
 if not _secret_key:
     if DEBUG:
         warnings.warn(
@@ -26,7 +35,14 @@ if not _secret_key:
 SECRET_KEY = _secret_key
 ALLOW_REGISTRATION = os.getenv('ALLOW_REGISTRATION', 'False') == 'True'
 
-ALLOWED_HOSTS = [h for h in os.getenv('ALLOWED_HOSTS', '').split(',') if h]
+# Django-Admin ist standardmäßig deaktiviert (urls.py mountet /django-admin/ nur bei True)
+ENABLE_DJANGO_ADMIN = os.getenv('ENABLE_DJANGO_ADMIN', 'False') == 'True'
+
+# Strikt aus der Env, keine Wildcard-Defaults
+ALLOWED_HOSTS = [h.strip() for h in os.getenv('ALLOWED_HOSTS', '').split(',') if h.strip()]
+CSRF_TRUSTED_ORIGINS = [
+    o.strip() for o in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()
+]
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -37,20 +53,36 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'corsheaders',
     'ninja_extra',
-    'ninja_jwt',
-    'ninja_jwt.token_blacklist',
+    'allauth',
+    'allauth.account',
+    'allauth.mfa',
+    'allauth.usersessions',
+    'allauth.headless',
+    'allauth.idp.oidc',
+    'users',
+    'apps_registry',
+    'oidc',
     'accounts',
 ]
 
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'django.middleware.csp.ContentSecurityPolicyMiddleware',
+    'backend.middleware.PermissionsPolicyMiddleware',
+    'backend.middleware.AvatarUploadLimitMiddleware',
+    'backend.middleware.BlockStandaloneCodeLoginMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'django.middleware.locale.LocaleMiddleware',  # DE/EN for server-rendered OIDC pages (Issue #12)
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'allauth.account.middleware.AccountMiddleware',
+    'allauth.usersessions.middleware.UserSessionsMiddleware',
+    'backend.middleware.LastLoginMethodMiddleware',
+    'backend.middleware.OIDCAuthorizeHardeningMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
@@ -59,7 +91,7 @@ ROOT_URLCONF = 'backend.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -80,9 +112,18 @@ DATABASES = {
     }
 }
 
+# Argon2 first; PBKDF2 stays only so existing hashes verify and are upgraded on login
+PASSWORD_HASHERS = [
+    'django.contrib.auth.hashers.Argon2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2PasswordHasher',
+]
+
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
-    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+    {
+        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {'min_length': 12},
+    },
     {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
@@ -98,14 +139,13 @@ else:
     EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
     EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 
-DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@webapp.local')
-
-MFA_CHALLENGE_EXPIRY_MINUTES = 5
-MFA_APP_NAME = os.getenv('MFA_APP_NAME', 'WebApp')
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@chepri.local')
 
 LANGUAGE_CODE = 'de-de'
 TIME_ZONE = 'Europe/Berlin'
-USE_I18N = False
+USE_I18N = True
+LANGUAGES = [('de', 'Deutsch'), ('en', 'English')]
+LOCALE_PATHS = [BASE_DIR / 'locale']
 USE_TZ = True
 
 STATIC_URL = '/static/'
@@ -115,6 +155,14 @@ FRONTEND_BUILD_DIR = Path(os.getenv('FRONTEND_BUILD_DIR', str(BASE_DIR.parent / 
 WHITENOISE_ROOT = str(FRONTEND_BUILD_DIR)
 WHITENOISE_INDEX_FILE = True
 
+AUTH_USER_MODEL = 'users.User'
+
+# User uploads (avatars): outside STATIC_ROOT and the whitenoise root, served only via the API view
+MEDIA_ROOT = Path(os.getenv('MEDIA_ROOT', str(BASE_DIR / 'media')))
+MEDIA_URL = None
+FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
+DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
+
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # CORS
@@ -122,11 +170,175 @@ CORS_ALLOWED_ORIGINS = [
     o for o in os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost:5173').split(',') if o
 ]
 
-# JWT
-NINJA_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
-    'ROTATE_REFRESH_TOKENS': True,
-    'BLACKLIST_AFTER_ROTATION': True,
-    'UPDATE_LAST_LOGIN': True,
+# ── Authentication (django-allauth, headless browser client, session cookie + CSRF) ──
+AUTHENTICATION_BACKENDS = [
+    'django.contrib.auth.backends.ModelBackend',
+    'allauth.account.auth_backends.AuthenticationBackend',
+]
+ACCOUNT_ADAPTER = 'accounts.adapters.AccountAdapter'
+MFA_ADAPTER = 'accounts.adapters.MFAAdapter'
+ACCOUNT_LOGIN_METHODS = {'email'}
+ACCOUNT_SIGNUP_FIELDS = ['email*', 'password1*']
+ACCOUNT_EMAIL_VERIFICATION = 'mandatory'
+ACCOUNT_EMAIL_VERIFICATION_BY_CODE_ENABLED = True
+ACCOUNT_PREVENT_ENUMERATION = True
+ACCOUNT_REAUTHENTICATION_REQUIRED = True
+ACCOUNT_USER_MODEL_USERNAME_FIELD = 'username'
+# E-mail code = mandatory 2nd factor for users without TOTP/WebAuthn (AccountAdapter decides per
+# user). Standalone/passwordless code login and code reauth are blocked in middleware.
+ACCOUNT_LOGIN_BY_CODE_ENABLED = True
+ACCOUNT_LOGIN_BY_CODE_REQUIRED = True
+ACCOUNT_LOGIN_BY_CODE_TIMEOUT = 180  # seconds (max 300)
+ACCOUNT_LOGIN_BY_CODE_MAX_ATTEMPTS = 3
+ACCOUNT_LOGIN_BY_CODE_TRUST_ENABLED = False
+# Rate limits (allauth defaults, documented in README; stricter than default for login/signup)
+ACCOUNT_RATE_LIMITS = {
+    'login': '10/m/ip',
+    'login_failed': '5/5m/ip,5/5m/key',
+    'signup': '20/m/ip',
+    'reset_password': '20/m/ip,5/m/key',
+    'reset_password_from_key': '20/m/ip',
+    'confirm_email': '1/3m/key',
+    'change_password': '5/m/user',
+    'manage_email': '10/m/user',
+    'reauthenticate': '10/5m/user',
 }
+HEADLESS_ONLY = True
+HEADLESS_CLIENTS = ('browser',)  # no 'app' client -> no session/auth tokens ever reach JS
+HEADLESS_FRONTEND_URLS = {
+    'account_confirm_email': '/verify-email/{key}',
+    'account_reset_password': '/reset-password',
+    'account_reset_password_from_key': '/reset-password/{key}',
+    'account_signup': '/signup',
+    'socialaccount_login_error': '/login',
+}
+MFA_SUPPORTED_TYPES = ['totp', 'webauthn', 'recovery_codes']
+MFA_PASSKEY_LOGIN_ENABLED = True
+MFA_PASSKEY_SIGNUP_ENABLED = True
+MFA_TOTP_ISSUER = 'Chepri'
+MFA_RECOVERY_CODES_SHOW_ONCE = True
+MFA_TRUST_ENABLED = False
+MFA_WEBAUTHN_USER_VERIFICATION = 'required'
+MFA_WEBAUTHN_ALLOW_INSECURE_ORIGIN = DEBUG
+USERSESSIONS_TRACK_ACTIVITY = True
+SESSION_COOKIE_AGE = 12 * 60 * 60
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+WEBAUTHN_RP_ID = os.getenv('WEBAUTHN_RP_ID', 'localhost')
+
+# ── OpenID Connect Provider (allauth.idp.oidc, Issue #10) ─────────────────────
+# Issuer: https URL without trailing slash (env CHEPRI_ISSUER). Empty in DEV -> derived from request.
+CHEPRI_ISSUER = os.getenv('CHEPRI_ISSUER', '').strip().rstrip('/')
+if not DEBUG and not CHEPRI_ISSUER.startswith('https://'):
+    raise ImproperlyConfigured('CHEPRI_ISSUER must be the public https URL when DEBUG=False')
+LOGIN_URL = '/login'  # authorize endpoint sends anonymous users to the SPA: /login?next=<authorize-url>
+
+
+def _load_oidc_private_keys():
+    """Signing keys (RS256) from a secret file or env — never committed.
+
+    OIDC_PRIVATE_KEYS_FILE: JSON list of {"pem", "issued_at", "not_before", "expires_at"}
+    (rotation: add a newer key, keep the old one until its expires_at; see README).
+    OIDC_PRIVATE_KEY: single PEM ("\\n" allowed as newline). DEV: auto-generated key file.
+    """
+    import json
+
+    keys_file = os.getenv('OIDC_PRIVATE_KEYS_FILE')
+    if keys_file:
+        with open(keys_file, encoding='utf-8') as fh:
+            keys = json.load(fh)
+        if not isinstance(keys, list) or not keys:
+            raise ImproperlyConfigured('OIDC_PRIVATE_KEYS_FILE must contain a non-empty JSON list')
+        return keys
+    pem = os.getenv('OIDC_PRIVATE_KEY', '').replace('\\n', '\n').strip()
+    if pem:
+        return [{'pem': pem}]
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            'OIDC_PRIVATE_KEYS_FILE or OIDC_PRIVATE_KEY is required when DEBUG=False'
+        )
+    dev_key = BASE_DIR / '.oidc-dev-key.pem'  # git-ignored, DEV only
+    if not dev_key.exists():
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+
+        private = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+        dev_key.write_bytes(
+            private.private_bytes(
+                serialization.Encoding.PEM,
+                serialization.PrivateFormat.PKCS8,
+                serialization.NoEncryption(),
+            )
+        )
+        dev_key.chmod(0o600)
+    return [{'pem': dev_key.read_text()}]
+
+
+IDP_OIDC_ADAPTER = 'oidc.adapter.ChepriOIDCAdapter'
+IDP_OIDC_PRIVATE_KEYS = _load_oidc_private_keys()
+IDP_OIDC_ACCESS_TOKEN_FORMAT = 'jwt'
+IDP_OIDC_ACCESS_TOKEN_EXPIRES_IN = 900
+IDP_OIDC_ID_TOKEN_EXPIRES_IN = 300
+IDP_OIDC_AUTHORIZATION_CODE_EXPIRES_IN = 60
+IDP_OIDC_ROTATE_REFRESH_TOKEN = True
+IDP_OIDC_REFRESH_TOKEN_EXPIRES_IN = 30 * 24 * 60 * 60
+IDP_OIDC_SCOPE_CHOICES = [
+    ('openid', 'OpenID'),
+    ('profile', 'Profile'),
+    ('email', 'E-mail'),
+    ('groups', 'Groups'),
+    ('roles', 'Roles'),
+    ('offline_access', 'Offline access'),
+]
+IDP_OIDC_INTROSPECTION_ENABLED = True
+# Confidential clients only: no 'none' auth method on introspection, no cross-client introspection
+IDP_OIDC_INTROSPECTION_AUTH_METHODS = ['client_secret_basic', 'client_secret_post']
+IDP_OIDC_INTROSPECTION_CROSS_CLIENT_ALLOWED = False
+IDP_OIDC_DCR_ENABLED = False
+IDP_OIDC_CIMD_ENABLED = False
+
+# ── Security baseline ─────────────────────────────────────────────────────────
+SESSION_COOKIE_NAME = 'chepri_session'
+SESSION_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_NAME = 'chepri_csrftoken'
+CSRF_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_HTTPONLY = False  # must stay readable by JS for the SPA's CSRF header
+
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+X_FRAME_OPTIONS = 'DENY'
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
+
+if not DEBUG:
+    # Set SECURE_SSL_REDIRECT=False behind a TLS-terminating proxy that already redirects.
+    SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', 'True') == 'True'
+    # e.g. SECURE_PROXY_SSL_HEADER=HTTP_X_FORWARDED_PROTO,https (only behind a trusted proxy!)
+    _proxy_header = os.getenv('SECURE_PROXY_SSL_HEADER', '')
+    if _proxy_header:
+        _name, _, _value = _proxy_header.partition(',')
+        SECURE_PROXY_SSL_HEADER = (_name.strip(), _value.strip() or 'https')
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    # No preload: opting into the browser preload list is a deliberate, hard-to-revert decision.
+    SECURE_HSTS_PRELOAD = False
+
+# Content-Security-Policy (Django built-in). Header is set for all responses incl. the SPA index.
+# NOTE: form-action must later allow redirects to registered OIDC redirect URIs.
+# 'unsafe-inline' is NOT allowed; the SvelteKit bootstrap script is allowed via hash (see vite.config.ts).
+from django.utils.csp import CSP  # noqa: E402
+
+SECURE_CSP = {
+    'default-src': [CSP.SELF],
+    'img-src': [CSP.SELF, 'data:'],
+    'script-src': [CSP.SELF],
+    'style-src': [CSP.SELF],
+    'object-src': [CSP.NONE],
+    'base-uri': [CSP.NONE],
+    'frame-ancestors': [CSP.NONE],
+    'form-action': [CSP.SELF],
+}
+
+# check --deploy: W021 (HSTS preload) is silenced on purpose — joining the browser preload list
+# is practically irreversible and must be a conscious per-domain decision, not a default.
+SILENCED_SYSTEM_CHECKS = ['security.W021']

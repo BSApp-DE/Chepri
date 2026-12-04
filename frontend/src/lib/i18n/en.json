@@ -4,19 +4,21 @@
 		"login": "Login",
 		"register": "Register",
 		"profile": "Profile",
-		"admin": "Administration"
+		"admin": "Administration",
+		"portal": "Portal",
+		"security": "Profile & Security",
+		"toggle": "Toggle navigation",
+		"security_page": "Security"
 	},
 	"home": {
 		"welcome_user": "Welcome, {username}!",
 		"logged_in": "You are logged in.",
-		"welcome": "Welcome to WebApp",
+		"welcome": "Welcome to BSApp - Chepri",
 		"login_hint_1": "Please",
 		"login_hint_2": "to continue."
 	},
 	"login": {
 		"title": "Login",
-		"username": "Username",
-		"username_placeholder": "your_username",
 		"password": "Password",
 		"password_placeholder": "••••••••",
 		"error_invalid": "Invalid credentials",
@@ -24,12 +26,16 @@
 		"error_unexpected": "An unexpected error occurred.",
 		"loading": "Logging in…",
 		"submit": "Login",
-		"no_account": "No account yet?"
+		"no_account": "No account yet?",
+		"passkey": "Sign in with passkey",
+		"passkey_failed": "Passkey sign-in failed.",
+		"or": "or",
+		"forgot_password": "Forgot password?",
+		"registered": "Account created. Sign in with your password; we will send you an email code.",
+		"email": "Email"
 	},
 	"register": {
 		"title": "Register",
-		"username": "Username",
-		"username_placeholder": "your_username",
 		"email": "Email",
 		"email_placeholder": "you@example.com",
 		"password": "Password",
@@ -40,7 +46,6 @@
 		"error_unexpected": "An unexpected error occurred.",
 		"loading": "Creating account…",
 		"submit": "Register",
-		"success": "Account created! Redirecting to login…",
 		"have_account": "Already have an account?"
 	},
 	"profile": {
@@ -62,18 +67,61 @@
 		"password_changed": "Password changed successfully.",
 		"error_wrong_password": "Current password is incorrect.",
 		"error_failed": "An error occurred. Please try again.",
-		"mfa_active": "Active method"
+		"mfa_active": "Active method",
+		"email_added": "Verification email sent. The address becomes active once confirmed.",
+		"go_security": "Security settings",
+		"section_avatar": "Profile picture",
+		"avatar_alt": "Profile picture",
+		"avatar_choose": "Choose image",
+		"avatar_hint": "JPEG, PNG or WebP, max. 2 MB after cropping. Choose the visible area in the next step.",
+		"avatar_warning": "This file type is not supported. The server makes the final decision.",
+		"avatar_upload": "Upload",
+		"avatar_delete": "Remove picture",
+		"avatar_confirm_delete": "Really remove your profile picture?",
+		"first_name": "First name",
+		"last_name": "Last name",
+		"display_name": "Display name",
+		"language": "Language",
+		"language_de": "Deutsch",
+		"language_en": "English",
+		"info_saved": "Profile saved.",
+		"section_email": "Email address",
+		"email_current": "Current address",
+		"email_new": "New email address",
+		"email_hint": "The new address must be verified with a code before it becomes active. A notice is sent to your current address.",
+		"email_change": "Change email",
+		"section_set_password": "Set a password",
+		"set_password_hint": "You signed up without a password. You can add one as an additional way to sign in.",
+		"crop_hint": "Drag the image to position it and use the slider or mouse wheel to zoom. The circle shows the visible area.",
+		"crop_zoom": "Zoom",
+		"crop_apply": "Crop & upload",
+		"crop_error": "This image could not be processed.",
+		"crop_canvas_label": "Image crop area: drag or use the arrow keys to move the image"
 	},
 	"mfa": {
 		"step_title": "Two-Factor Authentication",
-		"email_hint": "We have sent a 6-digit code to your email address.",
-		"totp_hint": "Enter the code from your authenticator app.",
+		"email_hint": "We have sent a code by email: 8 letters in the format XXXX-XXXX. Enter it here.",
+		"totp_hint": "Enter the 6-digit code from your authenticator app.",
 		"pin_label": "Code",
 		"pin_placeholder": "000000",
 		"submit": "Confirm",
 		"back": "← Back to login",
 		"error_invalid": "Invalid or expired code.",
-		"error_unexpected": "An error occurred. Please try again."
+		"error_unexpected": "An error occurred. Please try again.",
+		"verify_email_hint": "We have sent a code by email (8 letters, format XXXX-XXXX). Enter it to verify your address.",
+		"mfa_hint": "Enter the code from your authenticator app or a recovery code.",
+		"reauth_hint": "Please sign in again to continue.",
+		"use_passkey": "Use passkey / security key",
+		"use_recovery": "Use a recovery code",
+		"use_totp": "Use authenticator app code",
+		"recovery_hint": "Enter one of your recovery codes (8 digits). Each code can only be used once.",
+		"recovery_label": "Recovery code (8 digits)",
+		"recovery_placeholder": "xxxx-xxxx",
+		"resend": "Resend code",
+		"resend_in": "Resend in {seconds} s",
+		"resent": "A new code has been sent.",
+		"email_code_label": "Email code (8 letters)",
+		"totp_label": "Authenticator code (6 digits)"
 	},
 	"totp": {
 		"section": "Two-Factor Authentication",
@@ -91,7 +139,9 @@
 		"disabled_ok": "TOTP disabled. You will receive codes by email again.",
 		"error_invalid": "Invalid code. Please try again.",
 		"error_failed": "An error occurred.",
-		"confirm_disable": "Really disable TOTP? You will receive codes by email afterwards."
+		"confirm_disable": "Really disable TOTP? You will receive codes by email afterwards.",
+		"recovery_title": "Recovery codes",
+		"recovery_hint": "Store these codes safely. They are shown only once."
 	},
 	"admin": {
 		"title": "Administration",
@@ -125,14 +175,131 @@
 		"error_load": "Failed to load data.",
 		"error_save": "Failed to save changes.",
 		"error_create": "Failed to create.",
-		"error_delete": "Failed to delete.",
-		"mfa_section": "Two-Factor Authentication",
-		"mfa_method_totp": "Authenticator app (TOTP)",
-		"mfa_method_email": "Email code",
-		"reset_totp": "Reset TOTP",
-		"resetting_totp": "Resetting…",
-		"reset_totp_confirm": "Really reset TOTP for \"{name}\"? The user will need to sign in via email code going forward.",
-		"reset_totp_ok": "TOTP has been reset. The user will receive codes by email from now on.",
-		"error_reset_totp": "Failed to reset TOTP."
+		"error_delete": "Failed to delete."
+	},
+	"auth_error": {
+		"invalid": "Invalid input.",
+		"required": "This field is required.",
+		"credentials": "Invalid credentials.",
+		"rate_limit": "Too many attempts. Please try again later.",
+		"code": "Invalid or expired code.",
+		"key": "The link or code is invalid or expired.",
+		"wrong_password": "Current password is incorrect.",
+		"password_weak": "The password is too weak (min. 12 characters, not too common).",
+		"email_taken": "This email address is already in use.",
+		"signup_closed": "Registration is disabled.",
+		"unexpected": "An unexpected error occurred.",
+		"last_method": "The last login method cannot be removed. Add a password or another passkey first."
+	},
+	"theme": {
+		"label": "Color theme",
+		"light": "Light",
+		"dark": "Dark",
+		"system": "System"
+	},
+	"brand": {
+		"logo_alt": "Chepri logo",
+		"mark_alt": "Chepri"
+	},
+	"reset": {
+		"title": "Reset password",
+		"hint": "Enter your email address. If an account exists, we will send you a reset link.",
+		"submit": "Request link",
+		"sent": "If an account with this address exists, a reset link has been sent.",
+		"back_to_login": "Back to login",
+		"new_title": "Set a new password",
+		"new_password": "New password",
+		"save": "Save password",
+		"done": "Password changed. You can now sign in – the second factor is still required.",
+		"request_new": "Request a new link"
+	},
+	"code": {
+		"box_label": "Character {index} of {total}"
+	},
+	"signup": {
+		"step_code": "Verify your email",
+		"step_passkey": "Create your passkey",
+		"step_totp": "Set up authenticator app",
+		"step_recovery": "Save your recovery codes",
+		"choose_hint": "Choose how you want to sign in. Every option protects your account with a second factor.",
+		"with_passkey": "Register with passkey",
+		"recommended": "Recommended – fastest and most secure",
+		"passkey_unsupported": "Passkeys are not supported by this browser.",
+		"with_password": "Register with password",
+		"password_hint": "At least {min} characters. Avoid common or personal words.",
+		"continue": "Continue",
+		"back": "← Back",
+		"code_hint": "If the address is valid, you will receive a code by email (8 letters, format XXXX-XXXX). Enter it to verify your address.",
+		"passkey_hint": "Your email is verified. Now create a passkey on this device; it replaces the password.",
+		"create_passkey": "Create passkey",
+		"passkey_name": "Passkey",
+		"passkey_cancelled": "Passkey creation was cancelled. Please try again.",
+		"totp_hint": "Optional: scan the QR code with an authenticator app and enter the code. Without it, an email code is your second factor at every sign-in.",
+		"skip_totp": "Skip – use email codes",
+		"skip_totp_hint": "You will be signed out and can sign in with your password and an email code.",
+		"recovery_hint": "Use these codes to sign in if you lose access to your second factor. Each code works once.",
+		"recovery_once": "These codes are shown only once. Store them somewhere safe.",
+		"copy": "Copy",
+		"copied": "Copied",
+		"download": "Download",
+		"recovery_confirm": "I have stored my recovery codes safely."
+	},
+	"verify_email": {
+		"title": "Verify email",
+		"checking": "Verifying…",
+		"invalid": "This verification link is invalid or has expired."
+	},
+	"reauth": {
+		"title": "Confirm it is you",
+		"hint": "This is a sensitive action. Please confirm your identity to continue.",
+		"methods": "Confirmation method",
+		"mode_password": "Password",
+		"mode_code": "Code",
+		"mode_passkey": "Passkey",
+		"code_label": "Authenticator or recovery code"
+	},
+	"passkeys": {
+		"section": "Passkeys",
+		"none": "No passkeys registered yet.",
+		"name": "Name",
+		"name_placeholder": "e.g. Laptop",
+		"created": "Created",
+		"last_used": "Last used",
+		"never": "never",
+		"rename": "Rename",
+		"delete": "Delete",
+		"add": "Add passkey",
+		"create": "Create passkey",
+		"unsupported": "This browser does not support passkeys.",
+		"last_hint": "Your only passkey cannot be removed while the account has no password. Set a password or add another passkey first.",
+		"added_ok": "Passkey added.",
+		"deleted_ok": "Passkey deleted.",
+		"error_failed": "The passkey action failed. Please try again.",
+		"confirm_delete": "Really delete passkey \"{name}\"?"
+	},
+	"recovery": {
+		"section": "Recovery codes",
+		"status": "Unused codes:",
+		"remaining": "{count} of {total}",
+		"regenerate": "Generate new codes",
+		"confirm_regenerate": "Generate new recovery codes? The old codes become invalid immediately.",
+		"none": "Recovery codes are created when you set up an authenticator app or a passkey."
+	},
+	"security": {
+		"title": "Security",
+		"go_profile": "Edit profile"
+	},
+	"oidc": {
+		"sign_in_to": "Signing in to {name}",
+		"error_title": "Something went wrong",
+		"error": {
+			"access_denied": "You do not have access to this app.",
+			"invalid_client": "This app is unknown or no longer available.",
+			"invalid_redirect_uri": "The return address of this app is not registered. You have not been redirected.",
+			"invalid_request": "The request of the app is invalid and could not be processed.",
+			"unknown": "An unknown error occurred."
+		},
+		"back_home": "Back to start",
+		"app_logo_alt": "Logo of {name}"
 	}
 }

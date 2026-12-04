@@ -7,7 +7,6 @@ export interface AdminUser {
 	is_staff: boolean;
 	is_active: boolean;
 	groups: string[]; // role names
-	mfa_method: 'email' | 'totp';
 }
 
 export interface AdminPermission {
@@ -49,28 +48,23 @@ export interface UpdateRoleData {
 }
 
 export const adminApi = {
-	listUsers: (token: string) => apiClient.get<AdminUser[]>('/users', token),
+	listUsers: () => apiClient.get<AdminUser[]>('/users'),
 
-	createUser: (token: string, data: CreateUserData) =>
-		apiClient.post<AdminUser>('/users', data, token),
+	createUser: (data: CreateUserData) => apiClient.post<AdminUser>('/users', data),
 
-	updateUser: (token: string, userId: number, data: UpdateUserData) =>
-		apiClient.patch<AdminUser>(`/users/${userId}`, data, token),
+	updateUser: (userId: number, data: UpdateUserData) =>
+		apiClient.patch<AdminUser>(`/users/${userId}`, data),
 
-	deleteUser: (token: string, userId: number) => apiClient.delete<void>(`/users/${userId}`, token),
+	deleteUser: (userId: number) => apiClient.delete<void>(`/users/${userId}`),
 
-	resetUserTotp: (token: string, userId: number) =>
-		apiClient.delete<AdminUser>(`/users/${userId}/totp`, token),
+	listRoles: () => apiClient.get<AdminRole[]>('/groups'),
 
-	listRoles: (token: string) => apiClient.get<AdminRole[]>('/groups', token),
+	createRole: (data: CreateRoleData) => apiClient.post<AdminRole>('/groups', data),
 
-	createRole: (token: string, data: CreateRoleData) =>
-		apiClient.post<AdminRole>('/groups', data, token),
+	updateRole: (roleId: number, data: UpdateRoleData) =>
+		apiClient.patch<AdminRole>(`/groups/${roleId}`, data),
 
-	updateRole: (token: string, roleId: number, data: UpdateRoleData) =>
-		apiClient.patch<AdminRole>(`/groups/${roleId}`, data, token),
+	deleteRole: (roleId: number) => apiClient.delete<void>(`/groups/${roleId}`),
 
-	deleteRole: (token: string, roleId: number) => apiClient.delete<void>(`/groups/${roleId}`, token),
-
-	listPermissions: (token: string) => apiClient.get<AdminPermission[]>('/permissions', token)
+	listPermissions: () => apiClient.get<AdminPermission[]>('/permissions')
 };

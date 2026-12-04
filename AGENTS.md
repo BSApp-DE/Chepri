@@ -4,10 +4,10 @@ This file provides guidance to OpenCode when working with code in this repositor
 
 ## Stack
 
-- **Backend:** Python 3.15 + Django 6.1 + Django Ninja 1.7 (REST/OpenAPI) + django-ninja-jwt 5.4
+- **Backend:** Python 3.15 + Django 6.1 + Django Ninja 1.7 (REST/OpenAPI) + django-allauth 65 (Session-Cookie + CSRF, Headless)
 - **Frontend:** SvelteKit 3 + Svelte 5 (runes mode) + TypeScript + Bootstrap 5 / Sveltestrap
 - **Database:** SQLite (dev); swap to PostgreSQL/MySQL for production
-- **Auth:** JWT access tokens (15 min) + refresh tokens (7 days, rotating)
+- **Auth:** django-allauth headless (Session-Cookie 12 h + CSRF), kein JWT; MFA Pflicht (TOTP/Passkey)
 - **Versions-Pins:** `django-ninja` bleibt < 1.8, solange `django-ninja-extra` (0.31.7) mit 1.8 inkompatibel ist (OpenAPI-Schema → 500). TypeScript bleibt auf 6.x, bis `typescript-eslint`, `svelte-check` und `@sveltejs/kit` TS 7 unterstützen. `svelte-i18n` bekommt per npm-`overrides` ein aktuelles `esbuild` (Audit-Fix).
 
 ## Commands
@@ -19,6 +19,7 @@ source .venv/bin/activate
 python manage.py migrate
 python manage.py runserver          # http://localhost:8000
 python manage.py check              # Django system checks
+python manage.py check --deploy     # Production hardening checks (needs DEBUG=False + prod env; must pass)
 python manage.py test accounts      # Run accounts app tests
 python manage.py test accounts.tests.MyTestCase  # Run a single test class
 ```
@@ -39,8 +40,11 @@ API docs (Swagger UI): `http://localhost:8000/api/docs`
 
 ### Backend layout
 - `backend/backend/` — project config: `settings.py`, `urls.py` (routes `/api/` and `/admin/`)
-- `backend/api.py` — central `NinjaExtraAPI` instance; registers JWT controller and all app controllers here
-- `backend/accounts/` — auth module: `api.py` (AuthController with `/auth/register`, `/auth/me`, `/auth/profile`, `/auth/change-password`), `schemas.py` (Pydantic: RegisterSchema, UserSchema)
+- `backend/api.py` — central `NinjaExtraAPI` instance; registers all app controllers (default auth: `session_auth`) here
+- `backend/accounts/` — auth module: `api.py` (AuthController with `/auth/me`, `/auth/profile`), `adapters.py` (AccountAdapter/MFAAdapter), `auth.py` (`session_auth`), `schemas.py` (Pydantic: RegisterSchema, UserSchema)
+- `backend/users/` — custom `User` model (UUID `sub`, profile fields), avatar upload/serving
+- `backend/apps_registry/` — App-Verwaltung (Clients, Gruppenbeschränkung, App-Rollen, Owner, Logo), siehe Abschnitt App-Verwaltung
+- `backend/oidc/` — OIDC-Provider-Adapter (`adapter.py`: Claims, Zugriffs-Hook) + Tests; Policy-Middleware in `backend/middleware.py`
 - `backend/user_management/` — user/group management: `api.py` (UserController at `/users`, GroupController at `/groups`), `schemas.py`
 
 **New Django app convention:** When adding a new top-level `/api/` resource, create a new Django app (`__init__.py`, `schemas.py`, `api.py`), register its controller in `backend/api.py`. `apps.py` is optional — only needed for signals or custom `ready()` hooks.
@@ -55,19 +59,19 @@ API docs (Swagger UI): `http://localhost:8000/api/docs`
 - `src/routes/` — file-based routing; `+layout.svelte` initializes auth state and renders navbar
 
 ### Auth flow
-Login/register → `authApi` → Django Ninja endpoint → JWT token pair → stored in `AuthStore` → attached as `Authorization: Bearer <token>` on subsequent requests via `HTTPClient`.
+Login/Signup/MFA → allauth headless (`/api/_allauth/browser/v1/…`) → Session-Cookie (HttpOnly) → CSRF-Header `X-CSRFToken` auf unsicheren Methoden → Ninja-Endpoints mit `session_auth` (siehe Abschnitt Authentifizierung & MFA). Frontend-Anbindung folgt in separatem Ticket.
 
 ## Docker
 
 The app runs as a single container: Django serves both the REST API and the SvelteKit SPA.
 
 ```bash
-docker build -t webapp .
+docker build -t chepri .
 docker run -p 8000:8000 \
   -e SECRET_KEY=changeme \
   -e ALLOWED_HOSTS=localhost \
   -e ALLOW_REGISTRATION=False \
-  webapp
+  chepri
 
 # Or with docker-compose:
 docker compose up --build
@@ -83,43 +87,72 @@ Copy `.env.example` to `.env` in the repo root. Key variables:
 - `SECRET_KEY` — Django secret key
 - `DEBUG` — `True` in dev, `False` in prod
 - `ALLOW_REGISTRATION` — set to `False` to disable public sign-up
+- `ENABLE_DJANGO_ADMIN` — mounts `/django-admin/` only if `True` (default `False` → 404)
+- `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` — strictly from env, no wildcard defaults
+- `SECURE_SSL_REDIRECT` (default `True`), `SECURE_PROXY_SSL_HEADER` (e.g. `HTTP_X_FORWARDED_PROTO,https`) — only active when `DEBUG=False`
+- `MEDIA_ROOT` — avatar storage (default `backend/media`, outside static root)
 - `CORS_ALLOWED_ORIGINS` — add frontend origin in production
+- `CHEPRI_ISSUER`, `OIDC_PRIVATE_KEYS_FILE` | `OIDC_PRIVATE_KEY` — OIDC-Provider (Pflicht bei `DEBUG=False`, siehe Abschnitt OpenID Connect Provider)
 
 In Docker the frontend API URL is hardcoded to `/api` (same origin); the Vite dev server proxies `/api` → `http://localhost:8000` locally so no env var is needed in dev either.
 
-## MFA (Multi-Faktor-Authentifizierung)
+## Authentifizierung & MFA (django-allauth, Issue #3)
 
-MFA ist für alle Benutzer verpflichtend. Der Login-Ablauf ist zweistufig:
+allauth (`account`, `mfa`, `usersessions`, `headless`) ist das einzige Auth-Fundament. JWT und das frühere selbstgebaute MFA (`MFAConfig`, `MFAChallenge`, `/auth/login`, `/auth/mfa/verify`, `/auth/totp/*`, MFA-Admin-Site) sind entfernt. **Es gibt keine Tokens im Browser**: Session-Cookie `chepri_session` (HttpOnly) + CSRF-Header `X-CSRFToken` (Cookie `chepri_csrftoken`).
 
-1. `POST /api/auth/login` – Credentials prüfen → 6-stelligen PIN per E-Mail senden (oder TOTP wenn konfiguriert) → gibt `{mfa_token, method}` zurück
-2. `POST /api/auth/mfa/verify` – PIN/TOTP prüfen → gibt JWT-Tokens zurück
+**Headless-API** (same-origin, nur Client `browser`, `HEADLESS_ONLY=True`): `/api/_allauth/browser/v1/…`
+- `auth/signup`, `auth/email/verify` (E-Mail-Code, Pflicht), `auth/login`, `auth/session` (GET/DELETE = Logout), `auth/password/request|reset`
+- `auth/2fa/authenticate`, `auth/reauthenticate`, `auth/webauthn/login|signup|authenticate`
+- `account/authenticators/totp`, `…/recovery-codes`, `…/webauthn`, `account/password/change`, `account/email`
+- `HEADLESS_FRONTEND_URLS`: `/verify-email/{key}`, `/reset-password/{key}`, `/signup`
 
-**Methoden:**
-- **E-Mail (Standard):** 6-stelliger Code, 5 min gültig, wird per E-Mail gesendet
-- **TOTP:** Authenticator-App (z.B. Google Authenticator). Einrichten über `/profile` (QR-Code-Scan)
+**Regeln (`settings.py`, `accounts/adapters.py`, `accounts/auth.py`):**
+- Login mit E-Mail oder Benutzername; `ACCOUNT_EMAIL_VERIFICATION=mandatory` per Code; `ACCOUNT_PREVENT_ENUMERATION=True`; `ACCOUNT_REAUTHENTICATION_REQUIRED=True`.
+- Registrierung nur bei `ALLOW_REGISTRATION=True` (`AccountAdapter.is_open_for_signup`); `GET /api/config` liefert denselben Wert.
+- MFA: TOTP, WebAuthn/Passkeys (User Verification **required**, RP-ID aus `WEBAUTHN_RP_ID`), Recovery-Codes (nur einmal anzeigen); `MFA_TRUST_ENABLED=False`.
+- **MFA ist Pflicht:** Passwort-Login ohne eingerichteten Faktor wird mit 403 `mfa_required` abgelehnt (Ausnahme: frisch registrierter Nutzer darf einmal eine Session starten, um einen Faktor einzurichten). Solange kein Faktor existiert, lehnt `session_auth` alle geschützten `/api/*`-Endpoints ab; nur `GET /api/auth/me` (liefert `mfa_enabled`) geht.
+- Sessions: 12 h (`SESSION_COOKIE_AGE`), nicht beim Schließen verwerfen, Session-Key rotiert beim Login (allauth), `usersessions` mit `USERSESSIONS_TRACK_ACTIVITY=True`.
+- Rate-Limits (`ACCOUNT_RATE_LIMITS`): login 10/min/IP · login_failed 5/5 min je IP und je Key · signup 20/min/IP · reset_password 20/min/IP + 5/min/Key · reset_password_from_key 20/min/IP · confirm_email 1/3 min/Key · change_password 5/min/User · manage_email 10/min/User · reauthenticate 10/5 min/User. Braucht einen geteilten Cache (bei mehreren Workern Redis/DB-Cache konfigurieren).
+- **DEV:** E-Mails (Codes) landen in der Konsole (`DEBUG=True`).
 
-**DEV:** E-Mails werden in der Konsole ausgegeben (`EMAIL_BACKEND = console.EmailBackend` wenn `DEBUG=True`)
+**Env:** `WEBAUTHN_RP_ID` (Default `localhost`; in Produktion die registrierbare Domain, z.B. `chepri.example.com`), `ALLOW_REGISTRATION`, `EMAIL_*`, `DEFAULT_FROM_EMAIL`.
 
-**Django Admin** (`/django-admin/`): Login ebenfalls zweistufig – Credentials → MFA-PIN-Formular im Admin-Stil → Session
+**Frontend:** Die UI-Migration (Session-Cookie-Client statt JWT) ist ein separates Ticket; der alte Frontend-Login ist bis dahin defekt.
 
-**Backend-Modelle (`accounts`):**
-- `MFAConfig` – TOTP-Secret pro User (OneToOne)
-- `MFAChallenge` – temporäre PIN/TOTP-Challenge (Token ↔ User, method, expires_at)
+## OpenID Connect Provider (Issue #10)
 
-**TOTP-Endpoints:**
-- `POST /api/auth/totp/setup` – Secret generieren, QR-URI zurückgeben
-- `POST /api/auth/totp/confirm` – TOTP aktivieren (PIN bestätigen)
-- `DELETE /api/auth/totp` – TOTP deaktivieren (fällt auf E-Mail zurück)
+`allauth.idp.oidc` (`pip: django-allauth[idp-oidc]`; zusätzlich `requests`, weil allauth es unbedingt importiert) ist der OIDC-Provider; URLs liegen im Root (`backend/urls.py`, **vor** dem SPA-Catch-all): `/.well-known/openid-configuration`, `/.well-known/jwks.json`, `/identity/o/authorize|logout`, `/identity/o/api/token|userinfo|revoke|introspect`.
 
-**Frontend:**
-- `auth.login(username, password)` → setzt `auth.mfaPending = true` + `auth.mfaMethod`
-- `auth.verifyMfa(pin)` → schließt Login ab, speichert Tokens
-- TOTP-Setup in `/profile` integriert (QR-Code via `qrcode` npm-Paket)
+- **Clients** werden über die App-Verwaltungs-API (`/api/apps`) oder im Django-Admin angelegt (Modell `allauth_idp_oidc.Client`); DCR, CIMD und Device-Flow sind aus (Device-Endpunkte → 404).
+- **Settings (`settings.py`):** JWT-Access-Tokens 900 s, ID-Token 300 s, Auth-Code 60 s, rotierende Refresh-Tokens (30 Tage absolut ab Ausgabe/Rotation), Scopes `openid profile email groups roles offline_access`, Introspection nur confidential (`client_secret_basic|post`, kein Cross-Client). `LOGIN_URL=/login` → Authorize leitet anonyme Nutzer auf `/login?next=<authorize-url>`; das Frontend folgt Backend-Pfaden (`/identity/`, `/.well-known/`) per Full-Page-Navigation (`utils/next.ts: followNext`).
+- **Policy (`backend/middleware.py: OIDCAuthorizeHardeningMiddleware`):** `response_type=code` Pflicht, PKCE **S256 für alle Clients** (allauth erzwingt es nur für public Clients), `plain`/implicit/hybrid → 400, Token-Endpoint nur `authorization_code` + `refresh_token`, Zugriffs-Hook `ChepriOIDCAdapter.is_user_allowed` (aktive Nutzer + Gruppenbeschränkung der App). Fehler werden lokal gerendert, nie an eine ungeprüfte `redirect_uri` geschickt. Nach Consent-/Logout-POST wird die Origin der von allauth validierten Redirect-URI **nur für diese Response** in die CSP `form-action` aufgenommen.
+- **Claims (`oidc/adapter.py`):** `sub` = `User.sub` (UUID); `profile`: `name` (display_name), `given_name`, `family_name`, `preferred_username` (E-Mail), `picture` (absolute Avatar-URL), `locale`; `email`: `email`, `email_verified`; `groups`: Gruppennamen; `roles`: App-Rollen für diesen Client (`get_app_roles`, direkt + via Gruppe).
+- **Env:** `CHEPRI_ISSUER` (Pflicht bei `DEBUG=False`, `https://…`, ohne Slash am Ende), `OIDC_PRIVATE_KEYS_FILE` (JSON-Liste, bevorzugt; als Secret mounten) oder `OIDC_PRIVATE_KEY` (einzelnes PEM, `\n` erlaubt). Ohne Key startet Prod nicht. DEV: Key wird automatisch in `backend/.oidc-dev-key.pem` (git-ignoriert) erzeugt.
+- **Signing-Key erzeugen (RSA 3072; allauth signiert ausschließlich RS256):**
+  ```bash
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out oidc-key.pem
+  python - <<'PY'   # → oidc-keys.json
+  import json, datetime
+  print(json.dumps([{"pem": open("oidc-key.pem").read(), "issued_at": datetime.datetime.now(datetime.UTC).isoformat()}]))
+  PY
+  ```
+- **Key-Rotation:** neuen Key erzeugen und mit neuerem `issued_at` (optional `not_before` in der Zukunft = vorab in der JWKS veröffentlicht) **zusätzlich** in `OIDC_PRIVATE_KEYS_FILE` aufnehmen; es signiert immer der zuletzt ausgestellte, bereits aktive Key. Den alten Key mit `expires_at` (≥ Access-Token-Lebensdauer + JWKS-Cache `3600 s` nach dem Wechsel) versehen und danach entfernen. Getestet in `oidc/tests.py`.
+- **Offene Punkte (Follow-up-Issue):** Refresh-Grace-Window/Familien-Widerruf bei Reuse (allauth löscht das alte Token bei Rotation, kein Hook) und `typ: at+jwt` im Access-Token-Header (allauth setzt `JWT`, kein Hook).
+- Tests: `DEBUG=True python manage.py test oidc` (Discovery, JWKS, Code+PKCE, Token, Userinfo, Refresh, Revocation, Introspection, Logout, Policy, Key-Rotation).
 
-**Env-Variablen (Produktion):**
-- `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`
-- `DEFAULT_FROM_EMAIL` (default: `noreply@webapp.local`)
-- `MFA_APP_NAME` (Name in der Authenticator-App, default: `WebApp`)
+## App-Verwaltung (Issue #11)
+
+App `backend/apps_registry/`: `ClientProfile` (OneToOne → allauth `Client`: `display_name`, `description`, `launch_url`, `logo`, `show_in_portal`, `restrict_to_groups`, `owners`, `offline_grace_hours`, `backchannel_logout_uri`), `AppRole`, `AppRoleAssignment` (DB-Check: genau ein Ziel user **oder** group). Permission `apps_registry.manage_all_clients` (Daten-Migration legt Gruppe `Chepri-Admins` an). `perms.can_manage(user, profile)` = Permission oder Owner; **jeder** Endpoint prüft es (`get_profile`), Unberechtigte und unbekannte IDs bekommen einheitlich 404 (kein ID-Orakel); Admin-only-Aktionen → 403. `{id}` = allauth-Client-ID (String).
+
+- `GET/POST /api/apps` (POST nur Admin; Antwort enthält `client_secret` **einmalig**, bei public `null`), `GET/PATCH/DELETE /api/apps/{id}` (DELETE nur Admin)
+- `POST /api/apps/{id}/rotate-secret` (Secret einmalig, gehasht gespeichert; nur confidential; Audit-Log `chepri.audit`)
+- `PUT …/redirect-uris`, `PUT …/post-logout-redirect-uris` — exakt, https (`http://localhost` nur bei `DEBUG`), keine Wildcards/Fragmente/Userinfo/Whitespace, max. 20 (`validators.py`)
+- `PUT …/owners` (nur Admin), `PUT …/access-groups` (leer = alle aktiven Nutzer)
+- `GET/POST …/roles`, `PATCH/DELETE …/roles/{role_id}`, `PUT …/roles/{role_id}/assignments` (`user_ids`, `group_ids`; Rolle immer über die App gescopt)
+- `POST/DELETE …/logo`, `GET …/logo` (öffentlich): gemeinsame Pipeline `users/avatar.py: process_image` (max. 1 MB, nur JPEG/PNG/WebP, Re-Encode WebP, max. 512 px, kein Crop, zufälliger Name; Upload-Limit in `AvatarUploadLimitMiddleware`)
+- Clients werden serverseitig hart konfiguriert (Scopes, Grants `authorization_code`+`refresh_token`, Response-Type `code`, keine Wildcards, Consent an).
+- **OIDC-Anbindung:** `ChepriOIDCAdapter.is_user_allowed` erzwingt `restrict_to_groups` (Authorize-GET; zusätzlich Refresh-Grant in `OIDCAuthorizeHardeningMiddleware` → `invalid_grant`); `roles`-Claim = direkte + Gruppen-Rollen nur für den anfragenden Client.
+- Tests: `DEBUG=True python manage.py test apps_registry`
 
 ## RBAC / Berechtigungen
 
@@ -131,10 +164,10 @@ Django's eingebautes Groups-&-Permissions-System wird genutzt. Gruppen und Recht
 - `user.get_all_permissions()` gibt alle Rechte inkl. Gruppenrechte zurück
 - API-Endpoints per Decorator absichern:
   ```python
-  from ninja_jwt.authentication import JWTAuth
+  from accounts.auth import session_auth
   from ninja_extra import route
   # Nur eingeloggte User:
-  @route.get('/data', auth=JWTAuth())
+  @route.get('/data', auth=session_auth)
   # Nur Staff:
   def my_view(self, request):
       if not request.user.is_staff:
@@ -144,8 +177,8 @@ Django's eingebautes Groups-&-Permissions-System wird genutzt. Gruppen und Recht
 ### Backend-Endpoints
 
 **accounts:**
-- `PATCH /api/auth/profile` — E-Mail ändern (JWTAuth)
-- `POST /api/auth/change-password` — Passwort ändern (JWTAuth, benötigt `current_password`)
+- `GET /api/auth/me` — aktueller User inkl. `mfa_enabled` (Session, auch ohne MFA)
+- `PATCH /api/auth/profile` — Anzeigename, Vor-/Nachname, Sprache (session_auth); E-Mail/Passwort ändern über allauth headless (`account/email`, `account/password/change`)
 
 **user_management:**
 - `GET /api/users` — alle User auflisten (`auth.view_user` oder is_staff)
@@ -216,7 +249,7 @@ Was übersetzt werden muss:
 - Interpolierte Strings mit Zahlen oder Namen
 
 Was **nicht** übersetzt werden muss:
-- Produktname (`WebApp`) in der Navbar-Brand
+- Produktname (`Chepri`) in der Navbar-Brand
 - Reine Unicode-Füllzeichen als visuelle Indikatoren (`—`, `…`) ohne Sinngehalt
 - Klassen, IDs, `autocomplete`-Werte, technische HTML-Attribute
 
@@ -263,7 +296,7 @@ lieber nachfragen als eine unsichere Implementierung vorschlagen.
 
 - **Kein Raw-SQL** — ausschließlich Django ORM oder parametrisierte Queries
 - **Keine Secrets im Code** — SECRET_KEY, Passwörter, API-Keys gehören in `.env`, nie in den Code oder Kommentare
-- **Jeder neue API-Endpoint** braucht explizit `auth=JWTAuth()` — niemals vergessen
+- **Jeder neue API-Endpoint** braucht `auth=session_auth` oder strenger (Default der API); `auth=None` nur bewusst für öffentliche Endpoints (Allowlist-Test in `accounts/tests.py`) — niemals vergessen
 - **Berechtigungsprüfung** vor jedem Datenzugriff — `is_staff` oder Permission-Check
 - **Pydantic-Schemas** für alle Benutzereingaben auf Django-Seite — keine ungefilterten Daten
 - **CORS** nie auf `*` setzen — nur explizite Origins in `CORS_ALLOWED_ORIGINS`
@@ -273,6 +306,23 @@ lieber nachfragen als eine unsichere Implementierung vorschlagen.
 - **Passwörter** nur mit Django's `make_password` / `check_password` — niemals selbst hashen
 
 Nach jeder Implementierung: Rufe den @security Subagenten auf um die Änderungen zu prüfen.
+
+## Custom User-Modell & Avatar (Issue #2)
+
+- `AUTH_USER_MODEL = 'users.User'` (`backend/users/`, `AbstractUser`). Immer `get_user_model()` bzw. `settings.AUTH_USER_MODEL` verwenden, nie `django.contrib.auth.models.User`.
+- Felder: `sub` (UUID, unveränderlich, `editable=False`, OIDC-`sub`, in keinem Schema änderbar), `display_name`, `locale` (`de`/`en`), `avatar`, plus `first_name`/`last_name`/`email`.
+- E-Mail ist case-insensitiv eindeutig (`UniqueConstraint(Lower('email'))`, leere E-Mails ausgenommen); Code prüft mit `email__iexact`.
+- Migrationen wurden bei Einführung neu aufgesetzt; ein bestehendes Dev-`db.sqlite3` muss gelöscht werden.
+- `/api/auth/me` liefert `sub`, Profilfelder und `avatar_url`.
+- **Avatar:** `POST`/`DELETE /api/me/avatar` (Session), `GET /api/users/{sub}/avatar` (öffentlich). Regeln (`users/avatar.py`): max. 2 MB (Middleware prüft `Content-Length` vorab, danach begrenztes Lesen), Typ per Inhalt (Pillow `verify()`), nur JPEG/PNG/WebP (kein SVG/GIF/animiert), max. 4096×4096 (`MAX_IMAGE_PIXELS`), Re-Encode zu 256×256-WebP (Center-Crop) ohne Metadaten, zufälliger Dateiname `uuid4().hex.webp`. Auslieferung nur über die View mit `image/webp`, `nosniff`, `inline`, Cache-Header.
+- `MEDIA_ROOT` (Env `MEDIA_ROOT`, Default `backend/media`) liegt außerhalb von Static-/Whitenoise-Root; in Docker auf ein Volume legen.
+- Tests: `DEBUG=True python manage.py test users`
+
+## Branch-Workflow
+
+- `main` ist geschützt: kein direkter Push, Änderungen nur per Pull Request.
+- `DEV` ist der Arbeits-Branch. Tickets werden auf `DEV` umgesetzt (bei Bedarf kurzlebige Feature-Branches von `DEV`).
+- Nach jedem abgeschlossenen Feature: Pull Request `DEV` → `main` (`gh pr create --base main --head DEV`).
 
 ## Issue-Tracker
 
@@ -289,3 +339,14 @@ Nach jeder Implementierung: Rufe den @security Subagenten auf um die Änderungen
 - **Fachliche Informationen** (Domänenregeln, Berechnungslogik, Exportformate, Prozessbeschreibungen) gehören in **[fachlichkeit.md](fachlichkeit.md)** — dort automatisch ergänzen, sobald sie im Chat auftauchen.
 - **Planung vor Umsetzung:** Vor jeder Implementierung zuerst kurz und knapp erklären, wie die Umsetzung geplant ist. Erst nach ausdrücklicher Genehmigung beginnen.
 - **Security-Review nach jeder Umsetzung:** Nach dem Implementieren eines Features den @security Subagenten aufrufen oder `/security-check` ausführen — vor dem git commit.
+
+## Security-Baseline (Issue #1)
+
+- `SECRET_KEY` ist bei `DEBUG=False` Pflicht; fehlend oder bekannter Platzhalter → `ImproperlyConfigured`.
+- Passwörter: Argon2 (PBKDF2 nur zum Verifizieren/Upgrade beim Login), Mindestlänge 12.
+- Cookies: `chepri_session` (HttpOnly, Lax, Secure in Prod), `chepri_csrftoken` (JS-lesbar für SPA-Header).
+- Header (Prod): HSTS, nosniff, Referrer-Policy, X-Frame-Options DENY, COOP same-origin, CSP (`SECURE_CSP`), Permissions-Policy (`backend/middleware.py`, WebAuthn bleibt erlaubt).
+- CSP: kein `unsafe-inline`; das Inline-Bootstrap-Script des SPA-Builds wird in `spa_index` (`backend/urls.py`) per SHA-256-Hash erlaubt. `form-action` wird für OIDC-Redirects pro Response erweitert (siehe Abschnitt OpenID Connect Provider).
+- `check --deploy`: W021 (HSTS-Preload) ist bewusst silenced (Preload ist praktisch irreversibel).
+- Tests: `DEBUG=True python manage.py test backend`
+- Tests Auth: `DEBUG=True python manage.py test accounts`
