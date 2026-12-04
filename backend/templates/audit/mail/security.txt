@@ -1,0 +1,11 @@
+{% load i18n %}{% autoescape off %}Chepri
+
+{% for line in lines %}{{ line }}
+{% endfor %}
+{% trans "Time" %}: {{ when|date:"Y-m-d H:i" }}{% if ip %}
+IP: {{ ip }}{% endif %}
+
+{% trans "If this was not you, change your password immediately and review your security settings. Do not reply to this message." %}
+
+— Chepri
+{% endautoescape %}

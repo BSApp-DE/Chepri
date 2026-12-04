@@ -39,8 +39,12 @@ from .schemas import (
     UserPageSchema,
 )
 
+from audit.models import AuditEvent
+from audit.service import record
+
 User = get_user_model()
 audit = logging.getLogger('chepri.audit')
+T = AuditEvent.Type
 
 MAX_PAGE_SIZE = 100
 LOCALES = {code for code, _ in User.LOCALE_CHOICES}
@@ -165,6 +169,7 @@ def _deactivate(request, user) -> None:
     user.save(update_fields=['is_active'])
     _end_sessions_and_tokens(user)
     audit.info('user deactivated sub=%s by user=%s', user.sub, request.user.pk)
+    record(T.USER_DEACTIVATED, request, actor=request.user, subject=user)
 
 
 def _check_admin_group_change(request, user, new_ids: set[int]) -> None:
@@ -265,6 +270,7 @@ class UserController:
             if user.is_active:
                 _send_invite(request, user)
         audit.info('user created sub=%s by user=%s', user.sub, request.user.pk)
+        record(T.USER_CREATED, request, actor=request.user, subject=user)
         return _one(user.pk, request.user)
 
     @route.get('/{user_sub}', response=UserAdminSchema, auth=session_auth)
@@ -299,6 +305,7 @@ class UserController:
             if groups is not None:
                 user.groups.set(groups)
         audit.info('user updated sub=%s by user=%s', user.sub, request.user.pk)
+        record(T.USER_UPDATED, request, actor=request.user, subject=user, fields=changed)
         return _one(user.pk, request.user)
 
     @route.post('/{user_sub}/deactivate', response=UserAdminSchema, auth=session_auth)
@@ -329,6 +336,7 @@ class UserController:
             Authenticator.objects.filter(user=user).delete()
             _end_sessions_and_tokens(user)
         audit.warning('user mfa reset sub=%s by user=%s', user.sub, request.user.pk)
+        record(T.MFA_RESET, request, actor=request.user, subject=user)
         return _one(user.pk, request.user)
 
     @route.post('/{user_sub}/resend-verification', response={204: None}, auth=session_auth)
@@ -355,6 +363,7 @@ class UserController:
         user.delete_avatar_file()
         user.delete()
         audit.warning('user deleted sub=%s by user=%s', user_sub, request.user.pk)
+        record(T.USER_DELETED, request, actor=request.user, subject_sub=user_sub)
         return 204, None
 
 
@@ -381,6 +390,7 @@ class GroupController:
         if Group.objects.filter(name__iexact=name).exists():
             raise HttpError(400, 'name_taken')
         group = Group.objects.create(name=name)
+        record(T.GROUP_CHANGED, request, actor=request.user, action='created', group_id=group.pk, group=name)
         group.permissions.set(Permission.objects.filter(ASSIGNABLE, pk__in=data.permissions))
         return _group_to_dict(group)
 
@@ -407,6 +417,7 @@ class GroupController:
             ).exists():
                 raise HttpError(400, 'protected_group')  # admins must keep managing apps
             group.permissions.set(perms)
+        record(T.GROUP_CHANGED, request, actor=request.user, action='updated', group_id=group.pk, group=group.name)
         return _group_to_dict(group)
 
     @route.delete('/{group_id}', response={204: None}, auth=session_auth)
@@ -415,7 +426,9 @@ class GroupController:
         group = self._get(group_id)
         if group.name == ADMIN_GROUP:
             raise HttpError(400, 'protected_group')
+        gid, gname = group.pk, group.name
         group.delete()
+        record(T.GROUP_CHANGED, request, actor=request.user, action='deleted', group_id=gid, group=gname)
         return 204, None
 
     @route.get('/{group_id}/members', response=list[MemberSchema], auth=session_auth)
@@ -440,6 +453,7 @@ class GroupController:
                 raise HttpError(400, 'last_admin')
         group.user_set.set(members)
         audit.info('group members set id=%s by user=%s', group.pk, request.user.pk)
+        record(T.GROUP_CHANGED, request, actor=request.user, action='members', group_id=group.pk, group=group.name, members=len(members))
         return _group_to_dict(group)
 
     @staticmethod

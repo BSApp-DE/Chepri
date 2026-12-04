@@ -19,6 +19,7 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 | 🧩 | App-Verwaltungs-API (Clients, Gruppenbeschränkung, App-Rollen, App-Verantwortliche, Logo) |
 | 🛠️ | App-Verwaltungs-Oberfläche `/apps/manage` (Tabs Allgemein · OIDC · Zugriff · Rollen · Verantwortliche; Owner sehen nur ihre Apps ohne Admin-Controls) |
 | 🛠️ | App-Portal auf `/`: Kachel-Übersicht der erlaubten Apps (Gruppenbeschränkung, Suche ab > 8 Apps), `GET /api/portal/apps` |
+| 📜 | Unveränderliches Audit-Log aller sicherheitsrelevanten Ereignisse (append-only, `prune_audit`) und Sicherheits-Mails (neues Gerät, Passwort/E-Mail/Passkey/TOTP/Recovery-Codes), `GET /api/me/audit`, `GET /api/audit` (Admins) |
 | 👥 | Admin-Verwaltung (`/admin/users`, `/admin/groups`): Nutzer anlegen/einladen, bearbeiten, deaktivieren (beendet Sitzungen, widerruft Tokens), MFA zurücksetzen (Reauth), Gruppen & Mitglieder, Schutz des letzten Chepri-Admins |
 | 🪪 | OIDC-Provider (Authorization Code + PKCE S256, JWT-Access-Tokens, rotierende Refresh-Tokens, RP-Initiated Logout, Claims `profile`/`email`/`groups`/`roles`) |
 | 🔁 | OIDC-Übergabeseiten (Issue #12): Login-Weiterleitung mit App-Logo/-Name, Consent-, Logout-Bestätigungs- („Nur aus App“ / „Auch aus Chepri abmelden“) und Fehlerseite im Chepri-Design (hell/dunkel, DE/EN) |
@@ -39,6 +40,7 @@ Chepri/
 ├── backend/
 │   ├── backend/        # settings.py, urls.py, middleware.py (Permissions-Policy), tests.py
 │   ├── accounts/       # Profil-API, allauth-Adapter, Session-Auth
+│   ├── audit/          # Audit-Log (AuditEvent, Signale, Hooks), Sicherheits-Mails, prune_audit, Endpoints
 │   ├── portal/         # App-Portal: GET /api/portal/apps (nur erlaubte, startbare Apps)
 │   ├── apps_registry/  # App-Verwaltung: Clients, Gruppenbeschränkung, App-Rollen, Owner, Logo
 │   ├── oidc/           # OIDC-Provider: Adapter (Claims), Client-Info-API, Template-Tags, CSS, Tests
@@ -82,6 +84,7 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 | Befehl | Zweck |
 |---|---|
 | `DEBUG=True python manage.py test backend` | Backend-Tests |
+| `python manage.py prune_audit --days 365` | Audit-Ereignisse älter als N Tage löschen (einziger Löschpfad) |
 | `python manage.py check --deploy` | Härtungs-Checks (mit `DEBUG=False` + Prod-Env) |
 | `npm run check` / `lint` / `format` / `build` / `test` | Frontend (`test` = Vitest, z.B. `safeNext()`) |
 
@@ -95,6 +98,7 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 | `CSRF_TRUSTED_ORIGINS` | leer | Kommagetrennt (inkl. Schema); keine IP-Wildcards – im LAN-Dev jede Origin (`http://10.0.1.4:5173`) auflisten |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Frontend-Origins |
 | `ALLOW_REGISTRATION` | `False` | Öffentliche Registrierung |
+| `TRUSTED_PROXY_COUNT` | `0` | Anzahl vertrauenswürdiger Reverse-Proxys; `0` = `X-Forwarded-For` wird nie ausgewertet (Client-IP für Rate-Limits/Audit) |
 | `ENABLE_DJANGO_ADMIN` | `False` | Mountet `/django-admin/` (sonst 404) |
 | `SECURE_SSL_REDIRECT` | `True` | Nur bei `DEBUG=False`; hinter TLS-Proxy ggf. `False` |
 | `SECURE_PROXY_SSL_HEADER` | leer | z.B. `HTTP_X_FORWARDED_PROTO,https` (nur hinter vertrauenswürdigem Proxy) |

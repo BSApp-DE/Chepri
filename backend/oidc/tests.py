@@ -1,3 +1,4 @@
+import json
 import base64
 import hashlib
 import secrets
@@ -495,3 +496,39 @@ class ClientInfoTests(OIDCTestBase):
         b = self.client.get(self.URL, {'client_id': 'nope', 'redirect_uri': REDIRECT})
         self.assertEqual((a.status_code, b.status_code), (404, 404))
         self.assertEqual(a.content, b.content)
+
+
+class AuditTests(OIDCTestBase):
+    """Issue #16: OIDC events land in the audit log (no tokens/codes in it)."""
+
+    def test_grant_revoke_and_refresh_denied_are_audited(self):
+        from audit.models import AuditEvent
+
+        T = AuditEvent.Type
+        tokens = self.full_flow()
+        granted = AuditEvent.objects.get(event_type=T.OIDC_AUTHORIZATION_GRANTED)
+        self.assertEqual(granted.subject_user, self.user)
+        self.assertEqual(granted.client_id, 'confidential-app')
+
+        self.client.post(
+            '/identity/o/api/revoke',
+            {
+                'token': tokens['refresh_token'],
+                'token_type_hint': 'refresh_token',
+                'client_id': 'confidential-app',
+                'client_secret': SECRET,
+            },
+        )
+        revoked = AuditEvent.objects.get(event_type=T.OIDC_TOKEN_REVOKED)
+        self.assertEqual(revoked.subject_user, self.user)
+
+        tokens = self.full_flow()
+        self.user.is_active = False
+        self.user.save()
+        self.token(grant_type='refresh_token', refresh_token=tokens['refresh_token'])
+        denied = AuditEvent.objects.get(event_type=T.OIDC_TOKEN_REFRESH_DENIED)
+        self.assertEqual(denied.subject_user, self.user)
+
+        blob = json.dumps(list(AuditEvent.objects.values('data', 'user_agent')))
+        for secret in (tokens['refresh_token'], tokens['access_token'], SECRET):
+            self.assertNotIn(secret, blob)

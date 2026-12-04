@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     'apps_registry',
     'oidc',
     'accounts',
+    'audit',
 ]
 
 MIDDLEWARE = [
@@ -192,6 +193,10 @@ ACCOUNT_LOGIN_BY_CODE_TIMEOUT = 180  # seconds (max 300)
 ACCOUNT_LOGIN_BY_CODE_MAX_ATTEMPTS = 3
 ACCOUNT_LOGIN_BY_CODE_TRUST_ENABLED = False
 # Rate limits (allauth defaults, documented in README; stricter than default for login/signup)
+# Client IP (rate limits, audit log): X-Forwarded-For is NEVER trusted unless the number of
+# trusted reverse proxies in front of Django is configured (0 = use REMOTE_ADDR only).
+ALLAUTH_TRUSTED_PROXY_COUNT = int(os.getenv('TRUSTED_PROXY_COUNT', '0'))
+
 ACCOUNT_RATE_LIMITS = {
     'login': '10/m/ip',
     'login_failed': '5/5m/ip,5/5m/key',

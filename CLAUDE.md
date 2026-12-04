@@ -44,6 +44,7 @@ API docs (Swagger UI): `http://localhost:8000/api/docs`
 - `backend/accounts/` — auth module: `api.py` (AuthController with `/auth/me`, `/auth/profile`), `adapters.py` (AccountAdapter/MFAAdapter), `auth.py` (`session_auth`), `schemas.py` (Pydantic: RegisterSchema, UserSchema)
 - `backend/users/` — custom `User` model (UUID `sub`, profile fields), avatar upload/serving
 - `backend/apps_registry/` — App-Verwaltung (Clients, Gruppenbeschränkung, App-Rollen, Owner, Logo), siehe Abschnitt App-Verwaltung
+- `backend/audit/` — Audit-Log (append-only) + Sicherheits-Mails, siehe Abschnitt Audit-Log
 - `backend/oidc/` — OIDC-Provider-Adapter (`adapter.py`: Claims, Zugriffs-Hook) + Tests; Policy-Middleware in `backend/middleware.py`
 - `backend/user_management/` — user/group management: `api.py` (UserController `/users`, GroupController `/groups`, PermissionController), `perms.py`, `schemas.py`
 
@@ -91,6 +92,7 @@ Copy `.env.example` to `.env` in the repo root. Key variables:
 - `SECURE_SSL_REDIRECT` (default `True`), `SECURE_PROXY_SSL_HEADER` (e.g. `HTTP_X_FORWARDED_PROTO,https`) — only active when `DEBUG=False`
 - `MEDIA_ROOT` — avatar storage (default `backend/media`, outside static root)
 - `CORS_ALLOWED_ORIGINS` — add frontend origin in production
+- `TRUSTED_PROXY_COUNT` — Anzahl vertrauenswürdiger Reverse-Proxys vor Django (Default `0` = `X-Forwarded-For` wird ignoriert); bestimmt die Client-IP für Rate-Limits und Audit-Log
 - `CHEPRI_ISSUER`, `OIDC_PRIVATE_KEYS_FILE` | `OIDC_PRIVATE_KEY` — OIDC-Provider (Pflicht bei `DEBUG=False`, siehe Abschnitt OpenID Connect Provider)
 
 In Docker the frontend API URL is hardcoded to `/api` (same origin); the Vite dev server proxies `/api` → `http://localhost:8000` locally so no env var is needed in dev either.
@@ -353,3 +355,13 @@ Muster für Interpolation (Zahlen, Namen):
 - `backend/portal/` — `GET /api/portal/apps` (`session_auth`, nicht `django_auth`, wegen MFA-Pflicht): Apps mit `show_in_portal=True` **und** `launch_url`, auf die der Nutzer zugreifen darf. Zugriffsregel zentral in `apps_registry/perms.py` (`user_may_access`, `accessible_profiles`), auch von `ChepriOIDCAdapter.is_user_allowed` genutzt. Antwort nur `id`, `display_name`, `description`, `launch_url`, `logo_url`.
 - Frontend: `/` = Portal für angemeldete Nutzer (sonst → `/login`); `lib/api/portal.ts`, `lib/components/portal/AppTile.svelte`; Suche ab > 8 Apps; i18n `portal.*`.
 - Tests: `DEBUG=True python manage.py test portal`
+
+## Audit-Log & Sicherheits-Mails (Issue #16)
+
+- `backend/audit/`: `AuditEvent` (UUID, `timestamp`, `actor`/`subject_user` FK **ohne DB-Constraint** + `actor_sub`/`subject_sub` (überleben Nutzerlöschung), `event_type` (TextChoices), `client` FK, `ip`, `user_agent` ≤ 255, `data` JSON). **Append-only:** `save()` auf bestehende Zeile, `delete()` sowie QuerySet-`update/delete/bulk_update` werfen `AppendOnlyError`; Admin read-only; einziger Löschpfad `python manage.py prune_audit --days N` (Default 365, `AuditQuerySet.prune_before`). DB-Trigger-Schutz (z.B. PostgreSQL `BEFORE UPDATE OR DELETE` + eigene DB-Rolle für den Prune-Job) ist optional und nicht eingerichtet.
+- Schreiben ausschließlich über `audit.service.record(event_type, request, actor=, subject=, client=, **data)`; wirft nie in den Request-Flow. `sanitize()` verwirft Schlüssel mit `password|code|secret|token|otp|credential|pem` und kürzt Werte (200 Zeichen). Keine Secrets/Codes/Passwörter/Tokens in `data` (Tests).
+- **IP:** nur über allauth `get_client_ip`; `X-Forwarded-For` wird nur mit `TRUSTED_PROXY_COUNT` > 0 (→ `ALLAUTH_TRUSTED_PROXY_COUNT`, Default 0) ausgewertet.
+- **Erfassung:** allauth-Signale in `audit/signals.py` (login/logout/signup, E-Mail verifiziert/geändert, Passwort geändert/gesetzt/reset, Authenticator hinzugefügt/entfernt, Recovery-Codes neu erzeugt/benutzt, MFA Erfolg/Fehler inkl. E-Mail-Code); Login-Fehlschlag über `AccountAdapter.authentication_failed` (Zugangsdaten werden nie gespeichert, Konto nur verknüpft wenn vorhanden); OIDC-Autorisierung, Refresh verweigert, Token-Widerruf und Session-Widerruf (`DELETE …/auth/sessions`) über `audit/hooks.py`, aufgerufen in `OIDCAuthorizeHardeningMiddleware`; Admin-Aktionen (Nutzer, Gruppen, Apps, Secret-Rotation, Owner/Gruppen/Rollen) direkt in `user_management/api.py` und `apps_registry/api.py`.
+- **Sicherheits-Mails** (`audit/notifications.py`, Template `templates/audit/mail/security.txt`, DE/EN je `user.locale`, Kataloge in `locale/de`, ohne Links): neues Gerät (Fingerprint IP+UA-Hash `data.fp`, nicht in den letzten 90 Tagen unter `login_success` gesehen; erster Login überhaupt löst keine Mail aus), Passwort geändert/gesetzt/reset, E-Mail geändert (an die **alte** Adresse), Authenticator hinzugefügt/entfernt, Recovery-Codes neu erzeugt/benutzt.
+- Endpoints: `GET /api/me/audit` (nur eigene Ereignisse als `subject`, paginiert, Filter `event_type`), `GET /api/audit` (nur Chepri-Admins, sonst 403; Filter `user` (sub), `event_type`, `client`, `date_from`, `date_to`; `page_size` ≤ 100).
+- Tests: `DEBUG=True python manage.py test audit` (+ `oidc.tests.AuditTests`).

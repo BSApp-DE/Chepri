@@ -1,5 +1,8 @@
 import logging
 
+from audit.models import AuditEvent
+from audit.service import record
+
 from allauth.idp.oidc.adapter import get_adapter
 from allauth.idp.oidc.models import Client
 from django.contrib.auth import get_user_model
@@ -40,6 +43,7 @@ from .validators import validate_https_url, validate_uri_list
 
 User = get_user_model()
 audit = logging.getLogger('chepri.audit')
+T = AuditEvent.Type
 
 MAX_LOGO_BYTES = 1024 * 1024
 LOGO_SIZE = 512
@@ -204,6 +208,7 @@ class AppController:
                 backchannel_logout_uri=backchannel,
             )
         audit.info('app created id=%s by user=%s', client.id, request.user.pk)
+        record(T.APP_CREATED, request, actor=request.user, client=client, type=data.type)
         out = app_dict(request.user, profile)
         out['client_secret'] = secret if data.type == 'confidential' else None
         return 201, out
@@ -228,6 +233,7 @@ class AppController:
         if 'display_name' in changes:
             profile.client.name = profile.display_name
             profile.client.save(update_fields=['name'])
+        record(T.APP_CHANGED, request, actor=request.user, client=profile.client, fields=sorted(changes))
         return app_dict(request.user, profile)
 
     @route.delete('/{app_id}', response={204: None}, auth=session_auth)
@@ -235,7 +241,9 @@ class AppController:
         require_admin(request)
         profile = get_profile(request, app_id)
         profile.delete_logo_file()
-        profile.client.delete()  # cascades profile, roles, tokens
+        client = profile.client
+        record(T.APP_DELETED, request, actor=request.user, client=client)
+        client.delete()  # cascades profile, roles, tokens
         audit.info('app deleted id=%s by user=%s', app_id, request.user.pk)
         return 204, None
 
@@ -249,6 +257,7 @@ class AppController:
         client.set_secret(secret)
         client.save(update_fields=['secret'])
         audit.info('app secret rotated id=%s by user=%s', client.id, request.user.pk)
+        record(T.APP_SECRET_ROTATED, request, actor=request.user, client=client)
         response = SecretSchema(client_secret=secret)
         return response
 
@@ -259,6 +268,7 @@ class AppController:
         profile.client.set_redirect_uris(uris)
         profile.client.save(update_fields=['redirect_uris'])
         audit.info('redirect uris changed id=%s by user=%s', app_id, request.user.pk)
+        record(T.APP_CHANGED, request, actor=request.user, client=profile.client, fields=['redirect_uris'])
         return {'uris': uris}
 
     @route.put('/{app_id}/post-logout-redirect-uris', response=UriListSchema, auth=session_auth)
@@ -267,6 +277,7 @@ class AppController:
         uris = validate_uri_list(data.uris, 'post_logout_redirect_uris')
         profile.client.set_post_logout_redirect_uris(uris)
         profile.client.save(update_fields=['data'])
+        record(T.APP_CHANGED, request, actor=request.user, client=profile.client, fields=['post_logout_redirect_uris'])
         return {'uris': uris}
 
     @route.put('/{app_id}/owners', response=OwnersSchema, auth=session_auth)
@@ -276,6 +287,7 @@ class AppController:
         users = _users_by_subs(data.user_subs)
         profile.owners.set(users)
         audit.info('app owners changed id=%s by user=%s', app_id, request.user.pk)
+        record(T.APP_OWNERS_CHANGED, request, actor=request.user, client=profile.client, owners=len(users))
         return {'owners': [user_ref(u) for u in users]}
 
     @route.put('/{app_id}/access-groups', response=IdListSchema, auth=session_auth)
@@ -284,6 +296,7 @@ class AppController:
         ids = _existing_ids(Group, data.ids)
         profile.restrict_to_groups.set(ids)
         audit.info('app access groups changed id=%s by user=%s', app_id, request.user.pk)
+        record(T.APP_GROUPS_CHANGED, request, actor=request.user, client=profile.client, group_ids=sorted(ids))
         return {'ids': sorted(ids)}
 
     # --- logo ---------------------------------------------------------------------------
@@ -333,6 +346,7 @@ class AppController:
                 role = AppRole.objects.create(profile=profile, **data.model_dump())
         except IntegrityError:
             raise HttpError(400, 'Role key already exists')
+        record(T.APP_ROLES_CHANGED, request, actor=request.user, client=profile.client, action='created', role=role.key)
         return 201, role_dict(role)
 
     def _role(self, profile, role_id: int) -> AppRole:
@@ -348,11 +362,14 @@ class AppController:
         for field, value in data.model_dump(exclude_unset=True, exclude_none=True).items():
             setattr(role, field, value)
         role.save()
+        record(T.APP_ROLES_CHANGED, request, actor=request.user, client=role.profile.client, action='updated', role=role.key)
         return role_dict(role)
 
     @route.delete('/{app_id}/roles/{role_id}', response={204: None}, auth=session_auth)
     def delete_role(self, request, app_id: str, role_id: int):
-        self._role(get_profile(request, app_id), role_id).delete()
+        role = self._role(get_profile(request, app_id), role_id)
+        record(T.APP_ROLES_CHANGED, request, actor=request.user, client=role.profile.client, action='deleted', role=role.key)
+        role.delete()
         return 204, None
 
     @route.put(
@@ -369,4 +386,5 @@ class AppController:
                 + [AppRoleAssignment(role=role, group_id=i) for i in group_ids]
             )
         role = self._role(role.profile, role.pk)
+        record(T.APP_ROLES_CHANGED, request, actor=request.user, client=role.profile.client, action='assignments', role=role.key, users=len(users), groups=len(group_ids))
         return role_dict(role)

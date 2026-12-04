@@ -79,7 +79,7 @@ Nur **neue** Logins sind während eines Chepri-Ausfalls nicht möglich.
 
 ## Sicherheitsfunktionen über Pocket ID hinaus
 
-- Unveränderliches **Audit-Log** aller sicherheitsrelevanten Ereignisse.
+- Unveränderliches **Audit-Log** aller sicherheitsrelevanten Ereignisse (append-only; Nutzer sehen eigene, Chepri-Admins alle Ereignisse; Aufbewahrung 365 Tage per `prune_audit`).
 - **Sicherheits-Mails**: Login von neuem Gerät, Änderung von Passkey/TOTP/Passwort/E-Mail.
 - **Sitzungs- und Geräteverwaltung**: aktive Sitzungen und erteilte App-Zugriffe einsehen und widerrufen.
 - **Recovery-Codes**.

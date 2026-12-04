@@ -232,10 +232,31 @@ class OIDCAuthorizeHardeningMiddleware:
             if grant not in self.GRANTS:
                 return self._error(400, 'unsupported_grant_type', 'Unsupported grant_type')
             if grant == 'refresh_token' and not self._refresh_allowed(request):
+                from audit.hooks import refresh_denied
+
+                refresh_denied(request)
                 return self._error(400, 'invalid_grant', 'The refresh token is no longer valid')
+        from audit import hooks
+
+        revoked = hooks.lookup_token_for_revoke(request) if (
+            path == hooks.REVOKE and request.method == 'POST'
+        ) else None
+        sessions_user = None
+        sessions_count = 0
+        if path == hooks.SESSIONS and request.method == 'DELETE' and request.user.is_authenticated:
+            from django.contrib.auth import get_user_model
+
+            sessions_user = get_user_model().objects.filter(pk=request.user.pk).first()
+            sessions_count = hooks.session_count(request)
         response = self.get_response(request)
         if path in (self.AUTHORIZE, self.LOGOUT) and response.status_code in (301, 302, 303):
             self._allow_form_action_redirect(response)
+        if path == self.AUTHORIZE and response.status_code in (301, 302, 303):
+            hooks.authorization_granted(request, response)
+        if path == hooks.REVOKE and request.method == 'POST':
+            hooks.token_revoked(request, revoked, response)
+        if sessions_user is not None:
+            hooks.sessions_revoked(request, sessions_user, sessions_count, response)
         return response
 
     @staticmethod

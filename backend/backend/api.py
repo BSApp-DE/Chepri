@@ -4,6 +4,7 @@ from ninja_extra import NinjaExtraAPI
 from accounts.api import AuthController
 from accounts.auth import session_auth
 from apps_registry.api import AppController
+from audit.api import AuditController, MyAuditController
 from oidc.api import OIDCController
 from portal.api import PortalController
 from users.api import AvatarController, MeController
@@ -26,6 +27,8 @@ api.register_controllers(AvatarController)
 api.register_controllers(AppController)
 api.register_controllers(OIDCController)
 api.register_controllers(PortalController)
+api.register_controllers(MyAuditController)
+api.register_controllers(AuditController)
 
 
 @api.get('/config', auth=None, tags=['Config'])

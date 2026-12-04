@@ -33,6 +33,12 @@ class AccountAdapter(DefaultAccountAdapter):
         # is only reached after a password authentication.
         return super().is_login_by_code_required(login)
 
+    def authentication_failed(self, request, **credentials):
+        from audit.signals import record_login_failure
+
+        record_login_failure(request, credentials)
+        super().authentication_failed(request, **credentials)
+
     def post_login(self, request, user, *, signup, **kwargs):
         # Reached only after every login stage (incl. the e-mail-code stage) completed.
         # Mark the session so session_auth accepts it without TOTP/WebAuthn.
