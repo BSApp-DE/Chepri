@@ -7,6 +7,7 @@ from apps_registry.api import AppController
 from audit.api import AuditController, MyAuditController
 from oidc.api import OIDCController
 from portal.api import PortalController
+from sessions_mgmt.api import MyGrantsController, UserSessionsController
 from users.api import AvatarController, MeController
 from user_management.api import GroupController, PermissionController, UserController
 
@@ -29,6 +30,8 @@ api.register_controllers(OIDCController)
 api.register_controllers(PortalController)
 api.register_controllers(MyAuditController)
 api.register_controllers(AuditController)
+api.register_controllers(MyGrantsController)
+api.register_controllers(UserSessionsController)
 
 
 @api.get('/config', auth=None, tags=['Config'])

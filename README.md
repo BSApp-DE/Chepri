@@ -20,6 +20,7 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 | 🛠️ | App-Verwaltungs-Oberfläche `/apps/manage` (Tabs Allgemein · OIDC · Zugriff · Rollen · Verantwortliche; Owner sehen nur ihre Apps ohne Admin-Controls) |
 | 🛠️ | App-Portal auf `/`: Kachel-Übersicht der erlaubten Apps (Gruppenbeschränkung, Suche ab > 8 Apps), `GET /api/portal/apps` |
 | 📜 | Unveränderliches Audit-Log aller sicherheitsrelevanten Ereignisse (append-only, `prune_audit`) und Sicherheits-Mails (neues Gerät, Passwort/E-Mail/Passkey/TOTP/Recovery-Codes), `GET /api/me/audit`, `GET /api/audit` (Admins) |
+| 💻 | Sitzungen & App-Zugriffe: `/account/sessions` (Geräte, einzeln/alle anderen abmelden), `/account/apps` (Zugriff je App widerrufen), `/account/activity` (eigene Ereignisse); Admin: `/admin/audit` und Tabs „Sitzungen“/„App-Zugriffe“ im Nutzer-Dialog; `GET/DELETE /api/me/grants`, `/api/users/{sub}/sessions|grants` |
 | 👥 | Admin-Verwaltung (`/admin/users`, `/admin/groups`): Nutzer anlegen/einladen, bearbeiten, deaktivieren (beendet Sitzungen, widerruft Tokens), MFA zurücksetzen (Reauth), Gruppen & Mitglieder, Schutz des letzten Chepri-Admins |
 | 🪪 | OIDC-Provider (Authorization Code + PKCE S256, JWT-Access-Tokens, rotierende Refresh-Tokens, RP-Initiated Logout, Claims `profile`/`email`/`groups`/`roles`) |
 | 🔁 | OIDC-Übergabeseiten (Issue #12): Login-Weiterleitung mit App-Logo/-Name, Consent-, Logout-Bestätigungs- („Nur aus App“ / „Auch aus Chepri abmelden“) und Fehlerseite im Chepri-Design (hell/dunkel, DE/EN) |
@@ -40,6 +41,7 @@ Chepri/
 ├── backend/
 │   ├── backend/        # settings.py, urls.py, middleware.py (Permissions-Policy), tests.py
 │   ├── accounts/       # Profil-API, allauth-Adapter, Session-Auth
+│   ├── sessions_mgmt/  # App-Zugriffe (Grants) und Admin-Sitzungsverwaltung, Endpoints
 │   ├── audit/          # Audit-Log (AuditEvent, Signale, Hooks), Sicherheits-Mails, prune_audit, Endpoints
 │   ├── portal/         # App-Portal: GET /api/portal/apps (nur erlaubte, startbare Apps)
 │   ├── apps_registry/  # App-Verwaltung: Clients, Gruppenbeschränkung, App-Rollen, Owner, Logo

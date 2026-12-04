@@ -365,3 +365,10 @@ Muster für Interpolation (Zahlen, Namen):
 - **Sicherheits-Mails** (`audit/notifications.py`, Template `templates/audit/mail/security.txt`, DE/EN je `user.locale`, Kataloge in `locale/de`, ohne Links): neues Gerät (Fingerprint IP+UA-Hash `data.fp`, nicht in den letzten 90 Tagen unter `login_success` gesehen; erster Login überhaupt löst keine Mail aus), Passwort geändert/gesetzt/reset, E-Mail geändert (an die **alte** Adresse), Authenticator hinzugefügt/entfernt, Recovery-Codes neu erzeugt/benutzt.
 - Endpoints: `GET /api/me/audit` (nur eigene Ereignisse als `subject`, paginiert, Filter `event_type`), `GET /api/audit` (nur Chepri-Admins, sonst 403; Filter `user` (sub), `event_type`, `client`, `date_from`, `date_to`; `page_size` ≤ 100).
 - Tests: `DEBUG=True python manage.py test audit` (+ `oidc.tests.AuditTests`).
+
+## Sitzungen & App-Zugriffe (Issue #17)
+
+- `backend/sessions_mgmt/`: `GET /api/me/grants` (Apps mit Refresh-Tokens; erteilt = ältester, zuletzt genutzt = jüngster Token), `DELETE /api/me/grants/{client_id}` (löscht alle Tokens des Nutzers für den Client → nächster Refresh `invalid_grant`; Audit `oidc_token_revoked` mit `via=grant_revoke`; Back-Channel-Logout noch nicht vorhanden). Admin: `GET|DELETE /api/users/{sub}/sessions[/{id}]`, `GET /api/users/{sub}/grants`, `DELETE …/grants/{client_id}` (Recht `users.change_user` oder Chepri-Admins, sonst 403; unbekannt 404; Audit mit Actor).
+- Eigene Sitzungen laufen über allauth headless (`allauth.listSessions/deleteSessions`, Reauth via `reauth.guarded`), bereits auditiert.
+- Frontend: `/account/sessions|apps|activity` (`AccountNav`), `/admin/audit` (nur Chepri-Admins), Tabs im Nutzer-Edit-Modal (`UserAccessTab`); Komponenten in `lib/components/sessions/`, API `lib/api/sessions.ts`, `utils/userAgent.ts` (nur Anzeige), i18n `sessions.*`, `grants.*`, `activity.*`, `events.*`.
+- Tests: `DEBUG=True python manage.py test sessions_mgmt`

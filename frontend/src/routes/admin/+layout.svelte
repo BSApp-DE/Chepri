@@ -5,12 +5,13 @@
 	import { goto } from '$app/navigation';
 	import { Container, Nav, NavItem, NavLink } from '@sveltestrap/sveltestrap';
 	import { auth } from '#lib/stores/auth.svelte';
-	import { can } from '#lib/utils/adminAccess';
+	import { can, ADMIN_GROUP } from '#lib/utils/adminAccess';
 
 	let { children }: { children: Snippet } = $props();
 
 	const canUsers = $derived(can('users.view_user'));
 	const canGroups = $derived(can('auth.view_group'));
+	const canAudit = $derived(auth.hasGroup(ADMIN_GROUP));
 
 	$effect(() => {
 		if (auth.initialized && !canUsers && !canGroups) goto('/');
@@ -32,6 +33,13 @@
 			<NavItem>
 				<NavLink href="/admin/groups" active={page.url.pathname.startsWith('/admin/groups')}>
 					<i class="bi bi-shield-lock me-2"></i>{$_('admin.tab_roles')}
+				</NavLink>
+			</NavItem>
+		{/if}
+		{#if canAudit}
+			<NavItem>
+				<NavLink href="/admin/audit" active={page.url.pathname.startsWith('/admin/audit')}>
+					<i class="bi bi-journal-text me-2"></i>{$_('admin.tab_audit')}
 				</NavLink>
 			</NavItem>
 		{/if}

@@ -101,6 +101,15 @@
 							<DropdownItem href="/account/security" onclick={closeNav}>
 								<Icon name="shield-lock" class="me-2" />{$_('nav.security_page')}
 							</DropdownItem>
+							<DropdownItem href="/account/sessions" onclick={closeNav}>
+								<Icon name="laptop" class="me-2" />{$_('sessions.tab')}
+							</DropdownItem>
+							<DropdownItem href="/account/apps" onclick={closeNav}>
+								<Icon name="grid" class="me-2" />{$_('grants.tab')}
+							</DropdownItem>
+							<DropdownItem href="/account/activity" onclick={closeNav}>
+								<Icon name="clock-history" class="me-2" />{$_('activity.tab')}
+							</DropdownItem>
 							<li><hr class="dropdown-divider" /></li>
 							<DropdownItem onclick={logout}>
 								<Icon name="box-arrow-right" class="me-2" />{$_('nav.logout')}

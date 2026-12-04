@@ -11,6 +11,9 @@
 		ModalHeader,
 		ModalBody,
 		ModalFooter,
+		Nav,
+		NavItem,
+		NavLink,
 		FormGroup,
 		Label,
 		Input,
@@ -23,6 +26,7 @@
 		type AdminUser,
 		type AdminUserPage
 	} from '#lib/api/admin';
+	import UserAccessTab from '#lib/components/sessions/UserAccessTab.svelte';
 	import ReauthModal from '#lib/components/ReauthModal.svelte';
 	import { reauth } from '#lib/stores/reauth.svelte';
 	import { can } from '#lib/utils/adminAccess';
@@ -113,6 +117,7 @@
 	let saving = $state(false);
 	let editError = $state('');
 	let editNotice = $state('');
+	let editTab = $state<'details' | 'sessions' | 'grants'>('details');
 
 	function openEdit(user: AdminUser) {
 		editUser = user;
@@ -124,6 +129,7 @@
 		fGroupIds = user.groups.map((g) => g.id);
 		editError = '';
 		editNotice = '';
+		editTab = 'details';
 		editOpen = true;
 	}
 
@@ -383,123 +389,144 @@
 		{$_('admin.edit_user')}: <strong>{editUser?.email}</strong>
 	</ModalHeader>
 	<ModalBody>
-		{#if editError}<Alert color="danger" class="py-2">{editError}</Alert>{/if}
-		{#if editNotice}<Alert color="success" class="py-2">{editNotice}</Alert>{/if}
-		{#if editUser}
-			<div class="row g-3">
-				<FormGroup class="col-md-6">
-					<Label for="e-display">{$_('admin.display_name')}</Label>
-					<Input id="e-display" bind:value={fDisplayName} maxlength={150} />
-				</FormGroup>
-				<FormGroup class="col-md-6">
-					<Label for="e-locale">{$_('admin.locale')}</Label>
-					<Input id="e-locale" type="select" bind:value={fLocale}>
-						<option value="de">{$_('admin.locale_de')}</option>
-						<option value="en">{$_('admin.locale_en')}</option>
-					</Input>
-				</FormGroup>
-				<FormGroup class="col-md-6">
-					<Label for="e-first">{$_('admin.first_name')}</Label>
-					<Input id="e-first" bind:value={fFirstName} maxlength={150} />
-				</FormGroup>
-				<FormGroup class="col-md-6">
-					<Label for="e-last">{$_('admin.last_name')}</Label>
-					<Input id="e-last" bind:value={fLastName} maxlength={150} />
-				</FormGroup>
-			</div>
-			<FormGroup class="my-3">
-				<Input
-					type="switch"
-					id="e-active"
-					bind:checked={fActive}
-					disabled={editUser.is_self}
-					label={$_('admin.active')}
-				/>
-			</FormGroup>
-			{#if canManageGroups}
-				<FormGroup class="mb-3">
-					<Label>{$_('admin.roles')}</Label>
-					<div class="d-flex flex-wrap gap-3 mt-1">
-						{#each roles as role (role.id)}
-							<div class="form-check">
-								<input
-									class="form-check-input"
-									type="checkbox"
-									id="e-role-{role.id}"
-									checked={fGroupIds.includes(role.id)}
-									onchange={() => (fGroupIds = toggleGroup(fGroupIds, role.id))}
-								/>
-								<label class="form-check-label" for="e-role-{role.id}">{role.name}</label>
-							</div>
-						{/each}
-					</div>
-				</FormGroup>
-			{/if}
-
-			<h6 class="mt-4">{$_('admin.mfa_title')}</h6>
-			<p class="mb-3">
-				{#if editUser.mfa_methods.length}
-					{editUser.mfa_methods.map(mfaLabel).join(', ')}
-				{:else}
-					<span class="text-muted">{$_('admin.mfa_none')}</span>
-				{/if}
-			</p>
-
-			<h6>{$_('admin.app_roles')}</h6>
-			{#if editUser.app_roles.length}
-				<ul class="list-unstyled small mb-3">
-					{#each editUser.app_roles as ar (`${ar.app_id}:${ar.role_key}:${ar.via}`)}
-						<li>
-							<strong>{ar.app_name}</strong> · {ar.role_name}
-							<span class="text-muted">
-								({ar.via === 'user' ? $_('admin.via_direct') : ar.via})
-							</span>
-						</li>
-					{/each}
-				</ul>
-			{:else}
-				<p class="text-muted small">{$_('admin.no_app_roles')}</p>
-			{/if}
-
-			{#if canEdit}
-				<div class="d-flex flex-wrap gap-2 border-top pt-3">
-					<Button
-						color="outline-secondary"
-						size="sm"
-						onclick={() => askConfirm('resend', editUser!)}
-						disabled={!editUser.is_active}
+		<Nav tabs class="mb-3">
+			{#each ['details', 'sessions', 'grants'] as const as t (t)}
+				<NavItem>
+					<NavLink
+						active={editTab === t}
+						href="#"
+						onclick={(e) => {
+							e.preventDefault();
+							editTab = t;
+						}}
 					>
-						<i class="bi bi-envelope me-1"></i>{$_('admin.action_resend')}
-					</Button>
-					{#if !editUser.is_self}
+						{$_(`admin.edit_tab_${t}`)}
+					</NavLink>
+				</NavItem>
+			{/each}
+		</Nav>
+		{#if editUser && editTab !== 'details'}
+			<UserAccessTab sub={editUser.sub} kind={editTab} />
+		{/if}
+		{#if editTab === 'details'}
+			{#if editError}<Alert color="danger" class="py-2">{editError}</Alert>{/if}
+			{#if editNotice}<Alert color="success" class="py-2">{editNotice}</Alert>{/if}
+			{#if editUser}
+				<div class="row g-3">
+					<FormGroup class="col-md-6">
+						<Label for="e-display">{$_('admin.display_name')}</Label>
+						<Input id="e-display" bind:value={fDisplayName} maxlength={150} />
+					</FormGroup>
+					<FormGroup class="col-md-6">
+						<Label for="e-locale">{$_('admin.locale')}</Label>
+						<Input id="e-locale" type="select" bind:value={fLocale}>
+							<option value="de">{$_('admin.locale_de')}</option>
+							<option value="en">{$_('admin.locale_en')}</option>
+						</Input>
+					</FormGroup>
+					<FormGroup class="col-md-6">
+						<Label for="e-first">{$_('admin.first_name')}</Label>
+						<Input id="e-first" bind:value={fFirstName} maxlength={150} />
+					</FormGroup>
+					<FormGroup class="col-md-6">
+						<Label for="e-last">{$_('admin.last_name')}</Label>
+						<Input id="e-last" bind:value={fLastName} maxlength={150} />
+					</FormGroup>
+				</div>
+				<FormGroup class="my-3">
+					<Input
+						type="switch"
+						id="e-active"
+						bind:checked={fActive}
+						disabled={editUser.is_self}
+						label={$_('admin.active')}
+					/>
+				</FormGroup>
+				{#if canManageGroups}
+					<FormGroup class="mb-3">
+						<Label>{$_('admin.roles')}</Label>
+						<div class="d-flex flex-wrap gap-3 mt-1">
+							{#each roles as role (role.id)}
+								<div class="form-check">
+									<input
+										class="form-check-input"
+										type="checkbox"
+										id="e-role-{role.id}"
+										checked={fGroupIds.includes(role.id)}
+										onchange={() => (fGroupIds = toggleGroup(fGroupIds, role.id))}
+									/>
+									<label class="form-check-label" for="e-role-{role.id}">{role.name}</label>
+								</div>
+							{/each}
+						</div>
+					</FormGroup>
+				{/if}
+
+				<h6 class="mt-4">{$_('admin.mfa_title')}</h6>
+				<p class="mb-3">
+					{#if editUser.mfa_methods.length}
+						{editUser.mfa_methods.map(mfaLabel).join(', ')}
+					{:else}
+						<span class="text-muted">{$_('admin.mfa_none')}</span>
+					{/if}
+				</p>
+
+				<h6>{$_('admin.app_roles')}</h6>
+				{#if editUser.app_roles.length}
+					<ul class="list-unstyled small mb-3">
+						{#each editUser.app_roles as ar (`${ar.app_id}:${ar.role_key}:${ar.via}`)}
+							<li>
+								<strong>{ar.app_name}</strong> · {ar.role_name}
+								<span class="text-muted">
+									({ar.via === 'user' ? $_('admin.via_direct') : ar.via})
+								</span>
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="text-muted small">{$_('admin.no_app_roles')}</p>
+				{/if}
+
+				{#if canEdit}
+					<div class="d-flex flex-wrap gap-2 border-top pt-3">
 						<Button
-							color="outline-warning"
+							color="outline-secondary"
 							size="sm"
-							onclick={() => askConfirm('reset_mfa', editUser!)}
-							disabled={!editUser.mfa_methods.length}
-						>
-							<i class="bi bi-shield-x me-1"></i>{$_('admin.action_reset_mfa')}
-						</Button>
-						<Button
-							color="outline-danger"
-							size="sm"
-							onclick={() => askConfirm('deactivate', editUser!)}
+							onclick={() => askConfirm('resend', editUser!)}
 							disabled={!editUser.is_active}
 						>
-							<i class="bi bi-person-slash me-1"></i>{$_('admin.action_deactivate')}
+							<i class="bi bi-envelope me-1"></i>{$_('admin.action_resend')}
 						</Button>
-						{#if canDelete}
-							<Button color="danger" size="sm" onclick={() => askConfirm('delete', editUser!)}>
-								<i class="bi bi-trash me-1"></i>{$_('admin.delete')}
+						{#if !editUser.is_self}
+							<Button
+								color="outline-warning"
+								size="sm"
+								onclick={() => askConfirm('reset_mfa', editUser!)}
+								disabled={!editUser.mfa_methods.length}
+							>
+								<i class="bi bi-shield-x me-1"></i>{$_('admin.action_reset_mfa')}
 							</Button>
+							<Button
+								color="outline-danger"
+								size="sm"
+								onclick={() => askConfirm('deactivate', editUser!)}
+								disabled={!editUser.is_active}
+							>
+								<i class="bi bi-person-slash me-1"></i>{$_('admin.action_deactivate')}
+							</Button>
+							{#if canDelete}
+								<Button color="danger" size="sm" onclick={() => askConfirm('delete', editUser!)}>
+									<i class="bi bi-trash me-1"></i>{$_('admin.delete')}
+								</Button>
+							{/if}
 						{/if}
-					{/if}
-				</div>
+					</div>
+				{/if}
 			{/if}
 		{/if}
 	</ModalBody>
 	<ModalFooter>
-		<Button color="primary" onclick={saveUser} disabled={saving}>
+		<Button color="primary" onclick={saveUser} disabled={saving || editTab !== 'details'}>
 			{#if saving}<Spinner size="sm" class="me-2" />{$_('admin.saving')}{:else}{$_(
 					'admin.save'
 				)}{/if}
