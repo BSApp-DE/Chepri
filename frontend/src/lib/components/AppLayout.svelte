@@ -47,7 +47,8 @@
 <Navbar expand="md" class="border-bottom bg-body px-3 px-md-4">
 	<NavbarBrand href="/" class="d-flex align-items-center gap-2">
 		<img src={mark} alt={$_('brand.mark_alt')} width="32" height="32" class="chepri-logo" />
-		<span>Chepri</span>
+		<span class="d-none d-sm-inline">BSApp - Chepri</span>
+		<span class="d-sm-none">Chepri</span>
 	</NavbarBrand>
 	<NavbarToggler onclick={() => (isNavOpen = !isNavOpen)} aria-label={$_('nav.toggle')} />
 	<div class="collapse navbar-collapse" class:show={isNavOpen}>

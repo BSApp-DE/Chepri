@@ -18,7 +18,7 @@
 </script>
 
 <svelte:head>
-	<title>Chepri</title>
+	<title>BSApp - Chepri</title>
 </svelte:head>
 
 <AppLayout>
