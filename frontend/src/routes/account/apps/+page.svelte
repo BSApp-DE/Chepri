@@ -3,9 +3,8 @@
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte';
 	import { sessionsApi, type Grant } from '#lib/api/sessions';
-	import { Container, Alert, Spinner } from '@sveltestrap/sveltestrap';
+	import { Alert, Spinner } from '@sveltestrap/sveltestrap';
 	import GrantList from '#lib/components/sessions/GrantList.svelte';
-	import AccountNav from '#lib/components/sessions/AccountNav.svelte';
 
 	let grants = $state<Grant[]>([]);
 	let loading = $state(true);
@@ -46,8 +45,7 @@
 	}
 </script>
 
-<Container class="py-4">
-	<AccountNav active="apps" />
+<div>
 	<h4 class="mb-3">{$_('grants.title')}</h4>
 	<p class="text-muted">{$_('grants.intro')}</p>
 	{#if error}<Alert color="danger">{error}</Alert>{/if}
@@ -58,4 +56,4 @@
 	{:else}
 		<GrantList {grants} onrevoke={revoke} />
 	{/if}
-</Container>
+</div>

@@ -56,11 +56,6 @@
 						<Icon name="grid" class="me-1" />{$_('nav.portal')}
 					</NavLink>
 				</NavItem>
-				<NavItem>
-					<NavLink href="/account/security" onclick={closeNav}>
-						<Icon name="shield-check" class="me-1" />{$_('nav.security')}
-					</NavLink>
-				</NavItem>
 				{#if showAppsLink}
 					<NavItem>
 						<NavLink href="/apps/manage" onclick={closeNav}>

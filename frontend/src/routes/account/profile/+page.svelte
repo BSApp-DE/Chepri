@@ -9,7 +9,6 @@
 	import { setLocale } from '#lib/i18n';
 	import { failureKey } from '#lib/utils/authResult';
 	import {
-		Container,
 		Row,
 		Col,
 		Card,
@@ -156,12 +155,9 @@
 	const shownAvatar = $derived(auth.user?.avatar_url ?? null);
 </script>
 
-<Container class="py-4">
+<div>
 	<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
 		<h4 class="mb-0">{$_('profile.title')}</h4>
-		<Button color="primary" outline href="/account/security">
-			<Icon name="shield-lock" class="me-1" />{$_('profile.go_security')}
-		</Button>
 	</div>
 	<Row>
 		<Col lg={4} class="mb-4">
@@ -326,6 +322,5 @@
 			</Card>
 		</Col>
 	</Row>
-</Container>
-
+</div>
 <ReauthModal />

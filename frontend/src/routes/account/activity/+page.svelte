@@ -3,9 +3,8 @@
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte';
 	import { sessionsApi, EVENT_TYPES, type AuditPage } from '#lib/api/sessions';
-	import { Container, Alert, Spinner, Input } from '@sveltestrap/sveltestrap';
+	import { Alert, Spinner, Input } from '@sveltestrap/sveltestrap';
 	import AuditTable from '#lib/components/sessions/AuditTable.svelte';
-	import AccountNav from '#lib/components/sessions/AccountNav.svelte';
 
 	const pageSize = 25;
 	let data = $state<AuditPage | null>(null);
@@ -44,8 +43,7 @@
 	}
 </script>
 
-<Container class="py-4">
-	<AccountNav active="activity" />
+<div>
 	<h4 class="mb-3">{$_('activity.title')}</h4>
 	<p class="text-muted">{$_('activity.intro')}</p>
 	<div class="mb-3 col-md-4 p-0">
@@ -76,4 +74,4 @@
 			}}
 		/>
 	{/if}
-</Container>
+</div>

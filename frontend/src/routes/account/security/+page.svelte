@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte';
 	import { allauth, type Authenticator } from '#lib/api/allauth';
-	import { Container, Row, Col, Button, Icon } from '@sveltestrap/sveltestrap';
+	import { Row, Col } from '@sveltestrap/sveltestrap';
 	import ReauthModal from '#lib/components/ReauthModal.svelte';
 	import PasskeySection from '#lib/components/security/PasskeySection.svelte';
 	import TotpSection from '#lib/components/security/TotpSection.svelte';
@@ -43,12 +43,9 @@
 	}
 </script>
 
-<Container class="py-4">
+<div>
 	<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
 		<h4 class="mb-0">{$_('security.title')}</h4>
-		<Button color="primary" outline href="/account/profile">
-			<Icon name="person-gear" class="me-1" />{$_('security.go_profile')}
-		</Button>
 	</div>
 	<Row>
 		<Col lg={6}>
@@ -73,6 +70,5 @@
 			/>
 		</Col>
 	</Row>
-</Container>
-
+</div>
 <ReauthModal />

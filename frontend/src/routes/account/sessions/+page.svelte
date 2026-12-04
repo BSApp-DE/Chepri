@@ -5,10 +5,9 @@
 	import { allauth } from '#lib/api/allauth';
 	import type { SessionInfo } from '#lib/api/sessions';
 	import { reauth } from '#lib/stores/reauth.svelte';
-	import { Container, Alert, Button, Spinner } from '@sveltestrap/sveltestrap';
+	import { Alert, Button, Spinner } from '@sveltestrap/sveltestrap';
 	import ReauthModal from '#lib/components/ReauthModal.svelte';
 	import SessionList from '#lib/components/sessions/SessionList.svelte';
-	import AccountNav from '#lib/components/sessions/AccountNav.svelte';
 
 	let sessions = $state<SessionInfo[]>([]);
 	let loading = $state(true);
@@ -53,8 +52,7 @@
 	}
 </script>
 
-<Container class="py-4">
-	<AccountNav active="sessions" />
+<div>
 	<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
 		<h4 class="mb-0">{$_('sessions.title')}</h4>
 		<Button color="danger" outline disabled={!others.length} onclick={revokeOthers}>
@@ -70,5 +68,5 @@
 	{:else}
 		<SessionList {sessions} onrevoke={revokeOne} />
 	{/if}
-</Container>
+</div>
 <ReauthModal />
