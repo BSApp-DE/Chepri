@@ -22,9 +22,9 @@
 		Icon
 	} from '@sveltestrap/sveltestrap';
 	import FormField from '#lib/components/FormField.svelte';
+	import AvatarCropper from '#lib/components/AvatarCropper.svelte';
 	import ReauthModal from '#lib/components/ReauthModal.svelte';
 
-	const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 	const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 	let firstName = $state('');
@@ -41,7 +41,6 @@
 	let emailErrorKey = $state<string | null>(null);
 
 	let avatarFile = $state<File | null>(null);
-	let avatarPreview = $state<string | null>(null);
 	let avatarBusy = $state(false);
 	let avatarError = $state<string | null>(null);
 	let avatarHintWarning = $state(false);
@@ -114,28 +113,23 @@
 	function onFileChange() {
 		const file = fileInput?.files?.[0] ?? null;
 		avatarError = null;
-		if (avatarPreview) URL.revokeObjectURL(avatarPreview);
 		avatarFile = file;
-		avatarPreview = file ? URL.createObjectURL(file) : null;
 		// Only a hint: the server stays authoritative and its error is shown on upload.
-		avatarHintWarning =
-			!!file && (file.size > MAX_AVATAR_BYTES || !AVATAR_TYPES.includes(file.type));
+		avatarHintWarning = !!file && !AVATAR_TYPES.includes(file.type);
 	}
 
 	function resetFile() {
-		if (avatarPreview) URL.revokeObjectURL(avatarPreview);
 		avatarFile = null;
-		avatarPreview = null;
 		avatarHintWarning = false;
 		if (fileInput) fileInput.value = '';
 	}
 
-	async function uploadAvatar() {
-		if (!avatarFile) return;
+	/** Receives the cropped square from the cropper and uploads it. */
+	async function uploadAvatar(blob: Blob) {
 		avatarBusy = true;
 		avatarError = null;
 		try {
-			await profileApi.uploadAvatar(avatarFile);
+			await profileApi.uploadAvatar(new File([blob], 'avatar.webp', { type: blob.type }));
 			await auth.refreshUser();
 			resetFile();
 		} catch (err) {
@@ -159,7 +153,7 @@
 		}
 	}
 
-	const shownAvatar = $derived(avatarPreview ?? auth.user?.avatar_url ?? null);
+	const shownAvatar = $derived(auth.user?.avatar_url ?? null);
 </script>
 
 <Container class="py-4">
@@ -176,42 +170,46 @@
 					<h6 class="text-muted text-uppercase small fw-semibold mb-3">
 						{$_('profile.section_avatar')}
 					</h6>
-					<div class="text-center mb-3">
-						{#if shownAvatar}
-							<img
-								src={shownAvatar}
-								alt={$_('profile.avatar_alt')}
-								width="128"
-								height="128"
-								class="rounded-circle border"
-							/>
-						{:else}
-							<Icon name="person-circle" class="text-secondary" style="font-size: 8rem" />
-						{/if}
-					</div>
-					<label for="avatar-file" class="form-label small">{$_('profile.avatar_choose')}</label>
-					<input
-						id="avatar-file"
-						type="file"
-						class="form-control mb-2"
-						accept="image/jpeg,image/png,image/webp"
-						bind:this={fileInput}
-						onchange={onFileChange}
-					/>
-					<p class="text-muted small">{$_('profile.avatar_hint')}</p>
+					{#if avatarFile}
+						<AvatarCropper
+							file={avatarFile}
+							busy={avatarBusy}
+							onconfirm={uploadAvatar}
+							oncancel={resetFile}
+						/>
+					{:else}
+						<div class="text-center mb-3">
+							{#if shownAvatar}
+								<img
+									src={shownAvatar}
+									alt={$_('profile.avatar_alt')}
+									width="128"
+									height="128"
+									class="rounded-circle border"
+								/>
+							{:else}
+								<Icon name="person-circle" class="text-secondary" style="font-size: 8rem" />
+							{/if}
+						</div>
+					{/if}
 					{#if avatarHintWarning}
 						<Alert color="warning" class="py-2 small">{$_('profile.avatar_warning')}</Alert>
 					{/if}
 					{#if avatarError}
 						<Alert color="danger" class="py-2 small">{avatarError}</Alert>
 					{/if}
-					<div class="d-flex gap-2 flex-wrap">
-						<Button color="primary" disabled={!avatarFile || avatarBusy} onclick={uploadAvatar}>
-							{#if avatarBusy}<Spinner size="sm" class="me-2" />{/if}{$_('profile.avatar_upload')}
-						</Button>
-						{#if avatarFile}
-							<Button color="secondary" outline onclick={resetFile}>{$_('admin.cancel')}</Button>
-						{:else if auth.user?.avatar_url}
+					<div class:d-none={!!avatarFile}>
+						<label for="avatar-file" class="form-label small">{$_('profile.avatar_choose')}</label>
+						<input
+							id="avatar-file"
+							type="file"
+							class="form-control mb-2"
+							accept="image/jpeg,image/png,image/webp"
+							bind:this={fileInput}
+							onchange={onFileChange}
+						/>
+						<p class="text-muted small">{$_('profile.avatar_hint')}</p>
+						{#if auth.user?.avatar_url}
 							<Button color="danger" outline disabled={avatarBusy} onclick={deleteAvatar}>
 								{$_('profile.avatar_delete')}
 							</Button>

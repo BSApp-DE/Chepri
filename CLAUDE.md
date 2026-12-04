@@ -159,7 +159,7 @@ Django's eingebautes Groups-&-Permissions-System wird genutzt. Gruppen und Recht
 - `GET /api/permissions` — alle vergabbaren Berechtigungen auflisten (`auth.add_group` oder `auth.change_group` oder is_staff); interne Apps (admin, contenttypes, sessions) werden gefiltert
 
 ### Frontend-Seiten
-- `/account/profile` — Name/Anzeigename/Sprache (schaltet UI-Locale), Avatar, E-Mail ändern, Gruppen; `/account/security` — Passkeys (Liste/Hinzufügen/Umbenennen/Löschen), TOTP, Recovery-Codes (Status/Neu erzeugen), Passwort setzen/ändern; `/profile` leitet um
+- `/account/profile` — Name/Anzeigename/Sprache (schaltet UI-Locale), Avatar (Client-Zuschnitt per Canvas → 512×512-WebP, Server re-encodet weiter), E-Mail ändern, Gruppen; `/account/security` — Passkeys (Liste/Hinzufügen/Umbenennen/Löschen), TOTP, Recovery-Codes (Status/Neu erzeugen), Passwort setzen/ändern; `/profile` leitet um
 - `/admin` — Benutzerverwaltung (Tabelle + Edit-Modal), Gruppenübersicht; nur sichtbar/zugänglich wenn Admin-Recht
 
 ### Frontend-Store

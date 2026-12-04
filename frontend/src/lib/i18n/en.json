@@ -73,8 +73,8 @@
 		"section_avatar": "Profile picture",
 		"avatar_alt": "Profile picture",
 		"avatar_choose": "Choose image",
-		"avatar_hint": "JPEG, PNG or WebP, max. 2 MB, up to 4096×4096 px. It is cropped to a square.",
-		"avatar_warning": "This file looks too large or has an unsupported type. The server makes the final decision.",
+		"avatar_hint": "JPEG, PNG or WebP, max. 2 MB after cropping. Choose the visible area in the next step.",
+		"avatar_warning": "This file type is not supported. The server makes the final decision.",
 		"avatar_upload": "Upload",
 		"avatar_delete": "Remove picture",
 		"avatar_confirm_delete": "Really remove your profile picture?",
@@ -91,7 +91,12 @@
 		"email_hint": "The new address must be verified with a code before it becomes active. A notice is sent to your current address.",
 		"email_change": "Change email",
 		"section_set_password": "Set a password",
-		"set_password_hint": "You signed up without a password. You can add one as an additional way to sign in."
+		"set_password_hint": "You signed up without a password. You can add one as an additional way to sign in.",
+		"crop_hint": "Drag the image to position it and use the slider or mouse wheel to zoom. The circle shows the visible area.",
+		"crop_zoom": "Zoom",
+		"crop_apply": "Crop & upload",
+		"crop_error": "This image could not be processed.",
+		"crop_canvas_label": "Image crop area: drag or use the arrow keys to move the image"
 	},
 	"mfa": {
 		"step_title": "Two-Factor Authentication",
