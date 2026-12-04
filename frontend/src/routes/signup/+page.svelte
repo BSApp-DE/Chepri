@@ -22,7 +22,6 @@
 	let phase = $state<Phase>('choose');
 	let method = $state<'passkey' | 'password'>('password');
 
-	let username = $state('');
 	let email = $state('');
 	let password = $state('');
 	let passwordConfirm = $state('');
@@ -124,8 +123,8 @@
 		try {
 			const result =
 				method === 'passkey'
-					? await auth.signupWithPasskey(username, email)
-					: await auth.signup(username, email, password);
+					? await auth.signupWithPasskey(email)
+					: await auth.signup(email, password);
 			if (result.kind === 'pending' || result.kind === 'authenticated') {
 				phase = 'onboarding';
 				password = passwordConfirm = '';
@@ -292,15 +291,6 @@
 		</p>
 	{:else if step === 'form'}
 		<Form onsubmit={handleSubmit}>
-			<FormField
-				id="username"
-				label={$_('register.username')}
-				bind:value={username}
-				placeholder={$_('register.username_placeholder')}
-				required
-				autocomplete="username"
-				icon="person"
-			/>
 			<FormField
 				id="email"
 				label={$_('register.email')}

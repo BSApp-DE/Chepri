@@ -169,8 +169,8 @@ AUTHENTICATION_BACKENDS = [
 ]
 ACCOUNT_ADAPTER = 'accounts.adapters.AccountAdapter'
 MFA_ADAPTER = 'accounts.adapters.MFAAdapter'
-ACCOUNT_LOGIN_METHODS = {'email', 'username'}
-ACCOUNT_SIGNUP_FIELDS = ['email*', 'username*', 'password1*']
+ACCOUNT_LOGIN_METHODS = {'email'}
+ACCOUNT_SIGNUP_FIELDS = ['email*', 'password1*']
 ACCOUNT_EMAIL_VERIFICATION = 'mandatory'
 ACCOUNT_EMAIL_VERIFICATION_BY_CODE_ENABLED = True
 ACCOUNT_PREVENT_ENUMERATION = True

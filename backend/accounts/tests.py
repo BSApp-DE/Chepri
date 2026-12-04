@@ -35,8 +35,8 @@ class Base(TestCase):
 
 @override_settings(ALLOW_REGISTRATION=True)
 class SignupTests(Base):
-    def signup(self, email='new@x.de', username='newuser'):
-        return self.post('/auth/signup', {'email': email, 'username': username, 'password': PW})
+    def signup(self, email='new@x.de'):
+        return self.post('/auth/signup', {'email': email, 'password': PW})
 
     def test_signup_verify_by_code_and_no_token_in_response(self):
         r = self.signup()
@@ -62,10 +62,24 @@ class SignupTests(Base):
         Authenticator.objects.create(user=u, type=Authenticator.Type.TOTP, data={'secret': SECRET})
         self.assertEqual(self.client.get('/api/users').status_code, 200)
 
+    def test_signup_generates_unique_username_without_asking(self):
+        from django.contrib.auth import get_user_model
+
+        self.assertEqual(self.signup('same@x.de').status_code, 401)
+        self.assertEqual(self.signup('same@y.de').status_code, 401)
+        names = list(get_user_model().objects.values_list('username', flat=True))
+        self.assertEqual(len(names), 2)
+        self.assertTrue(all(names) and len(set(names)) == 2)
+
+    def test_login_by_username_no_longer_possible(self):
+        mfa_user('alice', 'alice@x.de', PW)
+        r = self.post('/auth/login', {'username': 'alice', 'password': PW})
+        self.assertEqual(r.status_code, 400)
+
     def test_signup_existing_email_does_not_reveal_account(self):
         mfa_user('taken', 'taken@x.de')
-        r1 = self.signup('taken@x.de', 'other1')
-        r2 = self.signup('fresh@x.de', 'other2')
+        r1 = self.signup('taken@x.de')
+        r2 = self.signup('fresh@x.de')
         self.assertEqual(r1.status_code, r2.status_code)
         self.assertEqual(self.flows(r1), self.flows(r2))
 
@@ -73,7 +87,7 @@ class SignupTests(Base):
 class RegistrationToggleTests(Base):
     @override_settings(ALLOW_REGISTRATION=False)
     def test_signup_impossible_when_disabled(self):
-        r = self.post('/auth/signup', {'email': 'n@x.de', 'username': 'n', 'password': PW})
+        r = self.post('/auth/signup', {'email': 'n@x.de', 'password': PW})
         self.assertEqual(r.status_code, 403)
         self.assertEqual(len(mail.outbox), 0)
         self.assertEqual(Client().get('/api/config').json(), {'allow_registration': False})
@@ -89,7 +103,7 @@ class LoginAndMFATests(Base):
         self.user = mfa_user('alice', 'alice@x.de', PW)
 
     def test_password_login_requires_totp(self):
-        r = self.post('/auth/login', {'username': 'alice', 'password': PW})
+        r = self.post('/auth/login', {'email': 'alice@x.de', 'password': PW})
         self.assertEqual(r.status_code, 401)
         self.assertIn('mfa_authenticate', self.flows(r))
         self.assertEqual(self.client.get('/api/auth/me').status_code, 401)
@@ -115,17 +129,17 @@ class LoginAndMFATests(Base):
     def test_login_rate_limited(self):
         codes = set()
         for _ in range(8):
-            r = self.post('/auth/login', {'username': 'alice', 'password': 'wrong-password-1'})
+            r = self.post('/auth/login', {'email': 'alice@x.de', 'password': 'wrong-password-1'})
             codes |= {e['code'] for e in r.json().get('errors', [])}
         self.assertIn('too_many_login_attempts', codes)
         # even the right password is refused while locked
-        r = self.post('/auth/login', {'username': 'alice', 'password': PW})
+        r = self.post('/auth/login', {'email': 'alice@x.de', 'password': PW})
         self.assertEqual(r.status_code, 400)
 
     def test_login_wrong_user_same_error_as_wrong_password(self):
-        a = self.post('/auth/login', {'username': 'alice', 'password': 'wrong-password-1'})
+        a = self.post('/auth/login', {'email': 'alice@x.de', 'password': 'wrong-password-1'})
         cache.clear()
-        b = self.post('/auth/login', {'username': 'ghost', 'password': 'wrong-password-1'})
+        b = self.post('/auth/login', {'email': 'ghost@x.de', 'password': 'wrong-password-1'})
         self.assertEqual(a.status_code, b.status_code)
         self.assertEqual(a.json()['errors'][0]['code'], b.json()['errors'][0]['code'])
 
@@ -182,7 +196,7 @@ class EmailCodeSecondFactorTests(Base):
 
     def login(self, name='dave'):
         mail.outbox.clear()
-        return self.post('/auth/login', {'username': name, 'password': PW})
+        return self.post('/auth/login', {'email': f'{name}@x.de', 'password': PW})
 
     def sent_code(self):
         self.assertEqual(len(mail.outbox), 1)
@@ -228,7 +242,7 @@ class EmailCodeSecondFactorTests(Base):
     def test_totp_user_gets_totp_stage_and_no_email(self):
         mfa_user('erin', 'erin@x.de', PW)
         mail.outbox.clear()
-        r = self.post('/auth/login', {'username': 'erin', 'password': PW})
+        r = self.post('/auth/login', {'email': 'erin@x.de', 'password': PW})
         self.assertIn('mfa_authenticate', self.flows(r))
         self.assertNotIn('login_by_code', self.flows(r))
         self.assertEqual(len(mail.outbox), 0)
@@ -239,7 +253,7 @@ class EmailCodeSecondFactorTests(Base):
         u = verify_email(get_user_model().objects.create_user('pk', 'pk@x.de', PW))
         Authenticator.objects.create(user=u, type=Authenticator.Type.WEBAUTHN, data={'name': 'k'})
         mail.outbox.clear()
-        r = self.post('/auth/login', {'username': 'pk', 'password': PW})
+        r = self.post('/auth/login', {'email': 'pk@x.de', 'password': PW})
         self.assertIn('mfa_authenticate', self.flows(r))
         self.assertNotIn('login_by_code', self.flows(r))
         self.assertEqual(len(mail.outbox), 0)
@@ -258,7 +272,7 @@ class EmailCodeSecondFactorTests(Base):
         u = get_user_model().objects.create_user('unv', 'unv@x.de', PW)
         EmailAddress.objects.create(user=u, email=u.email, verified=False, primary=True)
         mail.outbox.clear()
-        r = self.post('/auth/login', {'username': 'unv', 'password': PW})
+        r = self.post('/auth/login', {'email': 'unv@x.de', 'password': PW})
         self.assertNotIn('login_by_code', self.flows(r))
         self.assertIn('verify_email', self.flows(r))
 

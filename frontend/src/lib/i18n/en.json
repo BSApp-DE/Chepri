@@ -18,8 +18,6 @@
 	},
 	"login": {
 		"title": "Login",
-		"username": "Username or email",
-		"username_placeholder": "username or name@example.com",
 		"password": "Password",
 		"password_placeholder": "••••••••",
 		"error_invalid": "Invalid credentials",
@@ -32,12 +30,11 @@
 		"passkey_failed": "Passkey sign-in failed.",
 		"or": "or",
 		"forgot_password": "Forgot password?",
-		"registered": "Account created. Sign in with your password; we will send you an email code."
+		"registered": "Account created. Sign in with your password; we will send you an email code.",
+		"email": "Email"
 	},
 	"register": {
 		"title": "Register",
-		"username": "Username",
-		"username_placeholder": "your_username",
 		"email": "Email",
 		"email_placeholder": "you@example.com",
 		"password": "Password",
@@ -161,7 +158,6 @@
 		"wrong_password": "Current password is incorrect.",
 		"password_weak": "The password is too weak (min. 12 characters, not too common).",
 		"email_taken": "This email address is already in use.",
-		"username_taken": "This username is already taken.",
 		"signup_closed": "Registration is disabled.",
 		"unexpected": "An unexpected error occurred."
 	},

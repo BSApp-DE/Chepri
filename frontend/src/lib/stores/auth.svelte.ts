@@ -98,8 +98,8 @@ class AuthStore {
 		}
 	}
 
-	login(username: string, password: string) {
-		return this.run(() => allauth.login({ username, password }));
+	login(email: string, password: string) {
+		return this.run(() => allauth.login({ email, password }));
 	}
 
 	/** Passwordless login with an already obtained WebAuthn credential (passkey). */
@@ -121,13 +121,13 @@ class AuthStore {
 		);
 	}
 
-	signup(username: string, email: string, password: string) {
-		return this.run(() => allauth.signup({ username, email, password }));
+	signup(email: string, password: string) {
+		return this.run(() => allauth.signup({ email, password }));
 	}
 
 	/** Start a passkey signup; the next pending flow tells which step follows. */
-	signupWithPasskey(username: string, email: string) {
-		return this.run(() => allauth.webauthnSignup({ username, email }));
+	signupWithPasskey(email: string) {
+		return this.run(() => allauth.webauthnSignup({ email }));
 	}
 
 	/** Finish the passkey signup with the created credential. */

@@ -18,6 +18,7 @@
 		DropdownToggle,
 		DropdownMenu,
 		DropdownItem,
+		Button,
 		Icon
 	} from '@sveltestrap/sveltestrap';
 
@@ -86,7 +87,7 @@
 								/>
 							{:else}
 								<Icon name="person-circle" class="me-1" />
-							{/if}{auth.user?.username ?? '…'}
+							{/if}{auth.user?.display_name || auth.user?.email || '…'}
 						</DropdownToggle>
 						<DropdownMenu end>
 							<DropdownItem href="/profile" onclick={closeNav}>
@@ -105,13 +106,15 @@
 				</NavItem>
 				{#if appConfig.allowRegistration}
 					<NavItem class="mb-1 mb-md-0">
-						<NavLink
+						<Button
 							href="/signup"
-							class="btn btn-primary btn-sm text-white w-100 w-md-auto"
+							color="primary"
+							size="sm"
+							class="w-100 w-md-auto"
 							onclick={closeNav}
 						>
 							{$_('nav.register')}
-						</NavLink>
+						</Button>
 					</NavItem>
 				{/if}
 			{/if}

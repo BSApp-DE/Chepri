@@ -248,8 +248,8 @@
 					</h6>
 
 					<div class="mb-3">
-						<p class="small fw-medium text-secondary mb-1">{$_('profile.username')}</p>
-						<p class="mb-0 fw-semibold">{auth.user?.username}</p>
+						<p class="small fw-medium text-secondary mb-1">{$_('profile.email')}</p>
+						<p class="mb-0 fw-semibold">{auth.user?.email}</p>
 					</div>
 
 					<div class="mb-4">

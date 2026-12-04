@@ -13,7 +13,7 @@
 	import { failureKey } from '#lib/utils/authResult';
 	import { conditionalUiSupported, getAssertion, webauthnSupported } from '#lib/utils/webauthn';
 
-	let username = $state('');
+	let email = $state('');
 	let password = $state('');
 	let errorKey = $state<string | null>(null);
 	let passkeyBusy = $state(false);
@@ -68,7 +68,7 @@
 		e.preventDefault();
 		errorKey = null;
 		try {
-			const result = await auth.login(username, password);
+			const result = await auth.login(email, password);
 			errorKey = failureKey(result);
 			if (result.kind === 'unauthenticated') errorKey = 'auth_error.unexpected';
 		} catch {
@@ -104,13 +104,14 @@
 	{/if}
 	<Form onsubmit={handleCredentials}>
 		<FormField
-			id="username"
-			label={$_('login.username')}
-			bind:value={username}
-			placeholder={$_('login.username_placeholder')}
+			id="email"
+			label={$_('login.email')}
+			type="email"
+			bind:value={email}
+			placeholder={$_('register.email_placeholder')}
 			required
-			autocomplete="username webauthn"
-			icon="person"
+			autocomplete="email webauthn"
+			icon="envelope"
 		/>
 		<FormField
 			id="password"

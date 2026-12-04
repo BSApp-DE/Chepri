@@ -134,10 +134,8 @@ export const allauth = {
 	logout: () => call('DELETE', '/auth/session'),
 
 	// Login / signup
-	login: (body: { username?: string; email?: string; password: string }) =>
-		call('POST', '/auth/login', body),
-	signup: (body: { username: string; email: string; password: string }) =>
-		call('POST', '/auth/signup', body),
+	login: (body: { email: string; password: string }) => call('POST', '/auth/login', body),
+	signup: (body: { email: string; password: string }) => call('POST', '/auth/signup', body),
 	verifyEmail: (key: string) => call('POST', '/auth/email/verify', { key }),
 	mfaAuthenticate: (code: string) => call('POST', '/auth/2fa/authenticate', { code }),
 	confirmLoginCode: (code: string) => call('POST', '/auth/code/confirm', { code }),
@@ -157,8 +155,7 @@ export const allauth = {
 	/** Creation options for the pending passkey-signup stage (`mfa_signup_webauthn`). */
 	webauthnSignupOptions: () => call<{ creation_options: unknown }>('GET', '/auth/webauthn/signup'),
 	/** Start a passkey signup (no password). */
-	webauthnSignup: (body: { email: string; username?: string }) =>
-		call('POST', '/auth/webauthn/signup', body),
+	webauthnSignup: (body: { email: string }) => call('POST', '/auth/webauthn/signup', body),
 	/** Finish a passkey signup with the created credential. */
 	webauthnSignupFinish: (name: string, credential: unknown) =>
 		call('PUT', '/auth/webauthn/signup', { name, credential }),
@@ -216,7 +213,6 @@ const ERROR_KEYS: Record<string, string> = {
 	password_entirely_numeric: 'auth_error.password_weak',
 	password_too_similar: 'auth_error.password_weak',
 	email_taken: 'auth_error.email_taken',
-	username_taken: 'auth_error.username_taken',
 	signup_closed: 'auth_error.signup_closed'
 };
 

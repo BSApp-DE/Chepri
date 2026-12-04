@@ -18,8 +18,6 @@
 	},
 	"login": {
 		"title": "Anmelden",
-		"username": "Benutzername oder E-Mail",
-		"username_placeholder": "benutzername oder name@beispiel.de",
 		"password": "Passwort",
 		"error_invalid": "Ungültige Anmeldedaten",
 		"error_failed": "Anmeldung fehlgeschlagen. Bitte erneut versuchen.",
@@ -32,12 +30,11 @@
 		"passkey_failed": "Anmeldung mit Passkey fehlgeschlagen.",
 		"or": "oder",
 		"forgot_password": "Passwort vergessen?",
-		"registered": "Konto erstellt. Melde dich mit deinem Passwort an; wir senden dir einen E-Mail-Code."
+		"registered": "Konto erstellt. Melde dich mit deinem Passwort an; wir senden dir einen E-Mail-Code.",
+		"email": "E-Mail"
 	},
 	"register": {
 		"title": "Registrieren",
-		"username": "Benutzername",
-		"username_placeholder": "benutzername",
 		"email": "E-Mail",
 		"email_placeholder": "du@beispiel.de",
 		"password": "Passwort",
@@ -161,7 +158,6 @@
 		"wrong_password": "Das aktuelle Passwort ist falsch.",
 		"password_weak": "Das Passwort ist zu schwach (mind. 12 Zeichen, nicht zu gebräuchlich).",
 		"email_taken": "Diese E-Mail-Adresse wird bereits verwendet.",
-		"username_taken": "Dieser Benutzername ist bereits vergeben.",
 		"signup_closed": "Die Registrierung ist deaktiviert.",
 		"unexpected": "Ein unerwarteter Fehler ist aufgetreten."
 	},
