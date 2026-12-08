@@ -1,6 +1,7 @@
 from apps_registry.models import ADMIN_GROUP
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.db.models import Q
 from ninja.errors import HttpError
 
 
@@ -49,3 +50,63 @@ def require_can_manage_account(request, target) -> None:
 
 def admin_group() -> Group | None:
     return Group.objects.filter(name=ADMIN_GROUP).first()
+
+
+# ── Rechteausweitung über Gruppen (Issue #30) ────────────────────────────────
+
+# Rechte, mit denen man Konten, Gruppen oder Apps global verwaltet: nur Chepri-Admins vergeben sie.
+PRIVILEGED_PERMISSIONS = Q(content_type__app_label__in=('users', 'auth')) | Q(
+    content_type__app_label='apps_registry', codename='manage_all_clients'
+)
+
+
+def _perm_label(p) -> str:
+    return f'{p.content_type.app_label}.{p.codename}'
+
+
+def is_privileged_group(group: Group) -> bool:
+    return (
+        group.name == ADMIN_GROUP or group.permissions.filter(PRIVILEGED_PERMISSIONS).exists()
+    )
+
+
+def require_can_grant_permissions(request, permissions) -> None:
+    """Non-admins may only hand out non-privileged permissions they hold themselves."""
+    if is_chepri_admin(request.user):
+        return
+    for p in permissions.select_related('content_type'):
+        if (
+            p.content_type.app_label in ('users', 'auth')
+            or p.codename == 'manage_all_clients'
+            or not request.user.has_perm(_perm_label(p))
+        ):
+            raise HttpError(403, 'Forbidden')
+
+
+def require_can_assign_group(request, group: Group) -> None:
+    """Membership of ``group`` may only be changed by admins, or for a non-privileged group
+    whose permissions the actor holds himself."""
+    if is_chepri_admin(request.user):
+        return
+    if is_privileged_group(group):
+        raise HttpError(403, 'Forbidden')
+    require_can_grant_permissions(request, group.permissions.all())
+
+
+def require_can_change_memberships(request, target, old_ids: set[int], new_ids: set[int]) -> None:
+    """Checks the *difference* of a user's groups; no self-service group changes for non-admins."""
+    changed = old_ids ^ new_ids
+    if not changed or is_chepri_admin(request.user):
+        return
+    if target.pk == request.user.pk:
+        raise HttpError(403, 'Forbidden')
+    for group in Group.objects.filter(pk__in=changed):
+        require_can_assign_group(request, group)
+
+
+def require_can_edit_group(request, group: Group) -> None:
+    """Changing a group's permissions: not for privileged groups, not for one's own groups."""
+    if is_chepri_admin(request.user):
+        return
+    if is_privileged_group(group) or request.user.groups.filter(pk=group.pk).exists():
+        raise HttpError(403, 'Forbidden')

@@ -32,6 +32,10 @@ from .perms import (
     is_active_admin,
     is_admin_account,
     is_chepri_admin,
+    require_can_assign_group,
+    require_can_change_memberships,
+    require_can_edit_group,
+    require_can_grant_permissions,
     require_can_manage_account,
     require_perm,
 )
@@ -269,8 +273,8 @@ class UserController:
         if data.locale not in LOCALES:
             raise HttpError(400, 'invalid_locale')
         groups = _valid_groups(data.groups)
-        if any(g.name == ADMIN_GROUP for g in groups) and not is_chepri_admin(request.user):
-            raise HttpError(403, 'Forbidden')
+        for g in groups:
+            require_can_assign_group(request, g)
         with transaction.atomic():
             user = User(
                 email=email,
@@ -306,7 +310,11 @@ class UserController:
         groups = None
         if data.groups is not None:
             groups = _valid_groups(data.groups)
-            _check_admin_group_change(request, user, {g.pk for g in groups})
+            new_ids = {g.pk for g in groups}
+            require_can_change_memberships(
+                request, user, {g.pk for g in user.groups.all()}, new_ids
+            )
+            _check_admin_group_change(request, user, new_ids)
         username = None
         if data.username is not None:
             username = data.username.strip()
@@ -432,17 +440,18 @@ class GroupController:
             raise HttpError(400, 'invalid_name')
         if Group.objects.filter(name__iexact=name).exists():
             raise HttpError(400, 'name_taken')
+        perms = Permission.objects.filter(ASSIGNABLE, pk__in=data.permissions)
+        require_can_grant_permissions(request, perms)
         group = Group.objects.create(name=name)
         record(T.GROUP_CHANGED, request, actor=request.user, action='created', group_id=group.pk, group=name)
-        group.permissions.set(Permission.objects.filter(ASSIGNABLE, pk__in=data.permissions))
+        group.permissions.set(perms)
         return _group_to_dict(group)
 
     @route.patch('/{group_id}', response=GroupDetailSchema, auth=session_auth)
     def update_group(self, request, group_id: int, data: UpdateGroupSchema):
         require_perm(request, 'auth.change_group')
         group = self._get(group_id)
-        if group.name == ADMIN_GROUP and not is_chepri_admin(request.user):
-            raise HttpError(403, 'Forbidden')
+        require_can_edit_group(request, group)
         if data.name is not None:
             name = data.name.strip()
             if group.name == ADMIN_GROUP and name != ADMIN_GROUP:
@@ -455,6 +464,7 @@ class GroupController:
             group.save()
         if data.permissions is not None:
             perms = Permission.objects.filter(ASSIGNABLE, pk__in=data.permissions)
+            require_can_grant_permissions(request, perms)
             if group.name == ADMIN_GROUP and not perms.filter(
                 codename='manage_all_clients'
             ).exists():
@@ -469,6 +479,7 @@ class GroupController:
         group = self._get(group_id)
         if group.name == ADMIN_GROUP:
             raise HttpError(400, 'protected_group')
+        require_can_edit_group(request, group)
         gid, gname = group.pk, group.name
         group.delete()
         record(T.GROUP_CHANGED, request, actor=request.user, action='deleted', group_id=gid, group=gname)
@@ -489,6 +500,12 @@ class GroupController:
         members = list(User.objects.filter(sub__in=data.user_subs))
         if len(members) != len(set(data.user_subs)):
             raise HttpError(400, 'unknown_user')
+        old_pks = set(group.user_set.values_list('pk', flat=True))
+        diff = old_pks ^ {m.pk for m in members}
+        if diff and not is_chepri_admin(request.user):
+            require_can_assign_group(request, group)
+            if request.user.pk in diff:
+                raise HttpError(403, 'Forbidden')
         if group.name == ADMIN_GROUP:
             if not is_chepri_admin(request.user):
                 raise HttpError(403, 'Forbidden')

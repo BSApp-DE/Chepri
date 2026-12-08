@@ -461,3 +461,85 @@ class AdminAccountProtectionTests(Base):
         reauthenticate(self.client, self.helpdesk)
         self.assertEqual(self.call('post', f'/api/users/{self.victim.sub}/reset-mfa').status_code, 200)
         self.assertEqual(self.call('post', f'/api/users/{self.victim.sub}/deactivate').status_code, 200)
+
+
+class GroupEscalationTests(Base):
+    """Issue #30: delegated rights must not lead to Chepri-Admin via groups."""
+
+    def setUp(self):
+        super().setUp()
+        self.priv = Group.objects.create(name='Priv')
+        self.priv.permissions.add(
+            Permission.objects.get(content_type__app_label='apps_registry', codename='manage_all_clients')
+        )
+        self.dev = Group.objects.create(name='Devs')
+        self.dev.permissions.add(
+            Permission.objects.get(content_type__app_label='apps_registry', codename='create_clients')
+        )
+        self.helpdesk = self.grant(
+            mfa_user('help', 'help@x.de'), 'users.view_user', 'users.change_user', 'users.add_user'
+        )
+        self.gm = self.grant(
+            mfa_user('gm', 'gm@x.de'), 'auth.view_group', 'auth.change_group', 'auth.add_group'
+        )
+
+    def _perm_id(self, app, code):
+        return Permission.objects.get(content_type__app_label=app, codename=code).pk
+
+    def test_change_user_cannot_self_assign_privileged_group(self):
+        self.as_(self.helpdesk)
+        r = self.call('patch', f'/api/users/{self.helpdesk.sub}', {'groups': [self.priv.pk]})
+        self.assertEqual(r.status_code, 403)
+        r = self.call('patch', f'/api/users/{self.victim.sub}', {'groups': [self.priv.pk]})
+        self.assertEqual(r.status_code, 403)
+        self.assertFalse(self.helpdesk.groups.exists() or self.victim.groups.exists())
+
+    def test_cannot_assign_group_with_rights_actor_lacks_or_to_self(self):
+        self.as_(self.helpdesk)
+        r = self.call('patch', f'/api/users/{self.victim.sub}', {'groups': [self.dev.pk]})
+        self.assertEqual(r.status_code, 403)  # helpdesk lacks create_clients
+        helpdesk = self.grant(self.helpdesk, 'apps_registry.create_clients')
+        self.as_(helpdesk)
+        self.assertEqual(
+            self.call('patch', f'/api/users/{self.victim.sub}', {'groups': [self.dev.pk]}).status_code, 200
+        )
+        self.assertEqual(
+            self.call('patch', f'/api/users/{helpdesk.sub}', {'groups': [self.dev.pk]}).status_code, 403
+        )
+
+    def test_add_user_cannot_create_into_privileged_group(self):
+        self.as_(self.helpdesk)
+        r = self.call('post', '/api/users', {'email': 'n@x.de', 'groups': [self.priv.pk]})
+        self.assertEqual(r.status_code, 403)
+        self.assertFalse(User.objects.filter(email='n@x.de').exists())
+
+    def test_change_group_cannot_escalate_own_group(self):
+        own = Group.objects.create(name='Own')
+        self.gm.groups.add(own)
+        self.as_(self.gm)
+        for code in (('apps_registry', 'manage_all_clients'), ('users', 'change_user')):
+            r = self.call('patch', f'/api/groups/{own.pk}', {'permissions': [self._perm_id(*code)]})
+            self.assertEqual(r.status_code, 403)
+        self.assertEqual(self.call('patch', f'/api/groups/{self.priv.pk}', {'name': 'x'}).status_code, 403)
+        r = self.call('post', '/api/groups', {'name': 'New', 'permissions': [self._perm_id('users', 'change_user')]})
+        self.assertEqual(r.status_code, 403)
+        self.assertFalse(own.permissions.exists())
+
+    def test_set_members_privileged_or_self_denied(self):
+        self.as_(self.gm)
+        r = self.call('put', f'/api/groups/{self.priv.pk}/members', {'user_subs': [str(self.gm.sub)]})
+        self.assertEqual(r.status_code, 403)
+        r = self.call('put', f'/api/groups/{self.dev.pk}/members', {'user_subs': [str(self.victim.sub)]})
+        self.assertEqual(r.status_code, 403)  # gm lacks create_clients
+        self.assertFalse(self.priv.user_set.exists())
+
+    def test_admin_may_still_do_everything(self):
+        self.as_(self.admin)
+        reauthenticate(self.client, self.admin)
+        self.assertEqual(
+            self.call('patch', f'/api/users/{self.victim.sub}', {'groups': [self.priv.pk]}).status_code, 200
+        )
+        r = self.call('put', f'/api/groups/{self.dev.pk}/members', {'user_subs': [str(self.victim.sub)]})
+        self.assertEqual(r.status_code, 200)
+        r = self.call('patch', f'/api/groups/{self.dev.pk}', {'permissions': [self._perm_id('users', 'change_user')]})
+        self.assertEqual(r.status_code, 200)
