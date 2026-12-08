@@ -446,7 +446,9 @@
 			"redirect_hint_create": "One URI per line, https only. You can change them later.",
 			"post_logout_uris": "Post-logout redirect URIs",
 			"backchannel": "Back-channel logout URI",
-			"backchannel_hint": "Optional. Must be an https URL.",
+			"backchannel_hint": "Optional. Must be an https URL. Chepri sends a logout token here on logout, revocation, deactivation and MFA reset.",
+			"backchannel_sid": "Require session ID (sid) in the logout token",
+			"backchannel_sid_hint": "Enable if the app only accepts logout tokens with a sid. Nothing is sent when no session is known.",
 			"uri_placeholder": "https://app.example.com/callback",
 			"err": {
 				"empty": "Empty URI.",
@@ -593,6 +595,8 @@
 		"app_deleted": "App deleted",
 		"app_secret_rotated": "App secret rotated",
 		"app_owners_changed": "App owners changed",
-		"app_groups_changed": "App access groups changed"
+		"app_groups_changed": "App access groups changed",
+		"backchannel_logout_sent": "Back-channel logout sent to app",
+		"backchannel_logout_failed": "Back-channel logout to app failed"
 	}
 }

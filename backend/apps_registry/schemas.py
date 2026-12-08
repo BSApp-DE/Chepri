@@ -30,6 +30,7 @@ class AppSchema(BaseModel):
     owners: list[UserRefSchema]
     offline_grace_hours: int
     backchannel_logout_uri: str
+    backchannel_logout_session_required: bool
     can_manage_all: bool
 
 
@@ -46,6 +47,7 @@ class CreateAppSchema(BaseModel):
     show_in_portal: bool = True
     offline_grace_hours: int = Field(default=12, ge=0, le=24 * 365)
     backchannel_logout_uri: str = ''
+    backchannel_logout_session_required: bool = False
     redirect_uris: list[str] = []
 
 
@@ -56,6 +58,7 @@ class UpdateAppSchema(BaseModel):
     show_in_portal: bool | None = None
     offline_grace_hours: int | None = Field(default=None, ge=0, le=24 * 365)
     backchannel_logout_uri: str | None = None
+    backchannel_logout_session_required: bool | None = None
 
 
 class SecretSchema(BaseModel):

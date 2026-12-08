@@ -72,6 +72,7 @@ def app_dict(user, profile) -> dict:
         'owners': [user_ref(u) for u in profile.owners.order_by('email')],
         'offline_grace_hours': profile.offline_grace_hours,
         'backchannel_logout_uri': profile.backchannel_logout_uri,
+        'backchannel_logout_session_required': profile.backchannel_logout_session_required,
         'can_manage_all': can_manage_all(user),
     }
 
@@ -206,6 +207,7 @@ class AppController:
                 show_in_portal=data.show_in_portal,
                 offline_grace_hours=data.offline_grace_hours,
                 backchannel_logout_uri=backchannel,
+                backchannel_logout_session_required=data.backchannel_logout_session_required,
             )
         audit.info('app created id=%s by user=%s', client.id, request.user.pk)
         record(T.APP_CREATED, request, actor=request.user, client=client, type=data.type)

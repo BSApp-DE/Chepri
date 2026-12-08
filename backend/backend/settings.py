@@ -64,6 +64,7 @@ INSTALLED_APPS = [
     'oidc',
     'accounts',
     'audit',
+    'backchannel',
 ]
 
 MIDDLEWARE = [
@@ -298,6 +299,16 @@ IDP_OIDC_INTROSPECTION_ENABLED = True
 # Confidential clients only: no 'none' auth method on introspection, no cross-client introspection
 IDP_OIDC_INTROSPECTION_AUTH_METHODS = ['client_secret_basic', 'client_secret_post']
 IDP_OIDC_INTROSPECTION_CROSS_CLIENT_ALLOWED = False
+
+# ── OIDC Back-Channel Logout (Issue #18) ──────────────────────────────────────
+# Hosts (comma separated) whose back-channel logout URI may resolve to private/loopback/link-local
+# addresses (internal deployments only; default: none = SSRF protection blocks them).
+BACKCHANNEL_ALLOW_PRIVATE_HOSTS = [
+    h.strip().lower() for h in os.getenv('BACKCHANNEL_ALLOW_PRIVATE_HOSTS', '').split(',') if h.strip()
+]
+# First delivery attempt in a background thread right after the request; retries need the
+# ``process_backchannel_logouts --loop`` worker (started by entrypoint.sh).
+BACKCHANNEL_INLINE_WORKER = os.getenv('BACKCHANNEL_INLINE_WORKER', 'True').lower() == 'true'
 IDP_OIDC_DCR_ENABLED = False
 IDP_OIDC_CIMD_ENABLED = False
 

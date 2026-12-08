@@ -6,6 +6,8 @@ from urllib.parse import parse_qs, urlsplit
 from allauth.core.internal.httpkit import extract_basic_auth
 from allauth.idp.oidc.models import Client, Token
 
+from backchannel.service import notify_client
+
 from .models import AuditEvent as E
 from .service import record
 
@@ -71,6 +73,8 @@ def lookup_token_for_revoke(request):
 
 def token_revoked(request, token, response):
     if response.status_code == 200 and token is not None:
+        if token.type == Token.Type.REFRESH_TOKEN and token.client is not None:
+            notify_client(token.user, token.client, 'grant_revoked')  # the grant is gone
         record(T.OIDC_TOKEN_REVOKED, request, actor=token.user, subject=token.user,
                client=token.client)
 

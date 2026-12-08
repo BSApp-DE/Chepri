@@ -253,6 +253,9 @@ class OIDCAuthorizeHardeningMiddleware:
             self._allow_form_action_redirect(response)
         if path == self.AUTHORIZE and response.status_code in (301, 302, 303):
             hooks.authorization_granted(request, response)
+            from backchannel.service import register_authorization
+
+            register_authorization(request, response)
         if path == hooks.REVOKE and request.method == 'POST':
             hooks.token_revoked(request, revoked, response)
         if sessions_user is not None:

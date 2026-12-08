@@ -26,6 +26,7 @@
 	let redirectText = $state(app.redirect_uris.join('\n'));
 	let logoutText = $state(app.post_logout_redirect_uris.join('\n'));
 	let backchannel = $state(app.backchannel_logout_uri);
+	let sidRequired = $state(app.backchannel_logout_session_required);
 	let busy = $state(false);
 	let error = $state('');
 	let saved = $state(false);
@@ -55,7 +56,10 @@
 		try {
 			const r = await appsApi.setRedirectUris(app.id, redirects);
 			const l = await appsApi.setPostLogoutUris(app.id, logouts);
-			const updated = await appsApi.update(app.id, { backchannel_logout_uri: bc });
+			const updated = await appsApi.update(app.id, {
+				backchannel_logout_uri: bc,
+				backchannel_logout_session_required: sidRequired
+			});
 			redirectText = r.uris.join('\n');
 			logoutText = l.uris.join('\n');
 			onsaved(updated);
@@ -162,6 +166,15 @@
 			placeholder={$_('apps.oidc.uri_placeholder')}
 		/>
 		<div class="form-text">{$_('apps.oidc.backchannel_hint')}</div>
+	</FormGroup>
+	<FormGroup>
+		<Input
+			type="switch"
+			id="oidc-backchannel-sid"
+			bind:checked={sidRequired}
+			label={$_('apps.oidc.backchannel_sid')}
+		/>
+		<div class="form-text">{$_('apps.oidc.backchannel_sid_hint')}</div>
 	</FormGroup>
 	<Button type="submit" color="primary" disabled={busy}>
 		{#if busy}<Spinner size="sm" class="me-1" />{/if}{$_('apps.save')}

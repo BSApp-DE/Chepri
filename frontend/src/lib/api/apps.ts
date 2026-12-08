@@ -26,6 +26,7 @@ export interface ManagedApp {
 	owners: UserRef[];
 	offline_grace_hours: number;
 	backchannel_logout_uri: string;
+	backchannel_logout_session_required: boolean;
 	can_manage_all: boolean;
 }
 
@@ -56,6 +57,7 @@ export interface UpdateAppData {
 	show_in_portal?: boolean;
 	offline_grace_hours?: number;
 	backchannel_logout_uri?: string;
+	backchannel_logout_session_required?: boolean;
 }
 
 const base = (id: string) => `/apps/${encodeURIComponent(id)}`;

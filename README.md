@@ -24,6 +24,7 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 | 👥 | Admin-Verwaltung (`/admin/users`, `/admin/groups`): Nutzer anlegen/einladen, bearbeiten, deaktivieren (beendet Sitzungen, widerruft Tokens), MFA zurücksetzen (Reauth), Gruppen & Mitglieder, Schutz des letzten Chepri-Admins |
 | 🪪 | OIDC-Provider (Authorization Code + PKCE S256, JWT-Access-Tokens, rotierende Refresh-Tokens, RP-Initiated Logout, Claims `profile`/`email`/`groups`/`roles`) |
 | 🔁 | OIDC-Übergabeseiten (Issue #12): Login-Weiterleitung mit App-Logo/-Name, Consent-, Logout-Bestätigungs- („Nur aus App“ / „Auch aus Chepri abmelden“) und Fehlerseite im Chepri-Design (hell/dunkel, DE/EN) |
+| 🔔 | OIDC Back-Channel Logout 1.0 (Issue #18): Chepri sendet signierte Logout-Tokens (`events`, `sub`, `sid`, `aud`, `iat`, `jti`, kein `nonce`) an die `backchannel_logout_uri` der betroffenen Apps – bei Logout, Sitzungs-Widerruf, App-Zugriff-Widerruf (nur diese App), Deaktivierung und MFA-Reset; asynchron mit Retries, https-only, SSRF-Schutz, Audit je Ergebnis |
 | 🛣️ | Roadmap: App-Portal, Audit-Log … |
 
 Roadmap und offene Tickets: [GitHub Issues](https://github.com/BSApp-DE/Chepri/issues).
@@ -44,6 +45,7 @@ Chepri/
 │   ├── sessions_mgmt/  # App-Zugriffe (Grants) und Admin-Sitzungsverwaltung, Endpoints
 │   ├── audit/          # Audit-Log (AuditEvent, Signale, Hooks), Sicherheits-Mails, prune_audit, Endpoints
 │   ├── portal/         # App-Portal: GET /api/portal/apps (nur erlaubte, startbare Apps)
+│   ├── backchannel/    # OIDC Back-Channel Logout: sid-Zuordnung, Outbox, Logout-Token, SSRF-sichere Zustellung, Worker-Command
 │   ├── apps_registry/  # App-Verwaltung: Clients, Gruppenbeschränkung, App-Rollen, Owner, Logo
 │   ├── oidc/           # OIDC-Provider: Adapter (Claims), Client-Info-API, Template-Tags, CSS, Tests
 │   ├── locale/         # gettext-Kataloge (DE) für die Server-Seiten; `python locale/compile_mo.py` kompiliert .po → .mo (kein msgfmt nötig)
@@ -87,6 +89,7 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 |---|---|
 | `DEBUG=True python manage.py test backend` | Backend-Tests |
 | `python manage.py prune_audit --days 365` | Audit-Ereignisse älter als N Tage löschen (einziger Löschpfad) |
+| `python manage.py process_backchannel_logouts [--loop]` | Back-Channel-Logout-Zustellungen inkl. Retries abarbeiten (in Docker per `entrypoint.sh` als `--loop` gestartet) |
 | `python manage.py check --deploy` | Härtungs-Checks (mit `DEBUG=False` + Prod-Env) |
 | `npm run check` / `lint` / `format` / `build` / `test` | Frontend (`test` = Vitest, z.B. `safeNext()`) |
 
@@ -108,12 +111,16 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 | `MEDIA_ROOT` | `backend/media` | Speicherort der Avatare (außerhalb des Static-Roots; in Docker als Volume mounten) |
 | `DEFAULT_FROM_EMAIL` | `noreply@chepri.local` | Absender |
 | `CHEPRI_ISSUER` | leer (DEV) | **Pflicht** bei `DEBUG=False`: öffentliche `https://`-URL des OIDC-Issuers |
+| `BACKCHANNEL_ALLOW_PRIVATE_HOSTS` | leer | Kommagetrennte Hostnamen, deren Back-Channel-Logout-URI auf private/Loopback-Adressen auflösen darf (nur interne Deployments; sonst blockiert der SSRF-Schutz) |
+| `BACKCHANNEL_INLINE_WORKER` | `True` | Erster Zustellversuch in einem Hintergrund-Thread direkt nach dem Request; Retries übernimmt `process_backchannel_logouts --loop` |
 | `OIDC_PRIVATE_KEYS_FILE` / `OIDC_PRIVATE_KEY` | – | **Pflicht** bei `DEBUG=False`: Signing-Key(s) (RSA, RS256) als JSON-Datei bzw. einzelnes PEM; nie committen |
 | `WEBAUTHN_RP_ID` | `localhost` | WebAuthn Relying-Party-ID (Domain, unter der Passkeys gelten) |
 
 ## OIDC-Provider
 
 Technische Details, Key-Erzeugung und Key-Rotation: Abschnitt „OpenID Connect Provider“ in [CLAUDE.md](CLAUDE.md). Discovery: `<CHEPRI_ISSUER>/.well-known/openid-configuration`. Clients (Apps) werden über die App-Verwaltungs-API (`/api/apps`, Swagger: `/api/docs`) oder im Django-Admin (`ENABLE_DJANGO_ADMIN=True`) angelegt – Chepri-Admins (Gruppe `Chepri-Admins`) verwalten alle Apps, App-Verantwortliche nur ihre eigenen (Redirect-URIs, Secret-Rotation, Gruppenbeschränkung, App-Rollen, Logo) – im Browser unter `/apps/manage`; PKCE (S256) ist für alle Clients Pflicht.
+
+**Back-Channel Logout (Issue #18):** Pro App im Tab „OIDC“ die Back-Channel-Logout-URI (https) und optional „sid verlangen“ setzen. Discovery meldet `backchannel_logout_supported` und `backchannel_logout_session_supported`; ID-Tokens enthalten `sid`. Details und Grenzen (Outbox, Retries, kein Task-Queue): Abschnitt „Back-Channel Logout“ in [CLAUDE.md](CLAUDE.md).
 
 **Übergabeseiten (Issue #12):** Consent, Logout-Bestätigung und Fehler sind server-gerenderte Django-Templates (`backend/templates/idp/oidc/`, Styles `oidc/static/oidc/idp.css`, Sprache per `Accept-Language`). Die Login-Seiten der SPA zeigen über `GET /api/oidc/client-info` (öffentlich, nur bei exakt registrierter `redirect_uri`) App-Logo und -Name. Fehlerseiten zeigen nur feste, übersetzte Texte – nie Query-Parameter – und leiten nie auf nicht registrierte URIs weiter. `prompt=login` beendet die Chepri-Session und führt zum vollständigen Neu-Login; `max_age` wird von allauth nicht ausgewertet.
 

@@ -59,6 +59,8 @@ class AuditEvent(models.Model):
         APP_OWNERS_CHANGED = 'app_owners_changed'
         APP_GROUPS_CHANGED = 'app_groups_changed'
         APP_ROLES_CHANGED = 'app_roles_changed'
+        BACKCHANNEL_LOGOUT_SENT = 'backchannel_logout_sent'
+        BACKCHANNEL_LOGOUT_FAILED = 'backchannel_logout_failed'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     timestamp = models.DateTimeField(default=timezone.now, db_index=True, editable=False)

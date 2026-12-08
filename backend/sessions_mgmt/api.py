@@ -12,6 +12,7 @@ from ninja_extra import api_controller, route
 from accounts.auth import session_auth
 from audit.models import AuditEvent
 from audit.service import record
+from backchannel.service import notify_client
 from user_management.perms import require_perm
 
 from .schemas import GrantSchema, SessionSchema
@@ -70,6 +71,7 @@ def _revoke_grant(request, user, client_id: str, *, actor) -> None:
     if client is None:
         raise HttpError(404, 'Not found')
     tokens.delete()
+    notify_client(user, client, 'grant_revoked')
     record(T.OIDC_TOKEN_REVOKED, request, actor=actor, subject=user, client=client, via='grant_revoke')
 
 

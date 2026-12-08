@@ -41,6 +41,7 @@ from .schemas import (
 
 from audit.models import AuditEvent
 from audit.service import record
+from backchannel.service import notify_user
 
 User = get_user_model()
 audit = logging.getLogger('chepri.audit')
@@ -154,7 +155,8 @@ def _group_to_dict(group) -> dict:
     }
 
 
-def _end_sessions_and_tokens(user) -> None:
+def _end_sessions_and_tokens(user, reason: str) -> None:
+    notify_user(user, reason)  # before the tokens are gone: tells every app the user is in
     for s in UserSession.objects.filter(user=user):
         s.end()
     Token.objects.filter(user=user).delete()
@@ -167,7 +169,7 @@ def _deactivate(request, user) -> None:
         raise HttpError(400, 'last_admin')
     user.is_active = False
     user.save(update_fields=['is_active'])
-    _end_sessions_and_tokens(user)
+    _end_sessions_and_tokens(user, 'user_deactivated')
     audit.info('user deactivated sub=%s by user=%s', user.sub, request.user.pk)
     record(T.USER_DEACTIVATED, request, actor=request.user, subject=user)
 
@@ -334,7 +336,7 @@ class UserController:
             )
         with transaction.atomic():
             Authenticator.objects.filter(user=user).delete()
-            _end_sessions_and_tokens(user)
+            _end_sessions_and_tokens(user, 'mfa_reset')
         audit.warning('user mfa reset sub=%s by user=%s', user.sub, request.user.pk)
         record(T.MFA_RESET, request, actor=request.user, subject=user)
         return _one(user.pk, request.user)

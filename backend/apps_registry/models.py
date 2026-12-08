@@ -22,6 +22,8 @@ class ClientProfile(models.Model):
     owners = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='owned_apps')
     offline_grace_hours = models.PositiveIntegerField(default=12)
     backchannel_logout_uri = models.URLField(max_length=500, blank=True)
+    # RP requires a ``sid`` claim in logout tokens (OIDC Back-Channel Logout 1.0, 2.2)
+    backchannel_logout_session_required = models.BooleanField(default=False)
 
     class Meta:
         permissions = [('manage_all_clients', 'Can manage all apps (OIDC clients)')]

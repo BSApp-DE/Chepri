@@ -73,7 +73,7 @@ Betrieb **nicht** unbrauchbar werden. Standardmuster (BFF, OIDC-konform, kein ei
    - Chepri bestätigt → weiter
    - Chepri lehnt ab (`invalid_grant`, gesperrt) → Sitzung **sofort** beenden
    - Chepri nicht erreichbar → weiterarbeiten innerhalb einer **Kulanzzeit** (pro App konfigurierbar, z. B. 12 h)
-4. Back-Channel-Logout beendet Sitzungen aktiv.
+4. Back-Channel-Logout beendet Sitzungen aktiv: Chepri sendet bei Logout, Sitzungs-/Zugriffs-Widerruf, Sperrung und MFA-Reset ein Logout-Token an die betroffenen Apps (asynchron, mit Wiederholungen; Chepri-Ausfall oder nicht erreichbare App → die App fällt auf den Hintergrund-Refresh aus Punkt 3 zurück).
 
 Nur **neue** Logins sind während eines Chepri-Ausfalls nicht möglich.
 

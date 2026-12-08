@@ -6,6 +6,8 @@ from apps_registry.perms import user_may_access
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 
+from backchannel.service import sid_for_id_token
+
 
 def _picture_url(request, user):
     if not user.avatar:
@@ -59,4 +61,13 @@ class ChepriOIDCAdapter(DefaultOIDCAdapter):
             claims['groups'] = sorted(user.groups.values_list('name', flat=True))
         if 'roles' in scopes:
             claims['roles'] = self.get_app_roles(user, client)
+        if purpose == 'id_token':
+            sid = sid_for_id_token(self.request, user, client)
+            if sid:
+                claims['sid'] = sid
         return claims
+
+    def populate_server_metadata(self, data):
+        super().populate_server_metadata(data)
+        data['backchannel_logout_supported'] = True
+        data['backchannel_logout_session_supported'] = True
