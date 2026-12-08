@@ -85,6 +85,7 @@ MIDDLEWARE = [
     'allauth.usersessions.middleware.UserSessionsMiddleware',
     'backend.middleware.LastLoginMethodMiddleware',
     'backend.middleware.OIDCAuthorizeHardeningMiddleware',
+    'oidc.token_hardening.OIDCTokenEndpointMiddleware',  # refresh grace/reuse + at+jwt (Issue #24)
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
@@ -287,6 +288,7 @@ IDP_OIDC_ID_TOKEN_EXPIRES_IN = 300
 IDP_OIDC_AUTHORIZATION_CODE_EXPIRES_IN = 60
 IDP_OIDC_ROTATE_REFRESH_TOKEN = True
 IDP_OIDC_REFRESH_TOKEN_EXPIRES_IN = 30 * 24 * 60 * 60
+IDP_OIDC_REFRESH_GRACE_SECONDS = 30  # Chepri: previous refresh token stays usable (same response)
 IDP_OIDC_SCOPE_CHOICES = [
     ('openid', 'OpenID'),
     ('profile', 'Profile'),

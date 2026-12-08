@@ -2,6 +2,7 @@ import json
 import base64
 import hashlib
 import secrets
+from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
 
 import jwt
@@ -9,6 +10,7 @@ from accounts.testing import fresh_login, mfa_user
 from allauth.idp.oidc.models import Client, Token
 from django.contrib.auth.models import Group
 from django.test import TestCase
+from django.utils import timezone
 
 REDIRECT = 'https://app.example.com/callback'
 SECRET = 'client-secret-for-tests'
@@ -170,9 +172,9 @@ class FlowTests(OIDCTestBase):
         refreshed = self.token(grant_type='refresh_token', refresh_token=tokens['refresh_token'])
         self.assertEqual(refreshed.status_code, 200, refreshed.content)
         self.assertNotEqual(refreshed.json()['refresh_token'], tokens['refresh_token'])
-        # old token is dead after rotation
-        reuse = self.token(grant_type='refresh_token', refresh_token=tokens['refresh_token'])
-        self.assertEqual(reuse.status_code, 400)
+        # within the grace window the old token returns the same pair (Issue #24)
+        again = self.token(grant_type='refresh_token', refresh_token=tokens['refresh_token'])
+        self.assertEqual(again.json(), refreshed.json())
 
     def test_revocation(self):
         tokens = self.full_flow()
@@ -532,3 +534,75 @@ class AuditTests(OIDCTestBase):
         blob = json.dumps(list(AuditEvent.objects.values('data', 'user_agent')))
         for secret in (tokens['refresh_token'], tokens['access_token'], SECRET):
             self.assertNotIn(secret, blob)
+
+
+class RefreshGraceAndAtJwtTests(OIDCTestBase):
+    """Issue #24: refresh grace window, reuse detection (family revoke), typ: at+jwt."""
+
+    def refresh(self, rt, **extra):
+        return self.token(grant_type='refresh_token', refresh_token=rt, **extra)
+
+    def test_access_token_has_at_jwt_header_and_still_works(self):
+        tokens = self.full_flow()
+        self.assertEqual(jwt.get_unverified_header(tokens['access_token'])['typ'], 'at+jwt')
+        info = self.client.get(
+            '/identity/o/api/userinfo', headers={'Authorization': f'Bearer {tokens["access_token"]}'}
+        )
+        self.assertEqual(info.status_code, 200)
+        introspect = self.client.post(
+            '/identity/o/api/introspect',
+            {'token': tokens['access_token'], 'client_id': 'confidential-app', 'client_secret': SECRET},
+        )
+        self.assertTrue(introspect.json().get('active'))
+        refreshed = self.refresh(tokens['refresh_token']).json()
+        self.assertEqual(jwt.get_unverified_header(refreshed['access_token'])['typ'], 'at+jwt')
+
+    def test_replay_within_grace_returns_identical_pair(self):
+        tokens = self.full_flow()
+        first = self.refresh(tokens['refresh_token']).json()
+        again = self.refresh(tokens['refresh_token'])
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual(again.json(), first)
+        # the successor still works afterwards
+        self.assertEqual(self.refresh(first['refresh_token']).status_code, 200)
+
+    def test_replay_needs_client_authentication(self):
+        tokens = self.full_flow()
+        self.refresh(tokens['refresh_token'])
+        bad = self.refresh(tokens['refresh_token'], client_secret='wrong')
+        self.assertEqual(bad.status_code, 401)
+        self.assertTrue(Token.objects.filter(type=Token.Type.REFRESH_TOKEN).exists())  # no revocation
+
+    def test_reuse_after_grace_revokes_family(self):
+        from audit.models import AuditEvent
+        from oidc.models import RotatedRefreshToken
+
+        tokens = self.full_flow()
+        second = self.refresh(tokens['refresh_token']).json()
+        RotatedRefreshToken.objects.update(rotated_at=timezone.now() - timedelta(seconds=120))
+        reuse = self.refresh(tokens['refresh_token'])
+        self.assertEqual(reuse.status_code, 400)
+        self.assertEqual(reuse.json()['error'], 'invalid_grant')
+        self.assertFalse(Token.objects.filter(user=self.user).exists())
+        self.assertEqual(self.refresh(second['refresh_token']).status_code, 400)
+        event = AuditEvent.objects.get(event_type=AuditEvent.Type.OIDC_TOKEN_REUSE_DETECTED)
+        self.assertEqual(event.subject_user, self.user)
+
+    def test_replay_after_revocation_is_denied(self):
+        tokens = self.full_flow()
+        self.refresh(tokens['refresh_token'])
+        Token.objects.filter(user=self.user).delete()
+        self.assertEqual(self.refresh(tokens['refresh_token']).status_code, 400)
+
+    def test_prune_empties_old_responses_and_deletes_expired_rows(self):
+        from oidc.models import RotatedRefreshToken
+        from oidc.token_hardening import prune
+
+        tokens = self.full_flow()
+        self.refresh(tokens['refresh_token'])
+        RotatedRefreshToken.objects.update(rotated_at=timezone.now() - timedelta(seconds=60))
+        prune()
+        self.assertEqual(RotatedRefreshToken.objects.get().response, '')
+        RotatedRefreshToken.objects.update(rotated_at=timezone.now() - timedelta(days=31))
+        prune()
+        self.assertFalse(RotatedRefreshToken.objects.exists())

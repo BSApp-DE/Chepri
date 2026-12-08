@@ -584,6 +584,7 @@
 		"oidc_authorization_granted": "App access granted",
 		"oidc_token_refresh_denied": "App token refresh denied",
 		"oidc_token_revoked": "App access revoked",
+		"oidc_token_reuse_detected": "Token reuse detected (access revoked)",
 		"user_created": "User created",
 		"user_updated": "User updated",
 		"user_deactivated": "User deactivated",

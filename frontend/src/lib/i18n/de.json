@@ -584,6 +584,7 @@
 		"oidc_authorization_granted": "App-Zugriff erteilt",
 		"oidc_token_refresh_denied": "App-Token-Erneuerung abgelehnt",
 		"oidc_token_revoked": "App-Zugriff widerrufen",
+		"oidc_token_reuse_detected": "Token-Wiederverwendung erkannt (Zugriff widerrufen)",
 		"user_created": "Benutzer angelegt",
 		"user_updated": "Benutzer geändert",
 		"user_deactivated": "Benutzer deaktiviert",

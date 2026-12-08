@@ -46,6 +46,7 @@ class AuditEvent(models.Model):
         OIDC_AUTHORIZATION_GRANTED = 'oidc_authorization_granted'
         OIDC_TOKEN_REFRESH_DENIED = 'oidc_token_refresh_denied'
         OIDC_TOKEN_REVOKED = 'oidc_token_revoked'
+        OIDC_TOKEN_REUSE_DETECTED = 'oidc_token_reuse_detected'
         USER_CREATED = 'user_created'
         USER_UPDATED = 'user_updated'
         USER_DEACTIVATED = 'user_deactivated'

@@ -22,7 +22,7 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 | 📜 | Unveränderliches Audit-Log aller sicherheitsrelevanten Ereignisse (append-only, `prune_audit`) und Sicherheits-Mails (neues Gerät, Passwort/E-Mail/Passkey/TOTP/Recovery-Codes), `GET /api/me/audit`, `GET /api/audit` (Admins) |
 | 💻 | Sitzungen & App-Zugriffe: `/account/sessions` (Geräte, einzeln/alle anderen abmelden), `/account/apps` (Zugriff je App widerrufen), `/account/activity` (eigene Ereignisse); Admin: `/admin/audit` und Tabs „Sitzungen“/„App-Zugriffe“ im Nutzer-Dialog; `GET/DELETE /api/me/grants`, `/api/users/{sub}/sessions|grants` |
 | 👥 | Admin-Verwaltung (`/admin/users`, `/admin/groups`): Nutzer anlegen/einladen, bearbeiten, deaktivieren (beendet Sitzungen, widerruft Tokens), MFA zurücksetzen (Reauth), Gruppen & Mitglieder, Schutz des letzten Chepri-Admins |
-| 🪪 | OIDC-Provider (Authorization Code + PKCE S256, JWT-Access-Tokens, rotierende Refresh-Tokens, RP-Initiated Logout, Claims `profile`/`email`/`groups`/`roles`) |
+| 🪪 | OIDC-Provider (Authorization Code + PKCE S256, JWT-Access-Tokens, rotierende Refresh-Tokens mit 30-s-Grace-Window und Reuse-Erkennung (Familien-Widerruf), `typ: at+jwt`, RP-Initiated Logout, Claims `profile`/`email`/`groups`/`roles`) |
 | 🔁 | OIDC-Übergabeseiten (Issue #12): Login-Weiterleitung mit App-Logo/-Name, Consent-, Logout-Bestätigungs- („Nur aus App“ / „Auch aus Chepri abmelden“) und Fehlerseite im Chepri-Design (hell/dunkel, DE/EN) |
 | 🔔 | OIDC Back-Channel Logout 1.0 (Issue #18): Chepri sendet signierte Logout-Tokens (`events`, `sub`, `sid`, `aud`, `iat`, `jti`, kein `nonce`) an die `backchannel_logout_uri` der betroffenen Apps – bei Logout, Sitzungs-Widerruf, App-Zugriff-Widerruf (nur diese App), Deaktivierung und MFA-Reset; asynchron mit Retries, https-only, SSRF-Schutz, Audit je Ergebnis |
 | 🛣️ | Roadmap: App-Portal, Audit-Log … |
@@ -89,6 +89,7 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 |---|---|
 | `DEBUG=True python manage.py test backend` | Backend-Tests |
 | `python manage.py prune_audit --days 365` | Audit-Ereignisse älter als N Tage löschen (einziger Löschpfad) |
+| `python manage.py prune_rotated_tokens` | Rotierte Refresh-Token-Records (Grace/Reuse-Erkennung) aufräumen |
 | `python manage.py process_backchannel_logouts [--loop]` | Back-Channel-Logout-Zustellungen inkl. Retries abarbeiten (in Docker per `entrypoint.sh` als `--loop` gestartet) |
 | `python manage.py check --deploy` | Härtungs-Checks (mit `DEBUG=False` + Prod-Env) |
 | `npm run check` / `lint` / `format` / `build` / `test` | Frontend (`test` = Vitest, z.B. `safeNext()`) |
