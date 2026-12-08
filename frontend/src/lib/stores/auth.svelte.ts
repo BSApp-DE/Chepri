@@ -67,9 +67,15 @@ class AuthStore {
 	async apply<D>(result: AuthResult<D>): Promise<AuthResult<D>> {
 		switch (result.kind) {
 			case 'authenticated':
-				this.pendingFlow = null;
-				this.mfaTypes = [];
-				this.user = await authApi.me();
+				// Load the user first and flip user/pendingFlow together: while `me()` is in flight the
+				// store must not look "unauthenticated without pending flow" (step pages would then
+				// bounce to /login and drop `?next=`).
+				{
+					const me = await authApi.me();
+					this.user = me;
+					this.pendingFlow = null;
+					this.mfaTypes = [];
+				}
 				break;
 			case 'pending':
 				this.user = null;
