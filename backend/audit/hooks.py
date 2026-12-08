@@ -17,6 +17,9 @@ SESSIONS = '/api/_allauth/browser/v1/auth/sessions'
 
 
 def _client(request):
+    known = getattr(request, 'chepri_oidc_client', None)
+    if known is not None:
+        return known
     client_id = request.POST.get('client_id') or request.GET.get('client_id')
     if not client_id:
         client_id, _ = extract_basic_auth(request.headers)

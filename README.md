@@ -130,7 +130,7 @@ Technische Details, Key-Erzeugung und Key-Rotation: Abschnitt „OpenID Connect 
 
 **Demo-App zum Testen:** `demo/oidc-node/` ist eine kleine Node-App (Code + PKCE, Userinfo, Refresh, RP-Logout, Back-Channel-Logout) gegen den Dev-Server – siehe [demo/oidc-node/README.md](demo/oidc-node/README.md).
 
-**Back-Channel Logout (Issue #18):** Pro App im Tab „OIDC“ die Back-Channel-Logout-URI (https) und optional „sid verlangen“ setzen. Discovery meldet `backchannel_logout_supported` und `backchannel_logout_session_supported`; ID-Tokens enthalten `sid`. Details und Grenzen (Outbox, Retries, kein Task-Queue): Abschnitt „Back-Channel Logout“ in [CLAUDE.md](CLAUDE.md).
+**Back-Channel Logout (Issue #18):** Pro App im Tab „OIDC“ die Back-Channel-Logout-URI (https) und optional „sid verlangen“ setzen. Discovery meldet `backchannel_logout_supported` und `backchannel_logout_session_supported`; ID-Tokens enthalten `sid` (auch nach explizitem Consent, Issue #31). Details und Grenzen (Outbox, Retries, kein Task-Queue): Abschnitt „Back-Channel Logout“ in [CLAUDE.md](CLAUDE.md).
 
 **Übergabeseiten (Issue #12):** Consent, Logout-Bestätigung und Fehler sind server-gerenderte Django-Templates (`backend/templates/idp/oidc/`, Styles `oidc/static/oidc/idp.css`, Sprache per `Accept-Language`). Die Login-Seiten der SPA zeigen über `GET /api/oidc/client-info` (öffentlich, nur bei exakt registrierter `redirect_uri`) App-Logo und -Name. Fehlerseiten zeigen nur feste, übersetzte Texte – nie Query-Parameter – und leiten nie auf nicht registrierte URIs weiter. `prompt=login` beendet die Chepri-Session und führt zum vollständigen Neu-Login; `max_age` wird von allauth nicht ausgewertet.
 

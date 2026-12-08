@@ -119,6 +119,9 @@ class ChepriAuthorizationView(allauth_views.AuthorizationView):
         client = Client.objects.filter(pk=self._request_info.get('client_id')).first()
         if client is None or not get_adapter().is_user_allowed(self.request.user, client):
             return self._respond_with_access_denied()
+        # The consent POST carries no client_id: expose the client from the signed request so the
+        # middleware hooks (ClientSession/sid, audit) can attribute the authorization (Issue #31).
+        self.request.chepri_oidc_client = client
         response = super().form_valid(form)
         # Remember only an explicit approval (POST), never the skip_consent / remembered path.
         if (

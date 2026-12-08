@@ -341,3 +341,44 @@ class AppApiTests(BackchannelBase):
             '/api/apps/confidential-app', {'backchannel_logout_uri': 'http://evil.example.com/x'}, content_type='application/json'
         )
         self.assertEqual(r.status_code, 400)
+
+
+class ConsentSessionTests(BackchannelBase):
+    """Issue #31: the consent POST carries no client_id, yet the app must get a sid."""
+
+    def setUp(self):
+        super().setUp()
+        self.client_obj.skip_consent = False
+        self.client_obj.save()
+
+    def _consent_login(self, **post_extra):
+        _, challenge = oidc_tests.pkce_pair()
+        page = self.authorize(challenge=challenge)
+        self.assertEqual(page.status_code, 200)
+        form = page.context['form']
+        # POST to the bare URL: neither query string nor body names the client
+        return self.client.post(
+            oidc_tests.AUTHORIZE,
+            {'request': form.initial.get('request') or form['request'].value(),
+             'scopes': form['scopes'].value() or [], 'action': 'grant', **post_extra},
+        )
+
+    def test_consent_post_records_session_and_logout_notifies_app(self):
+        r = self._consent_login()
+        self.assertEqual(r.status_code, 302, r.content)
+        row = ClientSession.objects.get(user=self.user, client=self.client_obj)
+        self.assertTrue(row.sid)
+        self.client.logout()
+        rp = self.deliver()
+        self.assertEqual([c[0] for c in rp.calls], [URI])
+        self.assertEqual(self.decode(rp.calls[0][1])['sid'], row.sid)
+
+    def test_consent_audit_event_has_client(self):
+        self._consent_login()
+        event = AuditEvent.objects.get(event_type=T.OIDC_AUTHORIZATION_GRANTED)
+        self.assertEqual(event.client_id, self.client_obj.pk)
+
+    def test_body_client_id_is_ignored(self):
+        self._consent_login(client_id='public-app')
+        self.assertFalse(ClientSession.objects.filter(client_id='public-app').exists())
+        self.assertTrue(ClientSession.objects.filter(client=self.client_obj).exists())

@@ -33,8 +33,10 @@ def register_authorization(request, response) -> None:
     if not user.is_authenticated or not request.session.session_key:
         return
     code = parse_qs(urlsplit(response.get('Location', '')).query).get('code', [''])[0]
-    client_id = request.GET.get('client_id') or request.POST.get('client_id')
-    client = Client.objects.filter(pk=(client_id or '')[:255]).first() if client_id else None
+    client = getattr(request, 'chepri_oidc_client', None)
+    if client is None:
+        client_id = request.GET.get('client_id')
+        client = Client.objects.filter(pk=client_id[:255]).first() if client_id else None
     if not code or client is None:
         return
     ClientSession.objects.create(
