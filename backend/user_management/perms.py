@@ -1,6 +1,6 @@
 from apps_registry.models import ADMIN_GROUP
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.db.models import Q
 from ninja.errors import HttpError
 
@@ -42,9 +42,22 @@ def is_admin_account(user) -> bool:
     return user.groups.filter(name=ADMIN_GROUP).exists()
 
 
+def is_privileged_account(user) -> bool:
+    """Chepri-Admin, Superuser/Staff or holder of privileged permissions (via group **or**
+    directly) – active or deactivated. Runs on the DB: ``has_perm`` is empty for inactive users."""
+    if user.is_superuser or user.is_staff or is_admin_account(user):
+        return True
+    privileged = Permission.objects.filter(PRIVILEGED_PERMISSIONS)
+    return (
+        user.groups.filter(permissions__in=privileged).exists()
+        or user.user_permissions.filter(pk__in=privileged).exists()
+    )
+
+
 def require_can_manage_account(request, target) -> None:
-    """Admin accounts (also deactivated ones) may only be changed by active Chepri-Admins."""
-    if is_admin_account(target) and not is_chepri_admin(request.user):
+    """Privileged accounts (also deactivated ones) may only be handled by active Chepri-Admins
+    (Issues #28/#30)."""
+    if is_privileged_account(target) and not is_chepri_admin(request.user):
         raise HttpError(403, 'Forbidden')
 
 

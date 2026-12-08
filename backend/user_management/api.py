@@ -30,7 +30,7 @@ from .perms import (
     active_admin_count,
     admin_group,
     is_active_admin,
-    is_admin_account,
+    is_privileged_account,
     is_chepri_admin,
     require_can_assign_group,
     require_can_change_memberships,
@@ -334,7 +334,7 @@ class UserController:
             elif data.is_active is True and not user.is_active:
                 user.is_active = True
                 user.save(update_fields=['is_active'])
-                if is_admin_account(user):
+                if is_privileged_account(user):
                     notifications.notify_admins_account_change(user, 'reactivated', request.user)
             changed = []
             if username is not None and username != user.username:
@@ -382,7 +382,7 @@ class UserController:
         with transaction.atomic():
             Authenticator.objects.filter(user=user).delete()
             _end_sessions_and_tokens(user, 'mfa_reset')
-        if is_admin_account(user):
+        if is_privileged_account(user):
             notifications.notify_admins_account_change(user, 'mfa_reset', request.user)
         audit.warning('user mfa reset sub=%s by user=%s', user.sub, request.user.pk)
         record(T.MFA_RESET, request, actor=request.user, subject=user)

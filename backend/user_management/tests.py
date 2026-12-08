@@ -463,6 +463,70 @@ class AdminAccountProtectionTests(Base):
         self.assertEqual(self.call('post', f'/api/users/{self.victim.sub}/deactivate').status_code, 200)
 
 
+class PrivilegedAccountProtectionTests(Base):
+    """Issue #28 (Rest): accounts holding privileged rights are protected like Chepri-Admins."""
+
+    def setUp(self):
+        super().setUp()
+        self.helpdesk = self.grant(
+            mfa_user('help', 'help@x.de'), 'users.view_user', 'users.change_user', 'users.delete_user'
+        )
+        self.targets = {}
+        grp = Group.objects.create(name='AppManagers')
+        grp.permissions.add(
+            Permission.objects.get(content_type__app_label='apps_registry', codename='manage_all_clients')
+        )
+        via_group = mfa_user('appmgr', 'appmgr@x.de')
+        via_group.groups.add(grp)
+        self.targets['group'] = via_group
+        self.targets['direct'] = self.grant(mfa_user('ua', 'ua@x.de'), 'users.change_user')
+        su = mfa_user('su', 'su@x.de')
+        su.is_superuser = True
+        su.save()
+        self.targets['superuser'] = su
+
+    def _assert_denied(self, target):
+        self.as_(self.helpdesk)
+        reauthenticate(self.client, self.helpdesk)
+        sub = target.sub
+        for call in (
+            ('post', f'/api/users/{sub}/reset-mfa'),
+            ('post', f'/api/users/{sub}/emails', {'email': 'evil@attacker.test'}),
+            ('post', f'/api/users/{sub}/force-password-reset'),
+            ('post', f'/api/users/{sub}/avatar/remove'),
+            ('post', f'/api/users/{sub}/deactivate'),
+            ('patch', f'/api/users/{sub}', {'display_name': 'x'}),
+            ('get', f'/api/users/{sub}/emails'),
+            ('get', f'/api/users/{sub}/authenticators'),
+        ):
+            self.assertEqual(self.call(*call).status_code, 403, (target.username, call))
+        self.assertTrue(Authenticator.objects.filter(user=target).exists())
+
+    def test_privileged_accounts_protected_active(self):
+        for target in self.targets.values():
+            self._assert_denied(target)
+
+    def test_privileged_accounts_protected_when_deactivated(self):
+        for target in self.targets.values():
+            target.is_active = False
+            target.save()
+            self._assert_denied(target)
+
+    def test_admin_may_manage_and_admins_are_notified(self):
+        self.as_(self.admin)
+        reauthenticate(self.client, self.admin)
+        mail.outbox.clear()
+        sub = self.targets['group'].sub
+        self.assertEqual(self.call('post', f'/api/users/{sub}/reset-mfa').status_code, 200)
+        self.assertTrue(mail.outbox)
+
+    def test_unprivileged_target_still_manageable(self):
+        self.as_(self.helpdesk)
+        reauthenticate(self.client, self.helpdesk)
+        self.assertEqual(self.call('post', f'/api/users/{self.victim.sub}/avatar/remove').status_code, 200)
+        self.assertEqual(self.call('get', f'/api/users/{self.victim.sub}/emails').status_code, 200)
+
+
 class GroupEscalationTests(Base):
     """Issue #30: delegated rights must not lead to Chepri-Admin via groups."""
 

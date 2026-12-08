@@ -34,7 +34,7 @@ from .api import (
     _send_invite,
     audit,
 )
-from .perms import is_admin_account, require_can_manage_account, require_perm
+from .perms import is_privileged_account, require_can_manage_account, require_perm
 from .schemas import (
     AddEmailSchema,
     AdminAuthenticatorSchema,
@@ -49,12 +49,13 @@ EDITABLE_TYPES = (Authenticator.Type.TOTP, Authenticator.Type.WEBAUTHN)
 
 
 def _target(request, sub: uuid.UUID, *, sensitive: bool = False):
-    """Load the target user. ``sensitive`` actions: not self, admin accounts only by admins."""
+    """Load the target user. Privileged accounts are only accessible to Chepri-Admins (reads
+    included); ``sensitive`` actions additionally never target oneself."""
     require_perm(request, PERM)
     user = _get_user(sub)
-    if sensitive:
-        if user.pk == request.user.pk:
-            raise HttpError(400, 'cannot_target_self')
+    if sensitive and user.pk == request.user.pk:
+        raise HttpError(400, 'cannot_target_self')
+    if user.pk != request.user.pk:
         require_can_manage_account(request, user)
     return user
 
@@ -162,7 +163,7 @@ class UserSecurityController:
         )
         if event and old:
             notifications.notify_email_changed(user, old.email, event)
-        if is_admin_account(user):
+        if is_privileged_account(user):
             notifications.notify_admins_account_change(user, 'email_changed', request.user)
         audit.warning('primary email changed sub=%s by user=%s', user.sub, request.user.pk)
         return _emails(user)
@@ -243,7 +244,7 @@ class UserSecurityController:
     # not DELETE …/avatar: that path belongs to the public avatar controller (method clash)
     @route.post('/{user_sub}/avatar/remove', response=UserAdminSchema, auth=session_auth)
     def delete_avatar(self, request, user_sub: uuid.UUID):
-        user = _target(request, user_sub)
+        user = _target(request, user_sub, sensitive=True)
         user.delete_avatar_file()
         user.avatar = None
         user.save(update_fields=['avatar'])
