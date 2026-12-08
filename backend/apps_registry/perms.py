@@ -1,10 +1,15 @@
 from django.db.models import Q
 
-from .models import MANAGE_ALL
+from .models import CREATE_CLIENTS, MANAGE_ALL
 
 
 def can_manage_all(user) -> bool:
     return bool(user and user.is_active and user.has_perm(MANAGE_ALL))
+
+
+def can_create_apps(user) -> bool:
+    """Chepri-Admin or developer (``create_clients``): may register new apps (and then owns them)."""
+    return bool(user and user.is_active and (user.has_perm(CREATE_CLIENTS) or can_manage_all(user)))
 
 
 def can_manage(user, profile) -> bool:
@@ -18,7 +23,7 @@ def manages_apps(user) -> bool:
     """Chepri-Admin or owner of at least one app (drives the navigation entry and user lookup)."""
     if not (user and user.is_authenticated and user.is_active):
         return False
-    return can_manage_all(user) or user.owned_apps.exists()
+    return can_create_apps(user) or user.owned_apps.exists()
 
 
 def user_may_access(user, profile) -> bool:

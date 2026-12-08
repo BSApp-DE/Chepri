@@ -25,6 +25,8 @@ export interface AdminUser {
 	locale: string;
 	avatar_url: string | null;
 	is_active: boolean;
+	is_staff: boolean; // read-only
+	is_superuser: boolean; // read-only
 	is_self: boolean;
 	groups: AdminGroupRef[];
 	mfa_methods: string[]; // totp | webauthn | recovery_codes
@@ -63,6 +65,7 @@ export interface AdminMember {
 }
 
 export interface UpdateUserData {
+	username?: string;
 	display_name?: string;
 	first_name?: string;
 	last_name?: string;
@@ -79,6 +82,21 @@ export interface CreateUserData {
 	groups: number[];
 }
 
+export interface AdminEmail {
+	id: number;
+	email: string;
+	primary: boolean;
+	verified: boolean;
+}
+
+export interface AdminAuthenticator {
+	id: number;
+	type: 'totp' | 'webauthn';
+	name: string;
+	created_at: string;
+	last_used_at: string | null;
+}
+
 export interface RoleData {
 	name?: string;
 	permissions?: number[];
@@ -93,6 +111,24 @@ export function adminErrorCode(e: unknown): string | null {
 	return null;
 }
 
+/**
+ * Runs a sensitive admin call. A `401 reauth_required` becomes an `AuthResult` so that
+ * `reauth.guarded()` can open the re-authentication prompt and retry the action.
+ */
+async function reauthCall<T>(call: () => Promise<T>): Promise<AuthResult<T>> {
+	try {
+		return { kind: 'ok', status: 200, data: await call() };
+	} catch (e) {
+		if (e instanceof APIError) {
+			if (e.status === 401 && adminErrorCode(e) === 'reauth_required') {
+				const flows = ((e.data as { flows?: Flow[] }).flows ?? []) as Flow[];
+				return { kind: 'reauth_required', flows };
+			}
+		}
+		throw e; // other errors keep their `detail` code for `adminErrorCode()`
+	}
+}
+
 export const adminApi = {
 	listUsers: (params: { q?: string; page?: number; pageSize?: number } = {}) => {
 		const qs = new URLSearchParams();
@@ -101,6 +137,8 @@ export const adminApi = {
 		qs.set('page_size', String(params.pageSize ?? 25));
 		return apiClient.get<AdminUserPage>(`/users?${qs}`);
 	},
+
+	getUser: (sub: string) => apiClient.get<AdminUser>(`/users/${sub}`),
 
 	createUser: (data: CreateUserData) => apiClient.post<AdminUser>('/users', data),
 
@@ -132,6 +170,31 @@ export const adminApi = {
 			throw e;
 		}
 	},
+
+	listEmails: (sub: string) => apiClient.get<AdminEmail[]>(`/users/${sub}/emails`),
+
+	addEmail: (sub: string, email: string) =>
+		reauthCall(() => apiClient.post<AdminEmail[]>(`/users/${sub}/emails`, { email })),
+
+	verifyEmail: (sub: string, id: number) =>
+		reauthCall(() => apiClient.post<AdminEmail[]>(`/users/${sub}/emails/${id}/verify`, {})),
+
+	makeEmailPrimary: (sub: string, id: number) =>
+		reauthCall(() => apiClient.post<AdminEmail[]>(`/users/${sub}/emails/${id}/primary`, {})),
+
+	deleteEmail: (sub: string, id: number) =>
+		reauthCall(() => apiClient.delete<AdminEmail[]>(`/users/${sub}/emails/${id}`)),
+
+	listAuthenticators: (sub: string) =>
+		apiClient.get<AdminAuthenticator[]>(`/users/${sub}/authenticators`),
+
+	deleteAuthenticator: (sub: string, id: number) =>
+		reauthCall(() => apiClient.delete<void>(`/users/${sub}/authenticators/${id}`)),
+
+	forcePasswordReset: (sub: string) =>
+		reauthCall(() => apiClient.post<void>(`/users/${sub}/force-password-reset`, {})),
+
+	removeAvatar: (sub: string) => apiClient.post<AdminUser>(`/users/${sub}/avatar/remove`, {}),
 
 	listRoles: () => apiClient.get<AdminRole[]>('/groups'),
 

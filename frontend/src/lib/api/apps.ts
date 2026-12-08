@@ -28,6 +28,7 @@ export interface ManagedApp {
 	backchannel_logout_uri: string;
 	backchannel_logout_session_required: boolean;
 	can_manage_all: boolean;
+	can_create: boolean;
 }
 
 export interface CreatedApp extends ManagedApp {

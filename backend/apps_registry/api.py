@@ -20,7 +20,7 @@ from users.avatar import AvatarError, process_image
 from accounts.auth import session_auth
 
 from .models import AppRole, AppRoleAssignment, ClientProfile
-from .perms import can_manage, can_manage_all, manages_apps
+from .perms import can_create_apps, can_manage, can_manage_all, manages_apps
 from .schemas import (
     AppCreatedSchema,
     AppSchema,
@@ -74,6 +74,7 @@ def app_dict(user, profile) -> dict:
         'backchannel_logout_uri': profile.backchannel_logout_uri,
         'backchannel_logout_session_required': profile.backchannel_logout_session_required,
         'can_manage_all': can_manage_all(user),
+        'can_create': can_create_apps(user),
     }
 
 
@@ -174,7 +175,8 @@ class AppController:
 
     @route.post('', response={201: AppCreatedSchema}, auth=session_auth)
     def create_app(self, request, data: CreateAppSchema):
-        require_admin(request)
+        if not can_create_apps(request.user):
+            raise HttpError(403, 'Forbidden')
         launch = validate_https_url(data.launch_url, 'launch_url') if data.launch_url else ''
         backchannel = (
             validate_https_url(data.backchannel_logout_uri, 'backchannel_logout_uri')
@@ -209,6 +211,7 @@ class AppController:
                 backchannel_logout_uri=backchannel,
                 backchannel_logout_session_required=data.backchannel_logout_session_required,
             )
+            profile.owners.add(request.user)  # the creator owns (and may delete) the app
         audit.info('app created id=%s by user=%s', client.id, request.user.pk)
         record(T.APP_CREATED, request, actor=request.user, client=client, type=data.type)
         out = app_dict(request.user, profile)
@@ -240,7 +243,6 @@ class AppController:
 
     @route.delete('/{app_id}', response={204: None}, auth=session_auth)
     def delete_app(self, request, app_id: str):
-        require_admin(request)
         profile = get_profile(request, app_id)
         profile.delete_logo_file()
         client = profile.client

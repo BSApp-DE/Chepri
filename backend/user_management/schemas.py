@@ -50,12 +50,33 @@ class UserAdminSchema(BaseModel):
     locale: str
     avatar_url: str | None = None
     is_active: bool
+    is_staff: bool = False  # read-only: never changed through the UI
+    is_superuser: bool = False  # read-only
     is_self: bool = False
     groups: list[GroupRefSchema] = []
     mfa_methods: list[str] = []  # totp / webauthn / recovery_codes
     last_login: datetime.datetime | None = None
     date_joined: datetime.datetime
     app_roles: list[AppRoleRefSchema] = []
+
+
+class AdminEmailSchema(BaseModel):
+    id: int
+    email: str
+    primary: bool
+    verified: bool
+
+
+class AddEmailSchema(BaseModel):
+    email: str
+
+
+class AdminAuthenticatorSchema(BaseModel):
+    id: int
+    type: str  # totp / webauthn
+    name: str = ''
+    created_at: datetime.datetime
+    last_used_at: datetime.datetime | None = None
 
 
 class UserPageSchema(BaseModel):
@@ -66,6 +87,7 @@ class UserPageSchema(BaseModel):
 
 
 class UpdateUserAdminSchema(BaseModel):
+    username: str | None = None
     display_name: str | None = None
     first_name: str | None = None
     last_name: str | None = None

@@ -5,7 +5,9 @@ from django.db import models
 from django.db.models import Q
 
 MANAGE_ALL = 'apps_registry.manage_all_clients'
+CREATE_CLIENTS = 'apps_registry.create_clients'
 ADMIN_GROUP = 'Chepri-Admins'
+DEVELOPER_GROUP = 'Chepri-Entwickler'
 
 
 class ClientProfile(models.Model):
@@ -26,7 +28,10 @@ class ClientProfile(models.Model):
     backchannel_logout_session_required = models.BooleanField(default=False)
 
     class Meta:
-        permissions = [('manage_all_clients', 'Can manage all apps (OIDC clients)')]
+        permissions = [
+            ('manage_all_clients', 'Can manage all apps (OIDC clients)'),
+            ('create_clients', 'Can register new apps (OIDC clients) and manage own apps'),
+        ]
 
     def delete_logo_file(self) -> None:
         if self.logo:

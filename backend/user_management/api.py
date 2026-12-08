@@ -58,7 +58,10 @@ MFA_ORDER = {
 ASSIGNABLE = (
     Q(content_type__app_label='users', content_type__model='user')
     | Q(content_type__app_label='auth', content_type__model='group')
-    | Q(content_type__app_label='apps_registry', codename='manage_all_clients')
+    | Q(
+        content_type__app_label='apps_registry',
+        codename__in=('manage_all_clients', 'create_clients'),
+    )
 )
 
 
@@ -114,6 +117,8 @@ def _users_to_dicts(users, viewer) -> list[dict]:
             'locale': u.locale,
             'avatar_url': avatar_url(u),
             'is_active': u.is_active,
+            'is_staff': u.is_staff,
+            'is_superuser': u.is_superuser,
             'is_self': u.pk == viewer.pk,
             'groups': [{'id': g.pk, 'name': g.name} for g in u.groups.all()],
             'mfa_methods': sorted(mfa.get(u.pk, ())),
@@ -290,6 +295,19 @@ class UserController:
         if data.groups is not None:
             groups = _valid_groups(data.groups)
             _check_admin_group_change(request, user, {g.pk for g in groups})
+        username = None
+        if data.username is not None:
+            username = data.username.strip()
+            try:
+                User.username_validator(username)
+            except DjangoValidationError:
+                raise HttpError(400, 'invalid_username')
+            if (
+                not username
+                or len(username) > 150
+                or User.objects.filter(username__iexact=username).exclude(pk=user.pk).exists()
+            ):
+                raise HttpError(400, 'username_in_use')
         with transaction.atomic():
             if data.is_active is False and user.is_active:
                 _deactivate(request, user)
@@ -297,6 +315,9 @@ class UserController:
                 user.is_active = True
                 user.save(update_fields=['is_active'])
             changed = []
+            if username is not None and username != user.username:
+                user.username = username
+                changed.append('username')
             for field in ('display_name', 'first_name', 'last_name', 'locale'):
                 value = getattr(data, field)
                 if value is not None:

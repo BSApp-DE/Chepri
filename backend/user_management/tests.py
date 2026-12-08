@@ -257,3 +257,142 @@ class ResendAndGroupTests(Base):
         self.assertEqual(members[0]['sub'], str(self.victim.sub))
         self.assertEqual(self.call('put', f'/api/groups/{gid}/members', {'user_subs': [str(uuid.uuid4())]}).status_code, 400)
         self.assertEqual(self.call('delete', f'/api/groups/{gid}').status_code, 204)
+
+
+class AdminFullManagementTests(Base):
+    """Issue #25: e-mail addresses, authenticators, forced password reset, avatar, username."""
+
+    def u(self, user, tail=''):
+        return f'/api/users/{user.sub}{tail}'
+
+    def test_all_new_endpoints_denied_without_permission(self):
+        sub = self.victim.sub
+        calls = [
+            ('get', f'/api/users/{sub}/emails'),
+            ('post', f'/api/users/{sub}/emails', {'email': 'n@x.de'}),
+            ('post', f'/api/users/{sub}/emails/1/verify'),
+            ('post', f'/api/users/{sub}/emails/1/primary'),
+            ('delete', f'/api/users/{sub}/emails/1'),
+            ('get', f'/api/users/{sub}/authenticators'),
+            ('delete', f'/api/users/{sub}/authenticators/1'),
+            ('post', f'/api/users/{sub}/force-password-reset'),
+            ('post', f'/api/users/{sub}/avatar/remove'),
+        ]
+        for who in (None, self.plain):
+            self.client.logout()
+            if who:
+                fresh_login(self.client, who)
+            for c in calls:
+                self.assertIn(self.call(*c).status_code, (401, 403), (who, c))
+
+    def test_sensitive_actions_need_reauth(self):
+        self.as_(self.admin)
+        for c in (
+            ('post', self.u(self.victim, '/emails'), {'email': 'n@x.de'}),
+            ('post', self.u(self.victim, '/force-password-reset')),
+            ('delete', self.u(self.victim, '/authenticators/1')),
+        ):
+            r = self.call(*c)
+            self.assertEqual(r.status_code, 401, c)
+            self.assertEqual(r.json()['detail'], 'reauth_required')
+
+    def test_email_lifecycle(self):
+        self.as_(self.admin)
+        reauthenticate(self.client, self.admin)
+        r = self.call('post', self.u(self.victim, '/emails'), {'email': 'new@x.de'})
+        self.assertEqual(r.status_code, 200)
+        new = next(e for e in r.json() if e['email'] == 'new@x.de')
+        self.assertFalse(new['verified'])
+        # unverified cannot become primary
+        r = self.call('post', self.u(self.victim, f'/emails/{new["id"]}/primary'))
+        self.assertEqual(r.status_code, 400)
+        self.call('post', self.u(self.victim, f'/emails/{new["id"]}/verify'))
+        mail.outbox.clear()
+        r = self.call('post', self.u(self.victim, f'/emails/{new["id"]}/primary'))
+        self.assertEqual(r.status_code, 200)
+        self.victim.refresh_from_db()
+        self.assertEqual(self.victim.email, 'new@x.de')
+        self.assertEqual([m.to for m in mail.outbox], [['victim@x.de']])  # notice to the old address
+        # duplicates rejected, primary not deletable, old address deletable
+        self.assertEqual(
+            self.call('post', self.u(self.victim, '/emails'), {'email': 'NEW@x.de'}).status_code, 400
+        )
+        self.assertEqual(
+            self.call('delete', self.u(self.victim, f'/emails/{new["id"]}')).status_code, 400
+        )
+        old = next(e for e in self.call('get', self.u(self.victim, '/emails')).json() if not e['primary'])
+        self.assertEqual(self.call('delete', self.u(self.victim, f'/emails/{old["id"]}')).status_code, 200)
+
+    def test_email_of_other_user_is_404(self):
+        self.as_(self.admin)
+        reauthenticate(self.client, self.admin)
+        foreign = self.plain.emailaddress_set.first()
+        self.assertEqual(
+            self.call('delete', self.u(self.victim, f'/emails/{foreign.pk}')).status_code, 404
+        )
+
+    def test_remove_single_authenticator(self):
+        self.as_(self.admin)
+        auth = Authenticator.objects.get(user=self.victim, type='totp')
+        listed = self.call('get', self.u(self.victim, '/authenticators')).json()
+        self.assertIn('totp', {a['type'] for a in listed})
+        reauthenticate(self.client, self.admin)
+        mail.outbox.clear()
+        self.assertEqual(
+            self.call('delete', self.u(self.victim, f'/authenticators/{auth.pk}')).status_code, 204
+        )
+        self.assertFalse(Authenticator.objects.filter(pk=auth.pk).exists())
+        self.assertEqual(len(mail.outbox), 1)
+        # recovery codes are not removable one by one
+        rc = Authenticator.objects.filter(user=self.victim, type='recovery_codes').first()
+        if rc:
+            self.assertEqual(
+                self.call('delete', self.u(self.victim, f'/authenticators/{rc.pk}')).status_code, 404
+            )
+
+    def test_force_password_reset(self):
+        self.as_(self.admin)
+        reauthenticate(self.client, self.admin)
+        mail.outbox.clear()
+        r = self.call('post', self.u(self.victim, '/force-password-reset'))
+        self.assertEqual(r.status_code, 204)
+        self.victim.refresh_from_db()
+        self.assertFalse(self.victim.has_usable_password())
+        self.assertGreaterEqual(len(mail.outbox), 1)
+
+    def test_not_against_self_and_admin_protected(self):
+        self.as_(self.admin)
+        reauthenticate(self.client, self.admin)
+        self.assertEqual(
+            self.call('post', self.u(self.admin, '/force-password-reset')).status_code, 400
+        )
+        helper = self.grant(self.plain, 'users.change_user')
+        self.as_(helper)
+        reauthenticate(self.client, helper)
+        self.assertEqual(
+            self.call('post', self.u(self.admin, '/force-password-reset')).status_code, 403
+        )
+
+    def test_username_change_and_conflict(self):
+        self.as_(self.admin)
+        r = self.call('patch', self.u(self.victim), {'username': 'new.name'})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['username'], 'new.name')
+        self.assertEqual(
+            self.call('patch', self.u(self.victim), {'username': 'PLAIN'}).status_code, 400
+        )
+        self.assertEqual(
+            self.call('patch', self.u(self.victim), {'username': 'bad name!'}).status_code, 400
+        )
+
+    def test_avatar_removal_and_readonly_flags(self):
+        self.as_(self.admin)
+        r = self.call('post', self.u(self.victim, '/avatar/remove'))
+        self.assertEqual(r.status_code, 200)
+        self.assertIsNone(r.json()['avatar_url'])
+        body = self.call('get', self.u(self.victim)).json()
+        self.assertFalse(body['is_superuser'])
+        # is_staff / is_superuser cannot be set through the API
+        self.call('patch', self.u(self.victim), {'is_staff': True, 'is_superuser': True})
+        self.victim.refresh_from_db()
+        self.assertFalse(self.victim.is_staff or self.victim.is_superuser)

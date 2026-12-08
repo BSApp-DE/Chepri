@@ -27,6 +27,8 @@
 		type AdminUserPage
 	} from '#lib/api/admin';
 	import UserAccessTab from '#lib/components/sessions/UserAccessTab.svelte';
+	import UserSecurityTab from '#lib/components/admin/UserSecurityTab.svelte';
+	import UserActivityTab from '#lib/components/admin/UserActivityTab.svelte';
 	import ReauthModal from '#lib/components/ReauthModal.svelte';
 	import { reauth } from '#lib/stores/reauth.svelte';
 	import { can } from '#lib/utils/adminAccess';
@@ -108,6 +110,7 @@
 
 	let editOpen = $state(false);
 	let editUser = $state<AdminUser | null>(null);
+	let fUsername = $state('');
 	let fDisplayName = $state('');
 	let fFirstName = $state('');
 	let fLastName = $state('');
@@ -117,10 +120,11 @@
 	let saving = $state(false);
 	let editError = $state('');
 	let editNotice = $state('');
-	let editTab = $state<'details' | 'sessions' | 'grants'>('details');
+	let editTab = $state<'details' | 'security' | 'sessions' | 'grants' | 'activity'>('details');
 
 	function openEdit(user: AdminUser) {
 		editUser = user;
+		fUsername = user.username;
 		fDisplayName = user.display_name;
 		fFirstName = user.first_name;
 		fLastName = user.last_name;
@@ -139,10 +143,25 @@
 
 	async function saveUser() {
 		if (!editUser) return;
+		const adminGroup = roles.find((r) => r.protected);
+		if (
+			canManageGroups &&
+			adminGroup &&
+			fGroupIds.includes(adminGroup.id) &&
+			!editUser.groups.some((g) => g.id === adminGroup.id) &&
+			!confirm(
+				`${$_('admin.admin_warning_title')}
+
+${$_('admin.admin_warning', { values: { group: adminGroup.name } })}`
+			)
+		) {
+			return;
+		}
 		saving = true;
 		editError = '';
 		try {
 			const updated = await adminApi.updateUser(editUser.sub, {
+				username: fUsername.trim() !== editUser.username ? fUsername.trim() : undefined,
 				display_name: fDisplayName,
 				first_name: fFirstName,
 				last_name: fLastName,
@@ -156,6 +175,16 @@
 			editError = errorText(e, 'admin.error_save');
 		} finally {
 			saving = false;
+		}
+	}
+
+	async function removeAvatar() {
+		if (!editUser || !confirm($_('admin.confirm_remove_avatar'))) return;
+		editError = '';
+		try {
+			replaceUser(await adminApi.removeAvatar(editUser.sub));
+		} catch (e) {
+			editError = errorText(e, 'admin.error_action');
 		}
 	}
 
@@ -247,6 +276,16 @@
 			confirmError = errorText(e, 'admin.error_action');
 		} finally {
 			confirmBusy = false;
+		}
+	}
+
+	/** Re-reads the edited user after a sensitive action (e-mail, MFA, …). */
+	async function refreshEditUser() {
+		if (!editUser) return;
+		try {
+			replaceUser(await adminApi.getUser(editUser.sub));
+		} catch {
+			/* list is refreshed on the next load */
 		}
 	}
 
@@ -390,7 +429,7 @@
 	</ModalHeader>
 	<ModalBody>
 		<Nav tabs class="mb-3">
-			{#each ['details', 'sessions', 'grants'] as const as t (t)}
+			{#each ['details', 'security', 'sessions', 'grants', 'activity'] as const as t (t)}
 				<NavItem>
 					<NavLink
 						active={editTab === t}
@@ -405,7 +444,11 @@
 				</NavItem>
 			{/each}
 		</Nav>
-		{#if editUser && editTab !== 'details'}
+		{#if editUser && editTab === 'security'}
+			<UserSecurityTab user={editUser} onchanged={refreshEditUser} />
+		{:else if editUser && editTab === 'activity'}
+			<UserActivityTab sub={editUser.sub} />
+		{:else if editUser && (editTab === 'sessions' || editTab === 'grants')}
 			<UserAccessTab sub={editUser.sub} kind={editTab} />
 		{/if}
 		{#if editTab === 'details'}
@@ -413,6 +456,11 @@
 			{#if editNotice}<Alert color="success" class="py-2">{editNotice}</Alert>{/if}
 			{#if editUser}
 				<div class="row g-3">
+					<FormGroup class="col-12">
+						<Label for="e-username">{$_('admin.username')}</Label>
+						<Input id="e-username" bind:value={fUsername} maxlength={150} />
+						<small class="text-muted">{$_('admin.username_hint')}</small>
+					</FormGroup>
 					<FormGroup class="col-md-6">
 						<Label for="e-display">{$_('admin.display_name')}</Label>
 						<Input id="e-display" bind:value={fDisplayName} maxlength={150} />
@@ -461,6 +509,23 @@
 						</div>
 					</FormGroup>
 				{/if}
+
+				{#if editUser.avatar_url}
+					<Button color="outline-secondary" size="sm" class="mb-3" onclick={removeAvatar}>
+						<i class="bi bi-image me-1"></i>{$_('admin.remove_avatar')}
+					</Button>
+				{/if}
+
+				<h6 class="mt-2">{$_('admin.rights_readonly')}</h6>
+				<p class="mb-3">
+					{#if editUser.is_staff}<Badge color="secondary" class="me-1">
+							{$_('admin.flag_staff')}
+						</Badge>{/if}
+					{#if editUser.is_superuser}<Badge color="danger">{$_('admin.flag_superuser')}</Badge>{/if}
+					{#if !editUser.is_staff && !editUser.is_superuser}
+						<span class="text-muted">{$_('admin.flag_none')}</span>
+					{/if}
+				</p>
 
 				<h6 class="mt-4">{$_('admin.mfa_title')}</h6>
 				<p class="mb-3">

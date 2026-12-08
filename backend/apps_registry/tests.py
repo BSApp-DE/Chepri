@@ -109,9 +109,9 @@ class PermissionMatrixTests(TestCase):
             self.assertEqual(self.call('post', '/api/apps', body).status_code, expected)
         self.as_(self.owner)
         self.assertEqual(self.call('put', '/api/apps/cid-Mine/owners', {'user_subs': []}).status_code, 403)
-        self.assertEqual(self.call('delete', '/api/apps/cid-Mine').status_code, 403)
+        self.assertEqual(self.call('delete', '/api/apps/cid-Foreign').status_code, 404)
         self.as_(self.other)
-        self.assertEqual(self.call('delete', '/api/apps/cid-Mine').status_code, 403)
+        self.assertEqual(self.call('delete', '/api/apps/cid-Mine').status_code, 404)
         self.as_(self.admin)
         self.assertEqual(
             self.call(
@@ -378,3 +378,60 @@ class OIDCIntegrationTests(OIDCTestBase):
         self.assertEqual(roles, ['direct', 'viagroup'])
         self.assertNotIn(unassigned.key, roles)
         self.assertEqual(get_adapter().get_app_roles(self.user, other.client), ['foreign'])
+
+
+@override_settings(MEDIA_ROOT=_MEDIA)
+class DeveloperRoleTests(TestCase):
+    """Role ``Chepri-Entwickler``: register apps, manage and delete only their own."""
+
+    BODY = {'display_name': 'Dev App', 'redirect_uris': ['https://n.example.com/cb']}
+
+    def setUp(self):
+        self.dev = mfa_user('dev', 'dev@x.de')
+        self.dev.groups.add(Group.objects.get(name='Chepri-Entwickler'))
+        self.dev2 = mfa_user('dev2', 'dev2@x.de')
+        self.dev2.groups.add(Group.objects.get(name='Chepri-Entwickler'))
+        self.plain = mfa_user('plain', 'plain@x.de')
+
+    def post(self, user, path='/api/apps', body=None):
+        import json
+
+        self.client.logout()
+        fresh_login(self.client, user)
+        return self.client.post(path, json.dumps(body or self.BODY), content_type='application/json')
+
+    def test_developer_creates_app_and_becomes_owner(self):
+        r = self.post(self.dev)
+        self.assertEqual(r.status_code, 201)
+        profile = ClientProfile.objects.get(client_id=r.json()['id'])
+        self.assertEqual(list(profile.owners.all()), [self.dev])
+        self.assertFalse(r.json()['can_manage_all'])
+        self.assertTrue(r.json()['can_create'])
+
+    def test_plain_user_cannot_create(self):
+        self.assertEqual(self.post(self.plain).status_code, 403)
+
+    def test_developer_sees_only_own_apps_and_can_delete_them(self):
+        own = self.post(self.dev).json()['id']
+        foreign = self.post(self.dev2).json()['id']
+        self.client.logout()
+        fresh_login(self.client, self.dev)
+        ids = [a['id'] for a in self.client.get('/api/apps').json()]
+        self.assertEqual(ids, [own])
+        self.assertEqual(self.client.delete(f'/api/apps/{foreign}').status_code, 404)
+        self.assertEqual(self.client.delete(f'/api/apps/{own}').status_code, 204)
+        self.assertFalse(ClientProfile.objects.filter(client_id=own).exists())
+
+    def test_developer_cannot_change_owners(self):
+        import json
+
+        own = self.post(self.dev).json()['id']
+        r = self.client.put(
+            f'/api/apps/{own}/owners', json.dumps({'user_subs': []}), content_type='application/json'
+        )
+        self.assertEqual(r.status_code, 403)
+
+    def test_developer_gets_navigation_entry(self):
+        self.client.logout()
+        fresh_login(self.client, self.dev)
+        self.assertTrue(self.client.get('/api/auth/me').json()['manages_apps'])

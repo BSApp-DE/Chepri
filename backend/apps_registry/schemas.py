@@ -32,6 +32,7 @@ class AppSchema(BaseModel):
     backchannel_logout_uri: str
     backchannel_logout_session_required: bool
     can_manage_all: bool
+    can_create: bool = False
 
 
 class AppCreatedSchema(AppSchema):

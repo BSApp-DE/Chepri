@@ -10,6 +10,7 @@ from portal.api import PortalController
 from sessions_mgmt.api import MyGrantsController, UserSessionsController
 from users.api import AvatarController, MeController
 from user_management.api import GroupController, PermissionController, UserController
+from user_management.security_api import UserSecurityController
 
 # Secure by default: session cookie + CSRF + enrolled MFA. Public endpoints must say auth=None.
 api = NinjaExtraAPI(
@@ -21,6 +22,7 @@ api = NinjaExtraAPI(
 
 api.register_controllers(AuthController)
 api.register_controllers(UserController)
+api.register_controllers(UserSecurityController)
 api.register_controllers(GroupController)
 api.register_controllers(PermissionController)
 api.register_controllers(MeController)

@@ -5,12 +5,11 @@
 	import { Alert, Badge, Button, Container, Spinner, Table } from '@sveltestrap/sveltestrap';
 	import { auth } from '#lib/stores/auth.svelte';
 	import { appsApi, appErrorDetail, type ManagedApp } from '#lib/api/apps';
-	import { MANAGE_ALL } from '#lib/utils/adminAccess';
-	import { can } from '#lib/utils/adminAccess';
+	import { can, MANAGE_ALL, CREATE_CLIENTS } from '#lib/utils/adminAccess';
 	import CreateAppModal from '#lib/components/apps/CreateAppModal.svelte';
 	import SecretModal from '#lib/components/apps/SecretModal.svelte';
 
-	const canCreate = $derived(can(MANAGE_ALL));
+	const canCreate = $derived(can(MANAGE_ALL) || can(CREATE_CLIENTS));
 
 	let apps = $state<ManagedApp[]>([]);
 	let loading = $state(true);

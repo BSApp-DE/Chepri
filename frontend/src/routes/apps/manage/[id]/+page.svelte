@@ -115,23 +115,23 @@
 				<TabPane tabId="owners" tab={$_('apps.tab.owners')}>
 					<div class="pt-3"><OwnersTab app={current} onsaved={(a) => (app = a)} /></div>
 				</TabPane>
-				<TabPane tabId="danger" tab={$_('apps.tab.danger')}>
-					<div class="pt-3">
-						<p class="text-muted">{$_('apps.danger_text')}</p>
-						<Button
-							color="danger"
-							outline
-							onclick={() => {
-								typed = '';
-								deleteError = '';
-								deleteOpen = true;
-							}}
-						>
-							<i class="bi bi-trash me-1"></i>{$_('apps.delete_app')}
-						</Button>
-					</div>
-				</TabPane>
 			{/if}
+			<TabPane tabId="danger" tab={$_('apps.tab.danger')}>
+				<div class="pt-3">
+					<p class="text-muted">{$_('apps.danger_text')}</p>
+					<Button
+						color="danger"
+						outline
+						onclick={() => {
+							typed = '';
+							deleteError = '';
+							deleteOpen = true;
+						}}
+					>
+						<i class="bi bi-trash me-1"></i>{$_('apps.delete_app')}
+					</Button>
+				</div>
+			</TabPane>
 		</TabContent>
 
 		<Modal isOpen={deleteOpen} toggle={() => (deleteOpen = false)}>
