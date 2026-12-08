@@ -14,7 +14,14 @@
 		Spinner
 	} from '@sveltestrap/sveltestrap';
 	import { appsApi, appErrorDetail, type ManagedApp } from '#lib/api/apps';
-	import { MAX_URIS, firstUriError, parseUriLines, validateUri } from '#lib/utils/appValidation';
+	import {
+		MAX_URIS,
+		OPTIONAL_SCOPES,
+		firstUriError,
+		normalizeRequiredScopes,
+		parseUriLines,
+		validateUri
+	} from '#lib/utils/appValidation';
 	import CopyField from './CopyField.svelte';
 	import SecretModal from './SecretModal.svelte';
 
@@ -27,6 +34,8 @@
 	let logoutText = $state(app.post_logout_redirect_uris.join('\n'));
 	let backchannel = $state(app.backchannel_logout_uri);
 	let sidRequired = $state(app.backchannel_logout_session_required);
+	let requireConsent = $state(app.require_consent);
+	let requiredScopes = $state<string[]>([...app.required_scopes]);
 	let busy = $state(false);
 	let error = $state('');
 	let saved = $state(false);
@@ -58,7 +67,10 @@
 			const l = await appsApi.setPostLogoutUris(app.id, logouts);
 			const updated = await appsApi.update(app.id, {
 				backchannel_logout_uri: bc,
-				backchannel_logout_session_required: sidRequired
+				backchannel_logout_session_required: sidRequired,
+				required_scopes: normalizeRequiredScopes(requiredScopes),
+				// Owners may not switch consent off; only send it when it can be changed.
+				...(app.can_manage_all || requireConsent ? { require_consent: requireConsent } : {})
 			});
 			redirectText = r.uris.join('\n');
 			logoutText = l.uris.join('\n');
@@ -175,6 +187,44 @@
 			label={$_('apps.oidc.backchannel_sid')}
 		/>
 		<div class="form-text">{$_('apps.oidc.backchannel_sid_hint')}</div>
+	</FormGroup>
+	<FormGroup>
+		<Input
+			type="switch"
+			id="oidc-consent"
+			bind:checked={requireConsent}
+			disabled={!app.can_manage_all}
+			label={$_('apps.oidc.consent_required')}
+		/>
+		<div class="form-text">
+			{$_('apps.oidc.consent_required_hint')}
+			{#if !app.can_manage_all}{$_('apps.oidc.consent_admin_only')}{/if}
+		</div>
+	</FormGroup>
+	<FormGroup tag="fieldset">
+		<legend class="form-label fs-6">{$_('apps.oidc.required_scopes')}</legend>
+		<Input
+			type="checkbox"
+			id="oidc-scope-openid"
+			checked
+			disabled
+			label={$_('apps.oidc.scope.openid')}
+		/>
+		{#each OPTIONAL_SCOPES as scope (scope)}
+			<Input
+				type="checkbox"
+				id={`oidc-scope-${scope}`}
+				label={$_(`apps.oidc.scope.${scope}`)}
+				checked={requiredScopes.includes(scope)}
+				onchange={(e: Event) => {
+					const on = (e.currentTarget as HTMLInputElement).checked;
+					requiredScopes = on
+						? [...requiredScopes, scope]
+						: requiredScopes.filter((s) => s !== scope);
+				}}
+			/>
+		{/each}
+		<div class="form-text">{$_('apps.oidc.required_scopes_hint')}</div>
 	</FormGroup>
 	<Button type="submit" color="primary" disabled={busy}>
 		{#if busy}<Spinner size="sm" class="me-1" />{/if}{$_('apps.save')}

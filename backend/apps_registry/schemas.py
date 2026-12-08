@@ -31,6 +31,8 @@ class AppSchema(BaseModel):
     offline_grace_hours: int
     backchannel_logout_uri: str
     backchannel_logout_session_required: bool
+    require_consent: bool = True
+    required_scopes: list[str] = []
     can_manage_all: bool
     can_create: bool = False
 
@@ -60,6 +62,9 @@ class UpdateAppSchema(BaseModel):
     offline_grace_hours: int | None = Field(default=None, ge=0, le=24 * 365)
     backchannel_logout_uri: str | None = None
     backchannel_logout_session_required: bool | None = None
+    # Consent off: Chepri admins only. Required scopes: admins and owners.
+    require_consent: bool | None = None
+    required_scopes: list[str] | None = None
 
 
 class SecretSchema(BaseModel):

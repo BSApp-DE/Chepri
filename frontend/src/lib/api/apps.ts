@@ -27,6 +27,10 @@ export interface ManagedApp {
 	offline_grace_hours: number;
 	backchannel_logout_uri: string;
 	backchannel_logout_session_required: boolean;
+	/** User must approve on the consent screen (switching off: Chepri admins only). */
+	require_consent: boolean;
+	/** Scopes the user cannot deselect (`openid` is always required and not listed). */
+	required_scopes: string[];
 	can_manage_all: boolean;
 	can_create: boolean;
 }
@@ -59,6 +63,8 @@ export interface UpdateAppData {
 	offline_grace_hours?: number;
 	backchannel_logout_uri?: string;
 	backchannel_logout_session_required?: boolean;
+	require_consent?: boolean;
+	required_scopes?: string[];
 }
 
 const base = (id: string) => `/apps/${encodeURIComponent(id)}`;

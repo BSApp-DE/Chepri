@@ -47,3 +47,13 @@ export function firstUriError(
 	}
 	return null;
 }
+
+/** Scopes an app may mark as required (`openid` is always required and implicit). Mirror of
+ *  backend `apps_registry/api.py: CLIENT_SCOPES` minus `openid`. */
+export const OPTIONAL_SCOPES = ['profile', 'email', 'groups', 'roles', 'offline_access'] as const;
+
+/** Canonical order, de-duplicated, only known scopes, `openid` dropped (backend stays authoritative). */
+export function normalizeRequiredScopes(values: Iterable<string>): string[] {
+	const wanted = new Set(values);
+	return OPTIONAL_SCOPES.filter((scope) => wanted.has(scope));
+}

@@ -377,6 +377,86 @@ class RememberedConsentTests(OIDCTestBase):
         self.assertEqual(self.authorize(challenge=challenge).status_code, 200)
 
 
+class ConsentScopesTests(OIDCTestBase):
+    """Per-app consent switch, required scopes (issue #26) and access_denied."""
+
+    def setUp(self):
+        super().setUp()
+        self.client_obj.skip_consent = False
+        self.client_obj.save()
+        from apps_registry.models import ClientProfile
+
+        self.profile = ClientProfile.objects.create(
+            client=self.client_obj, display_name='App', required_scopes=['email', 'roles']
+        )
+
+    def _post(self, page, scopes, action='grant'):
+        form = page.context['form']
+        return self.client.post(
+            AUTHORIZE + '?' + page.wsgi_request.META['QUERY_STRING'],
+            {'request': form['request'].value(), 'scopes': scopes, 'action': action},
+        )
+
+    def _granted(self, response):
+        from urllib.parse import parse_qs, urlparse
+
+        code = parse_qs(urlparse(response['Location']).query)['code'][0]
+        verifier = self._verifier
+        tokens = self.token(grant_type='authorization_code', code=code, redirect_uri=REDIRECT, code_verifier=verifier)
+        return set(tokens.json()['scope'].split())
+
+    def _page(self):
+        self._verifier, challenge = pkce_pair()
+        page = self.authorize(challenge=challenge)
+        self.assertEqual(page.status_code, 200)
+        return page
+
+    def test_required_scopes_rendered_locked(self):
+        html = self._page().content.decode()
+        for scope in ('openid', 'email', 'roles'):
+            self.assertRegex(html, rf'value="{scope}"[^>]*disabled|disabled[^>]*value="{scope}"')
+        self.assertNotRegex(html, r'value="groups"[^>]*disabled|disabled[^>]*value="groups"')
+        self.assertIn('(erforderlich)', html)  # test locale is de
+
+    def test_required_scopes_granted_even_when_post_omits_them(self):
+        response = self._post(self._page(), ['profile'])  # tampered: required scopes missing
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            self._granted(response), {'openid', 'email', 'roles', 'profile'}
+        )
+
+    def test_optional_scopes_can_be_deselected(self):
+        response = self._post(self._page(), [])
+        self.assertEqual(self._granted(response), {'openid', 'email', 'roles'})
+
+    def test_required_scope_not_requested_is_not_added(self):
+        self._verifier, challenge = pkce_pair()
+        page = self.authorize(challenge=challenge, scope='openid profile')
+        response = self._post(page, ['profile'])
+        self.assertEqual(self._granted(response), {'openid', 'profile'})
+
+    def test_consent_off_skips_screen_and_does_not_remember(self):
+        self.client_obj.skip_consent = True
+        self.client_obj.save()
+        _, challenge = pkce_pair()
+        self.assertEqual(self.authorize(challenge=challenge).status_code, 302)
+        self.assertFalse(ConsentGrant.objects.exists())  # never approved explicitly
+        self.client_obj.skip_consent = False  # switched back on → the user is asked
+        self.client_obj.save()
+        self.assertEqual(self.authorize(challenge=challenge).status_code, 200)
+
+    def test_cancel_returns_access_denied_with_state(self):
+        from urllib.parse import parse_qs, urlparse
+
+        response = self._post(self._page(), ['email'], action='cancel')
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response['Location'].startswith(REDIRECT))
+        qs = parse_qs(urlparse(response['Location']).query)
+        self.assertEqual(qs['error'], ['access_denied'])
+        self.assertEqual(qs['state'], ['xyz'])
+        self.assertNotIn('code', qs)
+
+
 class LogoutTests(OIDCTestBase):
     def test_logout_page_csp_only_allows_registered_post_logout_origin(self):
         self.client.force_login(self.user)

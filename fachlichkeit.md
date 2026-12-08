@@ -60,7 +60,7 @@ Basis-Profil: Benutzername, E-Mail (+ verifiziert), Vorname, Nachname, Anzeigena
 - Scopes/Claims: `openid`, `profile`, `email`, `groups`, `roles`.
 - **JWT Access Tokens** (RFC 9068), kurzlebig; **rotierende Refresh Tokens** (RFC 6749 / RFC 9700).
 - **RP-Initiated Logout** und **Back-Channel Logout**.
-- Client Credentials (Service-Accounts): Phase 2. Consent-Screen: Nice-to-have.
+- Client Credentials (Service-Accounts): Phase 2. Consent-Screen: pro App steuerbar (Standard: Zustimmung erforderlich, Abschalten nur durch Chepri-Admins) mit Pflicht-Scopes, die Nutzer nicht abwählen können (`openid` immer).
 
 ### Ausfallsicherheit der BSApps (Integrationsmuster)
 

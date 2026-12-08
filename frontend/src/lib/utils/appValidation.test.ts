@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { firstUriError, parseUriLines, validateUri } from './appValidation';
+import {
+	firstUriError,
+	normalizeRequiredScopes,
+	parseUriLines,
+	validateUri
+} from './appValidation';
 
 describe('validateUri', () => {
 	it('accepts exact https URLs', () => {
@@ -34,5 +39,14 @@ describe('parseUriLines / firstUriError', () => {
 			error: 'https'
 		});
 		expect(firstUriError(['https://a.de/x'])).toBeNull();
+	});
+});
+
+describe('normalizeRequiredScopes', () => {
+	it('keeps canonical order, drops openid, duplicates and unknown scopes', () => {
+		expect(normalizeRequiredScopes(['roles', 'openid', 'email', 'email', 'admin'])).toEqual([
+			'email',
+			'roles'
+		]);
 	});
 });

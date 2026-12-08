@@ -34,3 +34,14 @@ def validate_uri_list(values: list[str], field: str) -> list[str]:
         raise HttpError(400, f'Too many {field} (max {MAX_URIS})')
     cleaned = [validate_https_url(v, field) for v in values]
     return list(dict.fromkeys(cleaned))  # de-duplicate, keep order
+
+
+def validate_required_scopes(client, values: list[str]) -> list[str]:
+    """Required scopes must be scopes the client may use; ``openid`` is implicit (not stored)."""
+    allowed = client.scopes.split()
+    unknown = [v for v in values if v not in allowed]
+    if unknown:
+        raise HttpError(400, f'Unknown required_scopes: {unknown[0][:40]!r}')
+    wanted = set(values) - {'openid'}
+    return [scope for scope in allowed if scope in wanted]  # canonical order, de-duplicated
+

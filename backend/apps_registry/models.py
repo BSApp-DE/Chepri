@@ -26,6 +26,9 @@ class ClientProfile(models.Model):
     backchannel_logout_uri = models.URLField(max_length=500, blank=True)
     # RP requires a ``sid`` claim in logout tokens (OIDC Back-Channel Logout 1.0, 2.2)
     backchannel_logout_session_required = models.BooleanField(default=False)
+    # Scopes the user cannot deselect on the consent screen (``openid`` is always required and not
+    # stored). Consent itself is switched per app via allauth's ``Client.skip_consent``.
+    required_scopes = models.JSONField(default=list, blank=True)
 
     class Meta:
         permissions = [

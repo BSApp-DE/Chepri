@@ -128,3 +128,9 @@ msgstr "Deine Rollen in dieser App"
 
 msgid "Keep you signed in without asking again"
 msgstr "Dich angemeldet halten, ohne erneut zu fragen"
+
+msgid "required"
+msgstr "erforderlich"
+
+msgid "Select at least one permission."
+msgstr "Wähle mindestens eine Berechtigung aus."

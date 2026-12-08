@@ -487,6 +487,19 @@
 			"backchannel_hint": "Optional. Must be an https URL. Chepri sends a logout token here on logout, revocation, deactivation and MFA reset.",
 			"backchannel_sid": "Require session ID (sid) in the logout token",
 			"backchannel_sid_hint": "Enable if the app only accepts logout tokens with a sid. Nothing is sent when no session is known.",
+			"consent_required": "Require user consent",
+			"consent_required_hint": "Users approve the requested permissions the first time they connect (and when the app asks for more). Switching this off skips the consent screen; only Chepri admins can do that.",
+			"consent_admin_only": "Only Chepri admins can turn consent off.",
+			"required_scopes": "Required permissions",
+			"required_scopes_hint": "Users cannot deselect these on the consent screen. The app only receives what it requests. \"OpenID\" is always required.",
+			"scope": {
+				"openid": "OpenID (user ID)",
+				"profile": "Profile (name, picture, language)",
+				"email": "Email address",
+				"groups": "Groups",
+				"roles": "App roles",
+				"offline_access": "Offline access (refresh token)"
+			},
 			"uri_placeholder": "https://app.example.com/callback",
 			"err": {
 				"empty": "Empty URI.",

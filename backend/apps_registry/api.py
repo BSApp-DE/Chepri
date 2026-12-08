@@ -39,7 +39,7 @@ from .schemas import (
     UpdateAppSchema,
     UriListSchema,
 )
-from .validators import validate_https_url, validate_uri_list
+from .validators import validate_https_url, validate_required_scopes, validate_uri_list
 
 User = get_user_model()
 audit = logging.getLogger('chepri.audit')
@@ -73,6 +73,8 @@ def app_dict(user, profile) -> dict:
         'offline_grace_hours': profile.offline_grace_hours,
         'backchannel_logout_uri': profile.backchannel_logout_uri,
         'backchannel_logout_session_required': profile.backchannel_logout_session_required,
+        'require_consent': not client.skip_consent,
+        'required_scopes': list(profile.required_scopes),
         'can_manage_all': can_manage_all(user),
         'can_create': can_create_apps(user),
     }
@@ -226,6 +228,18 @@ class AppController:
     def update_app(self, request, app_id: str, data: UpdateAppSchema):
         profile = get_profile(request, app_id)
         changes = data.model_dump(exclude_unset=True, exclude_none=True)
+        client = profile.client
+        client_changed = False
+        consent_toggled = False
+        if 'require_consent' in changes:
+            require = changes.pop('require_consent')
+            if not require and not client.skip_consent and not can_manage_all(request.user):
+                raise HttpError(403, 'Forbidden')  # switching consent off: Chepri admins only
+            if client.skip_consent == require:
+                client.skip_consent = not require
+                client_changed = consent_toggled = True
+        if 'required_scopes' in changes:
+            changes['required_scopes'] = validate_required_scopes(client, changes['required_scopes'])
         if 'launch_url' in changes and changes['launch_url']:
             changes['launch_url'] = validate_https_url(changes['launch_url'], 'launch_url')
         if 'backchannel_logout_uri' in changes and changes['backchannel_logout_uri']:
@@ -236,9 +250,12 @@ class AppController:
             setattr(profile, field, value)
         profile.save()
         if 'display_name' in changes:
-            profile.client.name = profile.display_name
-            profile.client.save(update_fields=['name'])
-        record(T.APP_CHANGED, request, actor=request.user, client=profile.client, fields=sorted(changes))
+            client.name = profile.display_name
+            client_changed = True
+        if client_changed:
+            client.save()
+        fields = sorted({*changes, *(['require_consent'] if consent_toggled else [])})
+        record(T.APP_CHANGED, request, actor=request.user, client=client, fields=fields)
         return app_dict(request.user, profile)
 
     @route.delete('/{app_id}', response={204: None}, auth=session_auth)

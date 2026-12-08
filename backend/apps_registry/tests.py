@@ -381,6 +381,70 @@ class OIDCIntegrationTests(OIDCTestBase):
 
 
 @override_settings(MEDIA_ROOT=_MEDIA)
+class ConsentSettingsTests(TestCase):
+    """Issue #26: consent switch (admins only to turn it off) and required scopes."""
+
+    def setUp(self):
+        import json
+
+        self.json = json
+        self.admin = mfa_user('admin', 'admin@x.de')
+        self.admin.groups.add(Group.objects.get(name='Chepri-Admins'))
+        self.owner = mfa_user('owner', 'owner@x.de')
+        self.profile = make_app('A', owners=[self.owner])
+        self.profile.client.scopes = 'openid\nprofile\nemail\ngroups\nroles\noffline_access'
+        self.profile.client.save()
+        self.url = f'/api/apps/{self.profile.client_id}'
+
+    def patch(self, user, body):
+        self.client.logout()
+        fresh_login(self.client, user)
+        return self.client.patch(self.url, self.json.dumps(body), content_type='application/json')
+
+    def test_defaults_consent_required_and_no_required_scopes(self):
+        self.client.logout()
+        fresh_login(self.client, self.admin)
+        data = self.client.get(self.url).json()
+        self.assertTrue(data['require_consent'])
+        self.assertEqual(data['required_scopes'], [])
+
+    def test_admin_switches_consent_off_and_on(self):
+        r = self.patch(self.admin, {'require_consent': False})
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(r.json()['require_consent'])
+        self.profile.client.refresh_from_db()
+        self.assertTrue(self.profile.client.skip_consent)
+        self.assertTrue(self.patch(self.admin, {'require_consent': True}).json()['require_consent'])
+
+    def test_owner_cannot_switch_consent_off_but_may_leave_it_off_or_on(self):
+        self.assertEqual(self.patch(self.owner, {'require_consent': False}).status_code, 403)
+        self.profile.client.refresh_from_db()
+        self.assertFalse(self.profile.client.skip_consent)
+        self.assertEqual(self.patch(self.owner, {'require_consent': True}).status_code, 200)
+        self.patch(self.admin, {'require_consent': False})
+        # saving the form unchanged (off → off) must not fail for the owner
+        self.assertEqual(self.patch(self.owner, {'require_consent': False}).status_code, 200)
+
+    def test_required_scopes_set_by_owner_normalized(self):
+        r = self.patch(self.owner, {'required_scopes': ['roles', 'email', 'openid', 'email']})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['required_scopes'], ['email', 'roles'])  # canonical, openid implicit
+
+    def test_unknown_required_scope_rejected(self):
+        self.assertEqual(self.patch(self.owner, {'required_scopes': ['admin']}).status_code, 400)
+
+    def test_foreign_user_gets_404(self):
+        stranger = mfa_user('s', 's@x.de')
+        self.assertEqual(self.patch(stranger, {'require_consent': True}).status_code, 404)
+
+    def test_change_is_audited(self):
+        from audit.models import AuditEvent
+
+        self.patch(self.admin, {'require_consent': False, 'required_scopes': ['email']})
+        event = AuditEvent.objects.filter(event_type='app_changed').latest('timestamp')
+        self.assertEqual(sorted(event.data['fields']), ['require_consent', 'required_scopes'])
+
+
 class DeveloperRoleTests(TestCase):
     """Role ``Chepri-Entwickler``: register apps, manage and delete only their own."""
 
