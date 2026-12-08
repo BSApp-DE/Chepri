@@ -251,6 +251,8 @@ class OIDCAuthorizeHardeningMiddleware:
         response = self.get_response(request)
         if path in (self.AUTHORIZE, self.LOGOUT) and response.status_code in (301, 302, 303):
             self._allow_form_action_redirect(response)
+        if request.method == 'GET' and response.status_code == 200:
+            self._allow_form_action_for_form_page(path, request.GET, response)
         if path == self.AUTHORIZE and response.status_code in (301, 302, 303):
             hooks.authorization_granted(request, response)
             from backchannel.service import register_authorization
@@ -261,6 +263,36 @@ class OIDCAuthorizeHardeningMiddleware:
         if sessions_user is not None:
             hooks.sessions_revoked(request, sessions_user, sessions_count, response)
         return response
+
+    def _allow_form_action_for_form_page(self, path, params, response):
+        """Chromium checks the redirect that follows a form POST against the CSP of the page that
+        contains the form (not the POST response's). So the consent / logout-confirmation page
+        itself must allow the origin of the *registered* (post-logout) redirect URI."""
+        from allauth.idp.oidc.models import Client
+
+        uri = None
+        if path == self.AUTHORIZE and self._valid_client_request(params):
+            uri = params.get('redirect_uri')
+        elif path == self.LOGOUT:
+            wanted = params.get('post_logout_redirect_uri')
+            if wanted and any(
+                wanted in c.get_post_logout_redirect_uris() for c in Client.objects.all()
+            ):
+                uri = wanted
+        if uri:
+            self._add_form_action_origin(response, uri)
+
+    @staticmethod
+    def _add_form_action_origin(response, url):
+        from urllib.parse import urlsplit
+
+        from django.conf import settings
+
+        parts = urlsplit(url)
+        if parts.scheme in ('http', 'https') and parts.netloc:
+            csp = dict(getattr(response, '_csp_config', None) or settings.SECURE_CSP)
+            csp['form-action'] = [*csp.get('form-action', []), f'{parts.scheme}://{parts.netloc}']
+            response._csp_config = csp
 
     @staticmethod
     def _allow_form_action_redirect(response):

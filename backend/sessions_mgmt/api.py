@@ -13,6 +13,7 @@ from accounts.auth import session_auth
 from audit.models import AuditEvent
 from audit.service import record
 from backchannel.service import notify_client
+from oidc.models import ConsentGrant
 from user_management.perms import require_perm
 
 from .schemas import GrantSchema, SessionSchema
@@ -48,6 +49,20 @@ def _grants(user) -> list[dict]:
                 'scopes': token.scopes.split(),
             }
         )
+    # Apps the user approved but that hold no refresh token (no offline_access) must stay revocable.
+    seen = {g['client_id'] for g in out}
+    for consent in ConsentGrant.objects.filter(user=user).exclude(client_id__in=seen).select_related('client'):
+        profile = getattr(consent.client, 'profile', None)
+        out.append(
+            {
+                'client_id': consent.client_id,
+                'name': (profile.display_name if profile else '') or consent.client.name,
+                'logo_url': f'/api/apps/{consent.client_id}/logo' if profile and profile.logo else None,
+                'granted_at': consent.created_at,
+                'last_used_at': consent.updated_at,
+                'scopes': consent.scopes.split(),
+            }
+        )
     return out
 
 
@@ -67,10 +82,12 @@ def _sessions(user, current_key) -> list[dict]:
 
 def _revoke_grant(request, user, client_id: str, *, actor) -> None:
     tokens = Token.objects.filter(user=user, client_id=client_id)
-    client = tokens.first().client if tokens.exists() else None
+    consent = ConsentGrant.objects.filter(user=user, client_id=client_id).select_related('client').first()
+    client = tokens.first().client if tokens.exists() else (consent.client if consent else None)
     if client is None:
         raise HttpError(404, 'Not found')
     tokens.delete()
+    ConsentGrant.objects.filter(user=user, client_id=client_id).delete()  # next login asks again
     notify_client(user, client, 'grant_revoked')
     record(T.OIDC_TOKEN_REVOKED, request, actor=actor, subject=user, client=client, via='grant_revoke')
 

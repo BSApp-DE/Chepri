@@ -12,6 +12,8 @@ from django.contrib.auth.models import Group
 from django.test import TestCase
 from django.utils import timezone
 
+from oidc.models import ConsentGrant
+
 REDIRECT = 'https://app.example.com/callback'
 SECRET = 'client-secret-for-tests'
 AUTHORIZE = '/identity/o/authorize'
@@ -313,7 +315,8 @@ class KeyRotationAndCspTests(OIDCTestBase):
         verifier, challenge = pkce_pair()
         page = self.authorize(challenge=challenge)
         self.assertEqual(page.status_code, 200)  # consent page
-        self.assertNotIn('app.example.com', page.headers.get('Content-Security-Policy', ''))
+        # Chromium prüft den Redirect nach dem Form-POST gegen die CSP der Consent-Seite selbst
+        self.assertIn('https://app.example.com', page.headers['Content-Security-Policy'])
         form = page.context['form']
         response = self.client.post(
             AUTHORIZE + '?' + page.wsgi_request.META['QUERY_STRING'],
@@ -324,7 +327,62 @@ class KeyRotationAndCspTests(OIDCTestBase):
         self.assertIn('https://app.example.com', response.headers['Content-Security-Policy'])
 
 
+class RememberedConsentTests(OIDCTestBase):
+    def _grant(self, challenge, **extra):
+        page = self.authorize(challenge=challenge, **extra)
+        self.assertEqual(page.status_code, 200)
+        form = page.context['form']
+        return self.client.post(
+            AUTHORIZE + '?' + page.wsgi_request.META['QUERY_STRING'],
+            {'request': form.initial.get('request') or form['request'].value(), 'scopes': form['scopes'].value() or [], 'action': 'grant'},
+        )
+
+    def setUp(self):
+        super().setUp()
+        self.client_obj.skip_consent = False
+        self.client_obj.save()
+
+    def test_consent_only_asked_once(self):
+        _, challenge = pkce_pair()
+        self.assertEqual(self._grant(challenge).status_code, 302)
+        self.assertTrue(ConsentGrant.objects.filter(user=self.user, client=self.client_obj).exists())
+        second = self.authorize(challenge=challenge)  # no consent screen anymore
+        self.assertEqual(second.status_code, 302)
+        self.assertTrue(second['Location'].startswith(REDIRECT))
+        self.assertIn('code=', second['Location'])
+
+    def test_prompt_consent_forces_screen(self):
+        _, challenge = pkce_pair()
+        self._grant(challenge)
+        self.assertEqual(self.authorize(challenge=challenge, prompt='consent').status_code, 200)
+
+    def test_more_scopes_ask_again(self):
+        _, challenge = pkce_pair()
+        self._grant(challenge, scope='openid')
+        self.assertEqual(self.authorize(challenge=challenge, scope='openid').status_code, 302)
+        self.assertEqual(self.authorize(challenge=challenge, scope='openid email').status_code, 200)
+
+    def test_revoking_grant_asks_again(self):
+        _, challenge = pkce_pair()
+        self._grant(challenge)
+        self.assertEqual(self.client.delete(f'/api/me/grants/{self.client_obj.pk}').status_code, 200)
+        self.assertEqual(self.authorize(challenge=challenge).status_code, 200)
+
+    def test_other_user_still_asked(self):
+        _, challenge = pkce_pair()
+        self._grant(challenge)
+        other = mfa_user('b', 'other@example.com')
+        self.client.logout()
+        fresh_login(self.client, other)
+        self.assertEqual(self.authorize(challenge=challenge).status_code, 200)
+
+
 class LogoutTests(OIDCTestBase):
+    def test_logout_page_csp_only_allows_registered_post_logout_origin(self):
+        self.client.force_login(self.user)
+        bad = self.client.get('/identity/o/logout', {'post_logout_redirect_uri': 'https://evil.example/'})
+        self.assertNotIn('evil.example', bad.headers.get('Content-Security-Policy', ''))
+
     def test_rp_initiated_logout_rejects_unregistered_redirect(self):
         response = self.client.get(
             '/identity/o/logout', {'client_id': 'confidential-app', 'post_logout_redirect_uri': 'https://evil.example/'}

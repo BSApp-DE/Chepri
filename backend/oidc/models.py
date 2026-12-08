@@ -22,3 +22,21 @@ class RotatedRefreshToken(models.Model):
 
     def __str__(self) -> str:
         return f'rotated refresh token of {self.client_id} ({self.rotated_at:%Y-%m-%d %H:%M:%S})'
+
+
+class ConsentGrant(models.Model):
+    """Remembered consent: the user already approved this app for these scopes, so the consent
+    screen is not shown again (only when the app asks for more scopes or ``prompt=consent``).
+    Removed when the user (or an admin) revokes the app's access; cascades with user/client."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    client = models.ForeignKey(Client, on_delete=models.CASCADE)
+    scopes = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user', 'client'], name='uniq_consent_user_client')]
+
+    def covers(self, requested) -> bool:
+        return set(requested) <= set(self.scopes.split())

@@ -123,6 +123,8 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 
 Technische Details, Key-Erzeugung und Key-Rotation: Abschnitt „OpenID Connect Provider“ in [CLAUDE.md](CLAUDE.md). Discovery: `<CHEPRI_ISSUER>/.well-known/openid-configuration`. Clients (Apps) werden über die App-Verwaltungs-API (`/api/apps`, Swagger: `/api/docs`) oder im Django-Admin (`ENABLE_DJANGO_ADMIN=True`) angelegt – Chepri-Admins (Gruppe `Chepri-Admins`) verwalten alle Apps, App-Verantwortliche nur ihre eigenen (Redirect-URIs, Secret-Rotation, Gruppenbeschränkung, App-Rollen, Logo) – im Browser unter `/apps/manage`; PKCE (S256) ist für alle Clients Pflicht.
 
+**Zustimmung:** Der Consent-Screen erscheint nur beim ersten Verbinden einer App (bzw. wenn sie zusätzliche Scopes anfragt oder `prompt=consent` sendet). Unter „Apps“ im Konto lässt sich der Zugriff widerrufen; danach wird wieder gefragt.
+
 **Demo-App zum Testen:** `demo/oidc-node/` ist eine kleine Node-App (Code + PKCE, Userinfo, Refresh, RP-Logout, Back-Channel-Logout) gegen den Dev-Server – siehe [demo/oidc-node/README.md](demo/oidc-node/README.md).
 
 **Back-Channel Logout (Issue #18):** Pro App im Tab „OIDC“ die Back-Channel-Logout-URI (https) und optional „sid verlangen“ setzen. Discovery meldet `backchannel_logout_supported` und `backchannel_logout_session_supported`; ID-Tokens enthalten `sid`. Details und Grenzen (Outbox, Retries, kein Task-Queue): Abschnitt „Back-Channel Logout“ in [CLAUDE.md](CLAUDE.md).

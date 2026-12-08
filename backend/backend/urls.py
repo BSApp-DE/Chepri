@@ -8,6 +8,7 @@ from django.http import HttpResponse, HttpResponseNotFound
 from django.urls import include, path, re_path
 
 from backend.api import api
+from oidc import views as oidc_views
 
 
 _INLINE_SCRIPT_RE = re.compile(r'<script(?![^>]*\ssrc=)[^>]*>(.*?)</script>', re.DOTALL)
@@ -53,6 +54,8 @@ else:
 
 urlpatterns += [
     # OIDC provider (/.well-known/*, /identity/o/*) — must precede the SPA catch-all
+    # authorize: Chepri view with remembered consent (same URL/name as allauth's)
+    path('identity/o/authorize', oidc_views.authorization, name='authorization'),
     path('', include('allauth.idp.urls')),
     path('api/_allauth/', include('allauth.headless.urls')),
     path('api/', api.urls),

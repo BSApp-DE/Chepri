@@ -9,6 +9,7 @@ from allauth.account.internal.flows.reauthentication import (
 )
 from allauth.account.models import EmailAddress
 from allauth.idp.oidc.models import Token
+from oidc.models import ConsentGrant
 from allauth.mfa.models import Authenticator
 from allauth.usersessions.models import UserSession
 from apps_registry.models import ADMIN_GROUP, AppRoleAssignment
@@ -165,6 +166,7 @@ def _end_sessions_and_tokens(user, reason: str) -> None:
     for s in UserSession.objects.filter(user=user):
         s.end()
     Token.objects.filter(user=user).delete()
+    ConsentGrant.objects.filter(user=user).delete()  # remembered consent ends with the tokens
 
 
 def _deactivate(request, user) -> None:
