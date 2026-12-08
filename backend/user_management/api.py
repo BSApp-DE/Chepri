@@ -26,7 +26,15 @@ from users.api import avatar_url
 
 from accounts.auth import session_auth
 
-from .perms import active_admin_count, admin_group, is_active_admin, is_chepri_admin, require_perm
+from .perms import (
+    active_admin_count,
+    admin_group,
+    is_active_admin,
+    is_admin_account,
+    is_chepri_admin,
+    require_can_manage_account,
+    require_perm,
+)
 from .schemas import (
     CreateGroupSchema,
     CreateUserSchema,
@@ -40,6 +48,7 @@ from .schemas import (
     UserPageSchema,
 )
 
+from audit import notifications
 from audit.models import AuditEvent
 from audit.service import record
 from backchannel.service import notify_user
@@ -291,6 +300,7 @@ class UserController:
     def update_user(self, request, user_sub: uuid.UUID, data: UpdateUserAdminSchema):
         require_perm(request, 'users.change_user')
         user = _get_user(user_sub)
+        require_can_manage_account(request, user)
         if data.locale is not None and data.locale not in LOCALES:
             raise HttpError(400, 'invalid_locale')
         groups = None
@@ -316,6 +326,8 @@ class UserController:
             elif data.is_active is True and not user.is_active:
                 user.is_active = True
                 user.save(update_fields=['is_active'])
+                if is_admin_account(user):
+                    notifications.notify_admins_account_change(user, 'reactivated', request.user)
             changed = []
             if username is not None and username != user.username:
                 user.username = username
@@ -337,6 +349,7 @@ class UserController:
     def deactivate_user(self, request, user_sub: uuid.UUID):
         require_perm(request, 'users.change_user')
         user = _get_user(user_sub)
+        require_can_manage_account(request, user)
         with transaction.atomic():
             if user.is_active:
                 _deactivate(request, user)
@@ -349,6 +362,7 @@ class UserController:
         user = _get_user(user_sub)
         if user.pk == request.user.pk:
             raise HttpError(400, 'cannot_reset_self')
+        require_can_manage_account(request, user)
         if not did_recently_reauthenticate(request):
             return JsonResponse(
                 {
@@ -360,6 +374,8 @@ class UserController:
         with transaction.atomic():
             Authenticator.objects.filter(user=user).delete()
             _end_sessions_and_tokens(user, 'mfa_reset')
+        if is_admin_account(user):
+            notifications.notify_admins_account_change(user, 'mfa_reset', request.user)
         audit.warning('user mfa reset sub=%s by user=%s', user.sub, request.user.pk)
         record(T.MFA_RESET, request, actor=request.user, subject=user)
         return _one(user.pk, request.user)
@@ -371,6 +387,7 @@ class UserController:
         login then runs the verification/e-mail-code stage."""
         require_perm(request, 'users.change_user')
         user = _get_user(user_sub)
+        require_can_manage_account(request, user)
         if not user.is_active or not user.email:
             raise HttpError(400, 'user_not_invitable')
         _send_invite(request, user)
@@ -383,6 +400,7 @@ class UserController:
         user = _get_user(user_sub)
         if user.pk == request.user.pk:
             raise HttpError(400, 'cannot_delete_self')
+        require_can_manage_account(request, user)
         if is_active_admin(user) and active_admin_count(exclude_pk=user.pk) == 0:
             raise HttpError(400, 'last_admin')
         user.delete_avatar_file()

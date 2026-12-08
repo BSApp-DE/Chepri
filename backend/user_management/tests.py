@@ -201,8 +201,8 @@ class DeactivationTests(Base):
         # admin is the last active admin; non-admin may not modify membership at all
         gid = Group.objects.get(name='Chepri-Admins').pk
         self.assertEqual(self.call('patch', f'/api/users/{self.admin.sub}', {'groups': []}).status_code, 403)
-        self.assertEqual(self.call('post', f'/api/users/{self.admin.sub}/deactivate').status_code, 400)
-        self.assertEqual(self.call('delete', f'/api/users/{self.admin.sub}').status_code, 400)
+        self.assertEqual(self.call('post', f'/api/users/{self.admin.sub}/deactivate').status_code, 403)
+        self.assertEqual(self.call('delete', f'/api/users/{self.admin.sub}').status_code, 403)
         self.assertTrue(self.admin.groups.filter(pk=gid).exists())
 
 
@@ -396,3 +396,68 @@ class AdminFullManagementTests(Base):
         self.call('patch', self.u(self.victim), {'is_staff': True, 'is_superuser': True})
         self.victim.refresh_from_db()
         self.assertFalse(self.victim.is_staff or self.victim.is_superuser)
+
+
+class AdminAccountProtectionTests(Base):
+    """Issue #28: delegated rights must never reach Chepri-Admin accounts (active or not)."""
+
+    def setUp(self):
+        super().setUp()
+        self.admin2 = mfa_user('admin2', 'admin2@x.de')
+        self.admin2.groups.add(Group.objects.get(name='Chepri-Admins'))
+        self.helpdesk = self.grant(
+            mfa_user('help', 'help@x.de'), 'users.view_user', 'users.change_user', 'users.delete_user'
+        )
+
+    def _calls(self, sub):
+        return [
+            ('post', f'/api/users/{sub}/reset-mfa'),
+            ('post', f'/api/users/{sub}/deactivate'),
+            ('patch', f'/api/users/{sub}', {'is_active': True}),
+            ('patch', f'/api/users/{sub}', {'display_name': 'x'}),
+            ('post', f'/api/users/{sub}/resend-verification'),
+            ('post', f'/api/users/{sub}/emails', {'email': 'evil@attacker.test'}),
+            ('post', f'/api/users/{sub}/force-password-reset'),
+            ('get', f'/api/users/{sub}/emails'.replace('get', 'get')),
+            ('delete', f'/api/users/{sub}/sessions'),
+            ('delete', f'/api/users/{sub}/grants/abc'),
+            ('delete', f'/api/users/{sub}'),
+        ]
+
+    def _assert_denied(self):
+        self.as_(self.helpdesk)
+        reauthenticate(self.client, self.helpdesk)
+        for call in self._calls(self.admin2.sub):
+            r = self.call(*call)
+            if call[0] == 'get':
+                continue
+            self.assertEqual(r.status_code, 403, call)
+        self.admin2.refresh_from_db()
+        self.assertTrue(Authenticator.objects.filter(user=self.admin2).exists())
+
+    def test_active_admin_is_protected(self):
+        self._assert_denied()
+        self.assertTrue(User.objects.filter(pk=self.admin2.pk).exists())
+
+    def test_deactivated_admin_is_protected(self):
+        self.admin2.is_active = False
+        self.admin2.save()
+        self._assert_denied()
+        self.admin2.refresh_from_db()
+        self.assertFalse(self.admin2.is_active)
+
+    def test_admin_may_still_manage_admin_and_others_are_notified(self):
+        self.as_(self.admin)
+        reauthenticate(self.client, self.admin)
+        mail.outbox.clear()
+        self.assertEqual(self.call('post', f'/api/users/{self.admin2.sub}/reset-mfa').status_code, 200)
+        self.assertTrue(mail.outbox)
+        self.assertEqual(self.call('post', f'/api/users/{self.admin2.sub}/deactivate').status_code, 200)
+        r = self.call('patch', f'/api/users/{self.admin2.sub}', {'is_active': True})
+        self.assertEqual(r.status_code, 200)
+
+    def test_helpdesk_still_manages_normal_users(self):
+        self.as_(self.helpdesk)
+        reauthenticate(self.client, self.helpdesk)
+        self.assertEqual(self.call('post', f'/api/users/{self.victim.sub}/reset-mfa').status_code, 200)
+        self.assertEqual(self.call('post', f'/api/users/{self.victim.sub}/deactivate').status_code, 200)

@@ -79,6 +79,22 @@ def notify_email_changed(user, old_address, event):
           to=old_address, event=event)
 
 
+def notify_admins_account_change(target, action, actor):
+    """Tell every active Chepri-Admin that an admin account was reactivated / reset (Issue #28)."""
+    from apps_registry.models import ADMIN_GROUP
+    from django.contrib.auth import get_user_model
+
+    log.warning('admin account %s: sub=%s by user=%s', action, target.sub, getattr(actor, 'pk', None))
+    for admin in get_user_model().objects.filter(is_active=True, groups__name=ADMIN_GROUP).distinct():
+        text = {
+            'reactivated': _t(admin, lambda: _('An administrator account was reactivated.')),
+            'mfa_reset': _t(admin, lambda: _('The second factors of an administrator account were reset.')),
+            'email_changed': _t(admin, lambda: _('The primary e-mail address of an administrator account was changed.')),
+        }[action]
+        _send(admin, _t(admin, lambda: _('Chepri: administrator account changed')),
+              [text, f'{target.email} (sub {target.sub})', f'{getattr(actor, "email", "")}'])
+
+
 def notify_authenticator(user, added, kind, event):
     names = {
         'totp': lambda: _('authenticator app (TOTP)'),

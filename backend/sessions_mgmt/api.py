@@ -14,7 +14,7 @@ from audit.models import AuditEvent
 from audit.service import record
 from backchannel.service import notify_client
 from oidc.models import ConsentGrant
-from user_management.perms import require_perm
+from user_management.perms import require_can_manage_account, require_perm
 
 from .schemas import GrantSchema, SessionSchema
 
@@ -104,11 +104,13 @@ def _revoke_sessions(request, user, ids: list[int] | None, *, actor) -> int:
     return count
 
 
-def _target(request, sub: uuid.UUID):
+def _target(request, sub: uuid.UUID, *, mutate: bool = False):
     require_perm(request, PERM)
     user = User.objects.filter(sub=sub).first()
     if user is None:
         raise HttpError(404, 'User not found')
+    if mutate:
+        require_can_manage_account(request, user)
     return user
 
 
@@ -133,12 +135,12 @@ class UserSessionsController:
 
     @route.delete('/{sub}/sessions', auth=session_auth)
     def revoke_sessions(self, request, sub: uuid.UUID):
-        user = _target(request, sub)
+        user = _target(request, sub, mutate=True)
         return {'revoked': _revoke_sessions(request, user, None, actor=request.user)}
 
     @route.delete('/{sub}/sessions/{session_id}', auth=session_auth)
     def revoke_session(self, request, sub: uuid.UUID, session_id: int):
-        user = _target(request, sub)
+        user = _target(request, sub, mutate=True)
         if not UserSession.objects.filter(user=user, pk=session_id).exists():
             raise HttpError(404, 'Not found')
         return {'revoked': _revoke_sessions(request, user, [session_id], actor=request.user)}
@@ -149,6 +151,6 @@ class UserSessionsController:
 
     @route.delete('/{sub}/grants/{client_id}', auth=session_auth)
     def revoke_grant(self, request, sub: uuid.UUID, client_id: str):
-        user = _target(request, sub)
+        user = _target(request, sub, mutate=True)
         _revoke_grant(request, user, client_id, actor=request.user)
         return {'detail': 'ok'}

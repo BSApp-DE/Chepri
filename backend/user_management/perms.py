@@ -36,5 +36,16 @@ def is_active_admin(user) -> bool:
     return user.is_active and user.groups.filter(name=ADMIN_GROUP).exists()
 
 
+def is_admin_account(user) -> bool:
+    """Member of ``Chepri-Admins`` – active **or** deactivated."""
+    return user.groups.filter(name=ADMIN_GROUP).exists()
+
+
+def require_can_manage_account(request, target) -> None:
+    """Admin accounts (also deactivated ones) may only be changed by active Chepri-Admins."""
+    if is_admin_account(target) and not is_chepri_admin(request.user):
+        raise HttpError(403, 'Forbidden')
+
+
 def admin_group() -> Group | None:
     return Group.objects.filter(name=ADMIN_GROUP).first()

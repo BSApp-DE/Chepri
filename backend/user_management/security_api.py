@@ -34,7 +34,7 @@ from .api import (
     _send_invite,
     audit,
 )
-from .perms import is_active_admin, is_chepri_admin, require_perm
+from .perms import is_admin_account, require_can_manage_account, require_perm
 from .schemas import (
     AddEmailSchema,
     AdminAuthenticatorSchema,
@@ -55,8 +55,7 @@ def _target(request, sub: uuid.UUID, *, sensitive: bool = False):
     if sensitive:
         if user.pk == request.user.pk:
             raise HttpError(400, 'cannot_target_self')
-        if is_active_admin(user) and not is_chepri_admin(request.user):
-            raise HttpError(403, 'Forbidden')
+        require_can_manage_account(request, user)
     return user
 
 
@@ -163,6 +162,8 @@ class UserSecurityController:
         )
         if event and old:
             notifications.notify_email_changed(user, old.email, event)
+        if is_admin_account(user):
+            notifications.notify_admins_account_change(user, 'email_changed', request.user)
         audit.warning('primary email changed sub=%s by user=%s', user.sub, request.user.pk)
         return _emails(user)
 
