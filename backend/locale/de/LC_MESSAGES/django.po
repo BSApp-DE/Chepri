@@ -110,3 +110,21 @@ msgstr "Zeit"
 
 msgid "If this was not you, change your password immediately and review your security settings. Do not reply to this message."
 msgstr "Wenn du das nicht warst, ändere sofort dein Passwort und prüfe deine Sicherheitseinstellungen. Bitte antworte nicht auf diese Nachricht."
+
+msgid "Identify you with your Chepri account"
+msgstr "Dich mit deinem Chepri-Konto identifizieren"
+
+msgid "Your name, display name, profile picture and language"
+msgstr "Dein Name, Anzeigename, Profilbild und deine Sprache"
+
+msgid "Your email address"
+msgstr "Deine E-Mail-Adresse"
+
+msgid "The groups you belong to"
+msgstr "Die Gruppen, in denen du Mitglied bist"
+
+msgid "Your roles in this app"
+msgstr "Deine Rollen in dieser App"
+
+msgid "Keep you signed in without asking again"
+msgstr "Dich angemeldet halten, ohne erneut zu fragen"

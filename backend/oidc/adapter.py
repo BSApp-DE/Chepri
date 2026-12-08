@@ -5,6 +5,7 @@ from apps_registry.models import AppRole, ClientProfile
 from apps_registry.perms import user_may_access
 from django.core.exceptions import ValidationError
 from django.db.models import Q
+from django.utils.translation import gettext_lazy as _
 
 from backchannel.service import sid_for_id_token
 
@@ -18,6 +19,19 @@ def _picture_url(request, user):
 
 class ChepriOIDCAdapter(DefaultOIDCAdapter):
     """Chepri claims. ``sub`` is always ``User.sub`` (UUID), never the database id."""
+
+    # What the consent screen shows: plain-language descriptions instead of raw scope names.
+    SCOPE_LABELS = {
+        'openid': _('Identify you with your Chepri account'),
+        'profile': _('Your name, display name, profile picture and language'),
+        'email': _('Your email address'),
+        'groups': _('The groups you belong to'),
+        'roles': _('Your roles in this app'),
+        'offline_access': _('Keep you signed in without asking again'),
+    }
+
+    def get_scope_choices(self):
+        return [(scope, self.SCOPE_LABELS.get(scope, label)) for scope, label in super().get_scope_choices()]
 
     def get_issuer(self):
         return settings.CHEPRI_ISSUER or super().get_issuer()
