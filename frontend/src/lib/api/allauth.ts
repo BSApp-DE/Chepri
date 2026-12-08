@@ -205,8 +205,8 @@ export const allauth = {
 		call('DELETE', '/account/authenticators/webauthn', { authenticators: ids }),
 
 	// Sessions
-	listSessions: () => call<UserSession[]>('GET', '/sessions'),
-	deleteSessions: (ids: number[]) => call('DELETE', '/sessions', { sessions: ids })
+	listSessions: () => call<UserSession[]>('GET', '/auth/sessions'),
+	deleteSessions: (ids: number[]) => call('DELETE', '/auth/sessions', { sessions: ids })
 };
 
 /** Map allauth error codes to translation keys; unknown codes yield null (use backend `message`). */
