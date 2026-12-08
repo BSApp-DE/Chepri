@@ -54,6 +54,7 @@ Chepri/
 │   ├── users/          # User-Modell (UUID-sub), Avatar
 │   └── user_management/# Benutzer- & Gruppenverwaltung (API, Rechte, Schutzregeln)
 ├── frontend/           # SvelteKit-SPA (src/routes, src/lib)
+├── demo/oidc-node/     # Node-Demo-App zum Testen der OIDC-Anbindung (nur Testzwecke)
 ├── Dockerfile, docker-compose.yml, entrypoint.sh
 ├── chepri-logo.svg
 └── fachlichkeit.md
@@ -121,6 +122,8 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 ## OIDC-Provider
 
 Technische Details, Key-Erzeugung und Key-Rotation: Abschnitt „OpenID Connect Provider“ in [CLAUDE.md](CLAUDE.md). Discovery: `<CHEPRI_ISSUER>/.well-known/openid-configuration`. Clients (Apps) werden über die App-Verwaltungs-API (`/api/apps`, Swagger: `/api/docs`) oder im Django-Admin (`ENABLE_DJANGO_ADMIN=True`) angelegt – Chepri-Admins (Gruppe `Chepri-Admins`) verwalten alle Apps, App-Verantwortliche nur ihre eigenen (Redirect-URIs, Secret-Rotation, Gruppenbeschränkung, App-Rollen, Logo) – im Browser unter `/apps/manage`; PKCE (S256) ist für alle Clients Pflicht.
+
+**Demo-App zum Testen:** `demo/oidc-node/` ist eine kleine Node-App (Code + PKCE, Userinfo, Refresh, RP-Logout, Back-Channel-Logout) gegen den Dev-Server – siehe [demo/oidc-node/README.md](demo/oidc-node/README.md).
 
 **Back-Channel Logout (Issue #18):** Pro App im Tab „OIDC“ die Back-Channel-Logout-URI (https) und optional „sid verlangen“ setzen. Discovery meldet `backchannel_logout_supported` und `backchannel_logout_session_supported`; ID-Tokens enthalten `sid`. Details und Grenzen (Outbox, Retries, kein Task-Queue): Abschnitt „Back-Channel Logout“ in [CLAUDE.md](CLAUDE.md).
 

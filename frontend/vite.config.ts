@@ -17,7 +17,13 @@ export default defineConfig({
 	server: {
 		host: true,
 		proxy: {
-			'/api': 'http://localhost:8000'
+			'/api': 'http://localhost:8000',
+			// OIDC-Provider: Discovery/JWKS und Authorize/Token/Userinfo/Logout (für Test-Apps im DEV)
+			// changeOrigin: false → Django sieht Host localhost:5173 und leitet den Issuer daraus ab
+			'/.well-known': { target: 'http://localhost:8000', changeOrigin: false },
+			'/identity': { target: 'http://localhost:8000', changeOrigin: false },
+			// CSS der server-gerenderten Consent-/Logout-/Fehlerseiten (oidc/static/oidc/idp.css)
+			'/static': { target: 'http://localhost:8000', changeOrigin: false }
 		}
 	}
 });
