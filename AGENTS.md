@@ -141,6 +141,7 @@ allauth (`account`, `mfa`, `usersessions`, `headless`) ist das einzige Auth-Fund
 - **Key-Rotation:** neuen Key erzeugen und mit neuerem `issued_at` (optional `not_before` in der Zukunft = vorab in der JWKS veröffentlicht) **zusätzlich** in `OIDC_PRIVATE_KEYS_FILE` aufnehmen; es signiert immer der zuletzt ausgestellte, bereits aktive Key. Den alten Key mit `expires_at` (≥ Access-Token-Lebensdauer + JWKS-Cache `3600 s` nach dem Wechsel) versehen und danach entfernen. Getestet in `oidc/tests.py`.
 - **Offene Punkte (Follow-up-Issue):** Refresh-Grace-Window/Familien-Widerruf bei Reuse (allauth löscht das alte Token bei Rotation, kein Hook) und `typ: at+jwt` im Access-Token-Header (allauth setzt `JWT`, kein Hook).
 - Tests: `DEBUG=True python manage.py test oidc` (Discovery, JWKS, Code+PKCE, Token, Userinfo, Refresh, Revocation, Introspection, Logout, Policy, Key-Rotation).
+- **Integrationsanleitung (Issue #19):** `docs/integration.md` (DE) – Registrierung, Claims, Authlib-Login, BFF + verschlüsseltes Refresh-Token, Background-Refresh, Back-Channel-Receiver, RFC-9068-Validierung, RP-Logout, SvelteKit, Security-Checkliste. Bei Änderungen am Provider-Verhalten mitpflegen.
 
 ## App-Verwaltung (Issue #11)
 

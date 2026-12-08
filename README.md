@@ -54,6 +54,7 @@ Chepri/
 │   ├── users/          # User-Modell (UUID-sub), Avatar
 │   └── user_management/# Benutzer- & Gruppenverwaltung (API, Rechte, Schutzregeln)
 ├── frontend/           # SvelteKit-SPA (src/routes, src/lib)
+├── docs/               # integration.md: Integrationsanleitung für BSApp-Clients
 ├── demo/oidc-node/     # Node-Demo-App zum Testen der OIDC-Anbindung (nur Testzwecke)
 ├── Dockerfile, docker-compose.yml, entrypoint.sh
 ├── chepri-logo.svg
@@ -122,6 +123,8 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 ## OIDC-Provider
 
 Technische Details, Key-Erzeugung und Key-Rotation: Abschnitt „OpenID Connect Provider“ in [CLAUDE.md](CLAUDE.md). Discovery: `<CHEPRI_ISSUER>/.well-known/openid-configuration`. Clients (Apps) werden über die App-Verwaltungs-API (`/api/apps`, Swagger: `/api/docs`) oder im Django-Admin (`ENABLE_DJANGO_ADMIN=True`) angelegt – Chepri-Admins (Gruppe `Chepri-Admins`) verwalten alle Apps, App-Verantwortliche nur ihre eigenen (Redirect-URIs, Secret-Rotation, Gruppenbeschränkung, App-Rollen, Logo) – im Browser unter `/apps/manage`; PKCE (S256) ist für alle Clients Pflicht.
+
+**Integration für BSApps:** [docs/integration.md](docs/integration.md) – Anleitung (Django + SvelteKit, Authlib, ausfallsicheres BFF-Muster mit Refresh, Back-Channel-Logout, RFC-9068-Validierung, Security-Checkliste).
 
 **Zustimmung:** Der Consent-Screen erscheint nur beim ersten Verbinden einer App (bzw. wenn sie zusätzliche Scopes anfragt oder `prompt=consent` sendet). Unter „Apps“ im Konto lässt sich der Zugriff widerrufen; danach wird wieder gefragt. Pro App (Tab „OIDC“) steuern Chepri-Admins, ob die Zustimmung erforderlich ist (Standard: ja), und Admins/Verantwortliche legen **Pflicht-Berechtigungen** fest, die auf dem Consent-Screen gesperrt und immer enthalten sind (`openid` ist immer Pflicht).
 
