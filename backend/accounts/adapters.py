@@ -5,7 +5,7 @@ from allauth.mfa.models import Authenticator
 from allauth.mfa.utils import is_mfa_enabled
 from django.conf import settings
 
-from .auth import EMAIL_CODE_SESSION_KEY, has_code_record
+from .auth import EMAIL_CODE_SESSION_KEY, SIGNUP_MARK, has_code_record
 
 
 class AccountAdapter(DefaultAccountAdapter):
@@ -16,8 +16,8 @@ class AccountAdapter(DefaultAccountAdapter):
         """E-mail code is the mandatory 2nd factor iff the user has no TOTP/WebAuthn.
 
         Users with TOTP/WebAuthn get allauth's MFA stage instead (never downgraded to an
-        e-mail code). A fresh signup (e-mail just verified by code) may start one session to
-        enrol a factor; ``session_auth`` keeps protected endpoints closed until then.
+        e-mail code). A fresh signup needs no further code: its mandatory e-mail verification
+        (by code) already is the e-mail-code factor, see ``post_login``.
         """
         user = login.user
         if user is None or getattr(login, 'signup', False):
@@ -42,7 +42,12 @@ class AccountAdapter(DefaultAccountAdapter):
     def post_login(self, request, user, *, signup, **kwargs):
         # Reached only after every login stage (incl. the e-mail-code stage) completed.
         # Mark the session so session_auth accepts it without TOTP/WebAuthn.
-        if not signup and has_code_record(request, user):
+        if signup:
+            # Mandatory e-mail verification (by code) completed before this login, so a fresh signup
+            # is password + e-mail code: the same 2nd factor as any login without TOTP/WebAuthn.
+            if EmailAddress.objects.filter(user=user, primary=True, verified=True).exists():
+                request.session[EMAIL_CODE_SESSION_KEY] = SIGNUP_MARK
+        elif has_code_record(request, user):
             request.session[EMAIL_CODE_SESSION_KEY] = True
         return super().post_login(request, user, signup=signup, **kwargs)
 

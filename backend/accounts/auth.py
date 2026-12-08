@@ -7,6 +7,7 @@ from ninja.security import SessionAuth
 
 # Set in AccountAdapter.post_login once the e-mail-code stage finished (users without TOTP/WebAuthn).
 EMAIL_CODE_SESSION_KEY = 'chepri_email_code_2fa'
+SIGNUP_MARK = 'signup'  # value of the key after signup (verification code replaces the login code)
 
 
 def has_code_record(request, user):
@@ -19,7 +20,10 @@ def has_second_factor(request, user):
         return False
     if is_mfa_enabled(user):
         return True
-    return bool(request.session.get(EMAIL_CODE_SESSION_KEY)) and has_code_record(request, user)
+    mark = request.session.get(EMAIL_CODE_SESSION_KEY)
+    if mark == SIGNUP_MARK:
+        return True
+    return bool(mark) and has_code_record(request, user)
 
 
 class MFASessionAuth(SessionAuth):

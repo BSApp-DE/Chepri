@@ -51,6 +51,16 @@ class SignupTests(Base):
         self.assertNotIn('session_token', json.dumps(body))
         self.assertNotIn('access_token', json.dumps(body))
 
+    def test_fresh_signup_session_is_usable_after_email_code_verification(self):
+        """Password + e-mail code is the same 2nd factor as a normal login without TOTP."""
+        self.signup()
+        code = re.search(r'\b([A-Z0-9]{4}-[A-Z0-9]{4})\b', mail.outbox[0].body).group(1)
+        self.assertEqual(self.client.get('/api/portal/apps').status_code, 401)  # not verified yet
+        r = self.post('/auth/email/verify', {'key': code})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self.client.get('/api/portal/apps').status_code, 200)
+        self.assertEqual(self.client.get('/api/me/grants').status_code, 200)
+
     def test_protected_api_denied_until_factor_enrolled(self):
         from django.contrib.auth import get_user_model
 
