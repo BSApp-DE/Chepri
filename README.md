@@ -108,7 +108,7 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Frontend-Origins |
 | `ALLOW_REGISTRATION` | `False` | Öffentliche Registrierung |
 | `TRUSTED_PROXY_COUNT` | `0` | Anzahl vertrauenswürdiger Reverse-Proxys; `0` = `X-Forwarded-For` wird nie ausgewertet (Client-IP für Rate-Limits/Audit) |
-| `ENABLE_DJANGO_ADMIN` | `False` | Mountet `/django-admin/` (sonst 404) |
+| `ENABLE_DJANGO_ADMIN` | `False` | Mountet `/django-admin/` (sonst 404); Login läuft über den allauth-Login (MFA Pflicht), nicht über das Django-Formular; in Produktion zeigt `check --deploy` eine Warnung |
 | `SECURE_SSL_REDIRECT` | `True` | Nur bei `DEBUG=False`; hinter TLS-Proxy ggf. `False` |
 | `SECURE_PROXY_SSL_HEADER` | leer | z.B. `HTTP_X_FORWARDED_PROTO,https` (nur hinter vertrauenswürdigem Proxy) |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | siehe `.env.example` | SMTP |

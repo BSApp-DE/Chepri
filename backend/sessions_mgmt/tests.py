@@ -4,7 +4,7 @@ from django.contrib.auth.models import Group
 from django.contrib.sessions.models import Session
 from django.test import Client as HttpClient
 
-from accounts.testing import fresh_login, mfa_user
+from accounts.testing import force_login, fresh_login, mfa_user
 from apps_registry.models import ADMIN_GROUP
 from audit.models import AuditEvent
 from oidc import tests as oidc_tests
@@ -53,7 +53,7 @@ class AdminTests(oidc_tests.OIDCTestBase):
         self.admin.groups.add(Group.objects.get_or_create(name=ADMIN_GROUP)[0])
         self.victim = mfa_user('v', 'v@x.de')
         self.vclient = HttpClient()
-        self.vclient.force_login(self.victim)
+        force_login(self.vclient, self.victim)
         self.key = self.vclient.session.session_key
         UserSession.objects.create(user=self.victim, ip='127.0.0.1', session_key=self.key, user_agent='UA')
         fresh_login(self.client, self.admin)

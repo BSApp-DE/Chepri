@@ -5,7 +5,13 @@ from allauth.mfa.models import Authenticator
 from allauth.mfa.utils import is_mfa_enabled
 from django.conf import settings
 
-from .auth import EMAIL_CODE_SESSION_KEY, SIGNUP_MARK, has_code_record
+from .auth import (
+    EMAIL_CODE_SESSION_KEY,
+    SECOND_FACTOR_SESSION_KEY,
+    SIGNUP_MARK,
+    has_code_record,
+    has_factor_record,
+)
 
 
 class AccountAdapter(DefaultAccountAdapter):
@@ -47,8 +53,12 @@ class AccountAdapter(DefaultAccountAdapter):
             # is password + e-mail code: the same 2nd factor as any login without TOTP/WebAuthn.
             if EmailAddress.objects.filter(user=user, primary=True, verified=True).exists():
                 request.session[EMAIL_CODE_SESSION_KEY] = SIGNUP_MARK
-        elif has_code_record(request, user):
-            request.session[EMAIL_CODE_SESSION_KEY] = True
+                request.session[SECOND_FACTOR_SESSION_KEY] = True
+        else:
+            if has_code_record(request, user):
+                request.session[EMAIL_CODE_SESSION_KEY] = True
+            if has_factor_record(request, user):
+                request.session[SECOND_FACTOR_SESSION_KEY] = True
         return super().post_login(request, user, signup=signup, **kwargs)
 
 

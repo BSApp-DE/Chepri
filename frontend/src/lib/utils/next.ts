@@ -16,7 +16,7 @@ export function loginStep(
 }
 
 /** Backend-served paths (OIDC provider) that the SPA router must not handle. */
-const BACKEND_PREFIXES = ['/identity/', '/.well-known/'];
+const BACKEND_PREFIXES = ['/identity/', '/.well-known/', '/django-admin/'];
 
 export function isBackendPath(target: string): boolean {
 	return BACKEND_PREFIXES.some((p) => target.startsWith(p));

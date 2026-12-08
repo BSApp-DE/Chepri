@@ -42,6 +42,7 @@ describe('isBackendPath', () => {
 		const { isBackendPath } = await import('./next');
 		expect(isBackendPath('/identity/o/authorize?client_id=a')).toBe(true);
 		expect(isBackendPath('/.well-known/openid-configuration')).toBe(true);
+		expect(isBackendPath('/django-admin/auth/user/')).toBe(true);
 		expect(isBackendPath('/account/profile')).toBe(false);
 	});
 });

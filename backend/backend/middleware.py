@@ -223,6 +223,8 @@ class OIDCAuthorizeHardeningMiddleware:
         return bool(token.user) and get_adapter().is_user_allowed(token.user, token.client)
 
     def __call__(self, request):
+        from accounts.auth import session_passed_second_factor
+
         path = request.path.rstrip('/')
         if path in self.DISABLED:
             return self._error(404, 'not_found', 'Not found')
@@ -230,6 +232,12 @@ class OIDCAuthorizeHardeningMiddleware:
             # Django maps HEAD to get(): the policy must apply to it as well (Issue #27).
             if request.method not in ('GET', 'HEAD', 'POST'):
                 return self._authorize_error(request, 405, 'invalid_request')
+            if (
+                request.method == 'POST'
+                and request.user.is_authenticated
+                and not session_passed_second_factor(request, request.user)
+            ):
+                return self._authorize_error(request, 403, 'access_denied')
             if request.method in ('GET', 'HEAD'):
                 params = request.GET
                 if params.get('response_type') != 'code':
@@ -243,6 +251,11 @@ class OIDCAuthorizeHardeningMiddleware:
                     if not self._valid_client_request(params):
                         # allauth would crash on its non-mounted reauth URLs before validating
                         return self._authorize_error(request, 400, 'invalid_redirect_uri')
+                    return self._force_login(request)
+                if request.user.is_authenticated and not session_passed_second_factor(
+                    request, request.user
+                ):
+                    # Session without proof of a completed 2nd factor (Issue #29): log in again.
                     return self._force_login(request)
                 if request.user.is_authenticated and not self._user_allowed(request, params):
                     return self._authorize_error(

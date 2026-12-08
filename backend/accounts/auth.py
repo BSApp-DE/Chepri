@@ -1,12 +1,16 @@
-from allauth.account.internal.flows.login import get_authentication_records
-from allauth.mfa.utils import is_mfa_enabled
 import json
+
+from allauth.account.internal.flows.login import get_authentication_records
 
 from allauth.mfa.models import Authenticator
 from ninja.security import SessionAuth
 
 # Set in AccountAdapter.post_login once the e-mail-code stage finished (users without TOTP/WebAuthn).
 EMAIL_CODE_SESSION_KEY = 'chepri_email_code_2fa'
+# Set in AccountAdapter.post_login: this very session completed an allauth login incl. 2nd factor
+# (TOTP/WebAuthn/recovery via the MFA stage, or the e-mail code). Logins that bypass allauth
+# (e.g. Django admin's own login form) never set it.
+SECOND_FACTOR_SESSION_KEY = 'chepri_2fa_passed'
 SIGNUP_MARK = 'signup'  # value of the key after signup (verification code replaces the login code)
 
 
@@ -14,16 +18,24 @@ def has_code_record(request, user):
     return any(r.get('method') == 'code' for r in get_authentication_records(request, user))
 
 
-def has_second_factor(request, user):
-    """Enrolled TOTP/WebAuthn/recovery factor, or a session that passed the mandatory e-mail code."""
+def has_factor_record(request, user):
+    """allauth recorded a completed 2nd factor (MFA stage incl. passkey, or e-mail code) this login."""
+    return any(
+        r.get('method') in ('mfa', 'code') for r in get_authentication_records(request, user)
+    )
+
+
+def session_passed_second_factor(request, user):
+    """True only if *this session* went through the 2nd-factor stage (not merely: user enrolled one)."""
     if user is None or not user.is_authenticated:
         return False
-    if is_mfa_enabled(user):
-        return True
-    mark = request.session.get(EMAIL_CODE_SESSION_KEY)
-    if mark == SIGNUP_MARK:
-        return True
-    return bool(mark) and has_code_record(request, user)
+    session = getattr(request, 'session', None)
+    return session is not None and session.get(SECOND_FACTOR_SESSION_KEY) is True
+
+
+def has_second_factor(request, user):
+    """Session proof of a completed 2nd factor (TOTP/WebAuthn/recovery or the mandatory e-mail code)."""
+    return session_passed_second_factor(request, user)
 
 
 class MFASessionAuth(SessionAuth):

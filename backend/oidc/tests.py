@@ -6,7 +6,7 @@ from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
 
 import jwt
-from accounts.testing import fresh_login, mfa_user
+from accounts.testing import force_login, fresh_login, mfa_user
 from allauth.idp.oidc.models import Client, Token
 from django.contrib.auth.models import Group
 from django.test import TestCase
@@ -459,7 +459,7 @@ class ConsentScopesTests(OIDCTestBase):
 
 class LogoutTests(OIDCTestBase):
     def test_logout_page_csp_only_allows_registered_post_logout_origin(self):
-        self.client.force_login(self.user)
+        force_login(self.client, self.user)
         bad = self.client.get('/identity/o/logout', {'post_logout_redirect_uri': 'https://evil.example/'})
         self.assertNotIn('evil.example', bad.headers.get('Content-Security-Policy', ''))
 

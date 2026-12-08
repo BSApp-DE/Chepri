@@ -3,7 +3,7 @@ import re
 from datetime import timedelta
 from io import StringIO
 
-from accounts.testing import fresh_login, mfa_user
+from accounts.testing import force_login, fresh_login, mfa_user
 from allauth.account import signals as account_signals
 from allauth.idp.oidc.models import Client
 from allauth.mfa import signals as mfa_signals
@@ -63,7 +63,7 @@ class AppendOnlyTests(Base):
         self.assertEqual(e.subject_sub, sub)
 
     def test_admin_is_read_only(self):
-        self.client.force_login(self.admin)
+        force_login(self.client, self.admin)
         admin = __import__('audit.admin', fromlist=['x']).AuditEventAdmin(AuditEvent, None)
         r = req()
         r.user = self.admin
@@ -277,7 +277,7 @@ class MailTests(Base):
 
 class AdminActionTests(Base):
     def test_admin_actions_are_recorded(self):
-        self.client.force_login(self.admin)
+        force_login(self.client, self.admin)
         fresh_login(self.client, self.admin)
         r = self.client.post(f'/api/users/{self.user.sub}/deactivate')
         self.assertEqual(r.status_code, 200, r.content)

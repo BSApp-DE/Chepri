@@ -2,7 +2,7 @@ import json
 import time
 import uuid
 
-from accounts.testing import fresh_login, mfa_user
+from accounts.testing import force_login, fresh_login, mfa_user
 from allauth.idp.oidc.models import Client, Token
 from allauth.mfa.models import Authenticator
 from allauth.usersessions.models import UserSession
@@ -153,7 +153,7 @@ class DeactivationTests(Base):
         client.save()
         Token.objects.create(type='rt', hash='h1', client=client, user=self.victim)
         Token.objects.create(type='at', hash='h2', client=client, user=self.victim)
-        self.client.force_login(self.victim)
+        force_login(self.client, self.victim)
         key = self.client.session.session_key
         UserSession.objects.create(user=self.victim, ip='127.0.0.1', session_key=key, user_agent='t')
         self.as_(self.admin)

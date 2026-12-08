@@ -26,10 +26,20 @@ def fresh_login(client, user):
     """Session login that counts as a recent password authentication (no reauth prompt)."""
     import time
 
-    client.force_login(user)
+    force_login(client, user)
     session = client.session
     session['account_authentication_methods'] = [
         {'method': 'password', 'at': time.time(), 'username': user.username}
     ]
     session.save()
 
+
+
+def force_login(client, user):
+    """``client.force_login`` plus the session proof of a completed 2nd factor (Issue #29)."""
+    from .auth import SECOND_FACTOR_SESSION_KEY
+
+    client.force_login(user)
+    session = client.session
+    session[SECOND_FACTOR_SESSION_KEY] = True
+    session.save()

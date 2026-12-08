@@ -9,7 +9,7 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from PIL import Image
 
-from accounts.testing import mfa_user
+from accounts.testing import force_login, mfa_user
 
 User = get_user_model()
 _MEDIA = tempfile.mkdtemp(prefix='chepri-test-media-')
@@ -48,7 +48,7 @@ class UserModelTests(TestCase):
     def test_sub_not_changeable_via_profile_api(self):
         u = mfa_user()
         old = u.sub
-        self.client.force_login(u)
+        force_login(self.client, u)
         self.client.patch(
             '/api/me/profile', data={'sub': str(uuid.uuid4())},
             content_type='application/json',
@@ -61,7 +61,7 @@ class UserModelTests(TestCase):
 class AvatarTests(TestCase):
     def setUp(self):
         self.user = mfa_user()
-        self.client.force_login(self.user)
+        force_login(self.client, self.user)
         self.auth = {}
 
     def _post(self, data, name='a.png', ctype='image/png'):

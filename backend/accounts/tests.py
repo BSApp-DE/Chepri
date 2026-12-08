@@ -10,7 +10,7 @@ from django.core import mail
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 
-from accounts.testing import mfa_user, verify_email
+from accounts.testing import force_login, mfa_user, verify_email
 
 BASE = '/api/_allauth/browser/v1'
 SECRET = 'JBSWY3DPEHPK3PXP'
@@ -72,7 +72,8 @@ class SignupTests(Base):
         self.assertEqual(me.status_code, 200)
         self.assertFalse(me.json()['mfa_enabled'])
         Authenticator.objects.create(user=u, type=Authenticator.Type.TOTP, data={'secret': SECRET})
-        self.assertEqual(self.client.get('/api/users').status_code, 200)
+        # Enrolment alone is no proof: this session never passed a 2nd factor (Issue #29).
+        self.assertEqual(self.client.get('/api/users').status_code, 401)
 
     def test_signup_generates_unique_username_without_asking(self):
         from django.contrib.auth import get_user_model
@@ -134,7 +135,7 @@ class LoginAndMFATests(Base):
         self.assertIn('mfa_authenticate', self.flows(r))
 
     def test_logout(self):
-        self.client.force_login(self.user)
+        force_login(self.client, self.user)
         self.assertEqual(self.client.delete(f'{BASE}/auth/session').status_code, 401)
         self.assertEqual(self.client.get('/api/auth/me').status_code, 401)
 
@@ -171,7 +172,7 @@ class TOTPAndRecoveryTests(Base):
         from django.contrib.auth import get_user_model
 
         self.user = verify_email(get_user_model().objects.create_user('carol', 'carol@x.de', PW))
-        self.client.force_login(self.user)
+        force_login(self.client, self.user)
         r = self.post('/auth/reauthenticate', {'password': PW})
         self.assertEqual(r.status_code, 200, r.content)
 
@@ -311,7 +312,7 @@ class SessionAuthTests(TestCase):
     def test_csrf_enforced_on_unsafe_methods(self):
         u = mfa_user()
         c = Client(enforce_csrf_checks=True)
-        c.force_login(u)
+        force_login(c, u)
         r = c.patch('/api/me/profile', {'display_name': 'x'}, content_type='application/json')
         self.assertEqual(r.status_code, 403)
         self.assertEqual(c.get('/api/auth/me').status_code, 200)
@@ -393,3 +394,93 @@ class ProfileAndLastMethodTests(Base):
         key = self._passkey(u)
         self._login(u)
         self.assertNotEqual(self._delete([key.pk]).status_code, 400)  # 401 = allauth reauth, not us
+
+
+@override_settings(ENABLE_DJANGO_ADMIN=True)
+class DjangoAdminBypassTests(TestCase):
+    """Issue #29: /django-admin/ must not yield a session without a completed 2nd factor."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        cache.clear()
+        self.user = mfa_user('adm', 'adm@x.de')
+        self.user.is_staff = True
+        self.user.save()
+        self.user.groups.add(Group.objects.get(name='Chepri-Admins'))
+        self.assertTrue(get_user_model().objects.filter(pk=self.user.pk).exists())
+
+    def _urlconf_admin(self):
+        from importlib import reload
+
+        from django.urls import clear_url_caches
+
+        import backend.urls
+
+        reload(backend.urls)
+        clear_url_caches()
+        self.addCleanup(self._reset_urlconf)
+
+    @staticmethod
+    def _reset_urlconf():
+        from importlib import reload
+
+        from django.urls import clear_url_caches
+
+        import backend.urls
+
+        with override_settings(ENABLE_DJANGO_ADMIN=False):
+            reload(backend.urls)
+        clear_url_caches()
+
+    def test_admin_login_form_never_authenticates(self):
+        self._urlconf_admin()
+        r = self.client.post(
+            '/django-admin/login/', {'username': 'adm', 'password': 'pw-for-tests-123456'}
+        )
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r['Location'].startswith('/login?next='))
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 401)
+        self.assertEqual(self.client.get('/api/users').status_code, 401)
+
+    def test_get_login_redirects_to_spa_login(self):
+        self._urlconf_admin()
+        r = self.client.get('/django-admin/login/?next=/django-admin/auth/')
+        self.assertEqual(r.status_code, 302)
+        self.assertIn('/login?next=%2Fdjango-admin%2Fauth%2F', r['Location'])
+
+    def test_foreign_next_is_ignored(self):
+        self._urlconf_admin()
+        r = self.client.get('/django-admin/login/?next=https://evil.example/')
+        self.assertIn('%2Fdjango-admin%2F', r['Location'])
+        self.assertNotIn('evil', r['Location'])
+
+    def test_session_without_proof_is_logged_out_and_denied(self):
+        self._urlconf_admin()
+        self.client.force_login(self.user)  # e.g. a bypass session: logged in, enrolled, no proof
+        self.assertEqual(self.client.get('/api/users').status_code, 401)
+        r = self.client.get('/django-admin/')
+        self.assertEqual(r.status_code, 302)
+        r = self.client.get(r['Location'])  # admin login endpoint ends the proof-less session
+        self.assertTrue(r['Location'].startswith('/login?next='))
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_session_with_proof_reaches_admin(self):
+        self._urlconf_admin()
+        force_login(self.client, self.user)
+        self.assertEqual(self.client.get('/django-admin/').status_code, 200)
+
+    def test_authorize_requires_proof(self):
+        self.client.force_login(self.user)
+        url = (
+            '/identity/o/authorize?response_type=code&client_id=x&code_challenge=abc'
+            '&code_challenge_method=S256&redirect_uri=https://a.example/cb'
+        )
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r['Location'].startswith('/login?next='))
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.post('/identity/o/authorize', {}).status_code, 403)
+
