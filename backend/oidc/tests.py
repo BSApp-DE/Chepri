@@ -744,3 +744,117 @@ class RefreshGraceAndAtJwtTests(OIDCTestBase):
         RotatedRefreshToken.objects.update(rotated_at=timezone.now() - timedelta(days=31))
         prune()
         self.assertFalse(RotatedRefreshToken.objects.exists())
+
+
+class HeadAndMethodPolicyTests(OIDCTestBase):
+    """Issue #27: policy must not depend on the HTTP method."""
+
+    def restrict(self):
+        from apps_registry.models import ClientProfile
+
+        profile = ClientProfile.objects.create(client=self.client_obj, display_name='Intern')
+        profile.restrict_to_groups.add(Group.objects.create(name='Nur-Andere'))
+
+    def head(self, challenge=None, **extra):
+        params = {
+            'client_id': 'confidential-app',
+            'response_type': 'code',
+            'redirect_uri': REDIRECT,
+            'scope': 'openid profile',
+            'state': 'xyz',
+            **extra,
+        }
+        if challenge:
+            params['code_challenge'] = challenge
+            params['code_challenge_method'] = 'S256'
+        return self.client.head(AUTHORIZE, params)
+
+    def test_head_group_restriction_skip_consent(self):
+        self.restrict()
+        _, challenge = pkce_pair()
+        response = self.head(challenge)
+        self.assertEqual(response.status_code, 403)
+        self.assertNotIn('code=', response.get('Location', ''))
+
+    def test_head_group_restriction_remembered_consent(self):
+        self.client_obj.skip_consent = False
+        self.client_obj.save()
+        ConsentGrant.objects.create(user=self.user, client=self.client_obj, scopes='openid profile')
+        self.restrict()
+        _, challenge = pkce_pair()
+        response = self.head(challenge)
+        self.assertEqual(response.status_code, 403)
+        self.assertNotIn('code=', response.get('Location', ''))
+
+    def test_head_requires_pkce_and_code_response_type(self):
+        _, challenge = pkce_pair()
+        self.assertEqual(self.head().status_code, 400)
+        self.assertEqual(self.head(challenge, response_type='token').status_code, 400)
+
+    def test_head_prompt_login_is_policy_redirect(self):
+        _, challenge = pkce_pair()
+        response = self.head(challenge, prompt='login')
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response['Location'].startswith('/login?next='))
+
+    def test_head_never_issues_a_code(self):
+        _, challenge = pkce_pair()
+        response = self.head(challenge)
+        self.assertEqual(response.status_code, 405)  # the view only serves GET/POST
+        self.assertNotIn('code=', response.get('Location', ''))
+
+    def test_unknown_methods_rejected(self):
+        _, challenge = pkce_pair()
+        for method in ('put', 'delete', 'patch'):
+            response = getattr(self.client, method)(
+                AUTHORIZE + f'?client_id=confidential-app&response_type=code&code_challenge={challenge}'
+            )
+            self.assertEqual(response.status_code, 405, method)
+
+    def test_view_enforces_policy_without_middleware(self):
+        from django.test import RequestFactory
+
+        from oidc.views import authorization
+
+        self.restrict()
+        _, challenge = pkce_pair()
+        request = RequestFactory().get(
+            AUTHORIZE,
+            {
+                'client_id': 'confidential-app',
+                'response_type': 'code',
+                'redirect_uri': REDIRECT,
+                'scope': 'openid',
+                'code_challenge': challenge,
+                'code_challenge_method': 'S256',
+            },
+        )
+        request.user = self.user
+        self.assertEqual(authorization(request).status_code, 403)
+        head = RequestFactory().put(AUTHORIZE)
+        head.user = self.user
+        self.assertEqual(authorization(head).status_code, 405)
+
+    def test_consent_post_rechecks_access(self):
+        self.client_obj.skip_consent = False
+        self.client_obj.save()
+        _, challenge = pkce_pair()
+        page = self.authorize(challenge=challenge)
+        self.assertEqual(page.status_code, 200)
+        form = page.context['form']
+        self.restrict()  # access removed after the consent page was rendered
+        response = self.client.post(
+            AUTHORIZE + '?' + page.wsgi_request.META['QUERY_STRING'],
+            {'request': form['request'].value(), 'scopes': ['openid'], 'action': 'grant'},
+        )
+        self.assertNotIn('code=', response.get('Location', ''))
+        self.assertFalse(ConsentGrant.objects.filter(user=self.user).exists())
+
+    def test_code_exchange_rechecks_access(self):
+        code, verifier = self.get_code()
+        self.restrict()  # user loses access between authorize and token exchange
+        response = self.token(
+            grant_type='authorization_code', code=code, redirect_uri=REDIRECT, code_verifier=verifier
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()['error'], 'invalid_grant')

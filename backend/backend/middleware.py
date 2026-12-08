@@ -208,25 +208,46 @@ class OIDCAuthorizeHardeningMiddleware:
             return True  # unknown/expired: allauth answers invalid_grant
         return bool(token.user) and get_adapter().is_user_allowed(token.user, token.client)
 
+    @staticmethod
+    def _code_allowed(request) -> bool:
+        """Re-check the access hook when the authorization code is redeemed."""
+        from allauth.idp.oidc.adapter import get_adapter
+        from allauth.idp.oidc.models import Token
+
+        value = request.POST.get('code')
+        if not value:
+            return True  # allauth/oauthlib reject the malformed request themselves
+        token = Token.objects.all().lookup(Token.Type.AUTHORIZATION_CODE, value)
+        if token is None:
+            return True  # unknown/expired/used: allauth answers invalid_grant
+        return bool(token.user) and get_adapter().is_user_allowed(token.user, token.client)
+
     def __call__(self, request):
         path = request.path.rstrip('/')
         if path in self.DISABLED:
             return self._error(404, 'not_found', 'Not found')
-        if path == self.AUTHORIZE and request.method == 'GET':
-            params = request.GET
-            if params.get('response_type') != 'code':
-                return self._authorize_error(request, 400, 'invalid_request')
-            if not params.get('code_challenge') or params.get('code_challenge_method') != 'S256':
-                return self._authorize_error(request, 400, 'invalid_request')
-            if 'login' in params.get('prompt', '').split():
-                if not self._valid_client_request(params):
-                    # allauth would crash on its non-mounted reauth URLs before validating
-                    return self._authorize_error(request, 400, 'invalid_redirect_uri')
-                return self._force_login(request)
-            if request.user.is_authenticated and not self._user_allowed(request, params):
-                return self._authorize_error(
-                    request, 403, 'access_denied', client_id=params.get('client_id')
-                )
+        if path == self.AUTHORIZE:
+            # Django maps HEAD to get(): the policy must apply to it as well (Issue #27).
+            if request.method not in ('GET', 'HEAD', 'POST'):
+                return self._authorize_error(request, 405, 'invalid_request')
+            if request.method in ('GET', 'HEAD'):
+                params = request.GET
+                if params.get('response_type') != 'code':
+                    return self._authorize_error(request, 400, 'invalid_request')
+                if (
+                    not params.get('code_challenge')
+                    or params.get('code_challenge_method') != 'S256'
+                ):
+                    return self._authorize_error(request, 400, 'invalid_request')
+                if 'login' in params.get('prompt', '').split():
+                    if not self._valid_client_request(params):
+                        # allauth would crash on its non-mounted reauth URLs before validating
+                        return self._authorize_error(request, 400, 'invalid_redirect_uri')
+                    return self._force_login(request)
+                if request.user.is_authenticated and not self._user_allowed(request, params):
+                    return self._authorize_error(
+                        request, 403, 'access_denied', client_id=params.get('client_id')
+                    )
         if path == self.TOKEN and request.method == 'POST':
             grant = request.POST.get('grant_type')
             if grant not in self.GRANTS:
@@ -236,6 +257,8 @@ class OIDCAuthorizeHardeningMiddleware:
 
                 refresh_denied(request)
                 return self._error(400, 'invalid_grant', 'The refresh token is no longer valid')
+            if grant == 'authorization_code' and not self._code_allowed(request):
+                return self._error(400, 'invalid_grant', 'The authorization code is no longer valid')
         from audit import hooks
 
         revoked = hooks.lookup_token_for_revoke(request) if (

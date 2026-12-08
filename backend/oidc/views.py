@@ -9,6 +9,7 @@ are shown locked on the form and always granted server-side.
 from allauth.idp.oidc import views as allauth_views
 from allauth.idp.oidc.forms import AuthorizationForm
 from django import forms
+from django.http import HttpResponseNotAllowed
 from django.utils.translation import gettext_lazy as _
 
 from .models import ConsentGrant
@@ -51,7 +52,28 @@ class ChepriAuthorizationForm(AuthorizationForm):
 class ChepriAuthorizationView(allauth_views.AuthorizationView):
     form_class = ChepriAuthorizationForm
 
+    def dispatch(self, request, *args, **kwargs):
+        # Defense in depth (Issue #27): independent of OIDCAuthorizeHardeningMiddleware.
+        if request.method not in ('GET', 'POST'):
+            return HttpResponseNotAllowed(['GET', 'POST'])
+        return super().dispatch(request, *args, **kwargs)
+
     def get(self, request, *args, **kwargs):
+        from backend.middleware import OIDCAuthorizeHardeningMiddleware as policy
+
+        params = request.GET
+        if params.get('response_type') != 'code' or (
+            not params.get('code_challenge') or params.get('code_challenge_method') != 'S256'
+        ):
+            return policy._authorize_error(request, 400, 'invalid_request')
+        if (
+            request.user.is_authenticated
+            and 'login' not in params.get('prompt', '').split()
+            and not policy._user_allowed(request, params)
+        ):
+            return policy._authorize_error(
+                request, 403, 'access_denied', client_id=params.get('client_id')
+            )
         response = super().get(request, *args, **kwargs)
         # Only a rendered-later consent form (TemplateResponse) is replaced; redirects, errors and
         # login redirects pass through untouched.
@@ -89,6 +111,14 @@ class ChepriAuthorizationView(allauth_views.AuthorizationView):
         return grant is not None and grant.covers(self._scopes)
 
     def form_valid(self, form):
+        from allauth.idp.oidc.adapter import get_adapter
+        from allauth.idp.oidc.models import Client
+
+        # The signed ``request`` field is not bound to a user and never expires: re-check access
+        # at consent time (covers POST and the skip_consent / remembered-consent paths).
+        client = Client.objects.filter(pk=self._request_info.get('client_id')).first()
+        if client is None or not get_adapter().is_user_allowed(self.request.user, client):
+            return self._respond_with_access_denied()
         response = super().form_valid(form)
         # Remember only an explicit approval (POST), never the skip_consent / remembered path.
         if (
