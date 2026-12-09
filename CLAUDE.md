@@ -275,6 +275,16 @@ $effect(() => {
 - `DEV` ist der Arbeits-Branch. Tickets werden auf `DEV` umgesetzt (bei Bedarf kurzlebige Feature-Branches von `DEV`).
 - Nach jedem abgeschlossenen Feature: Pull Request `DEV` → `main` (`gh pr create --base main --head DEV`).
 
+## CI/CD (GitHub Actions)
+
+`.github/workflows/ci.yml` (Vorbild: GitLab-CI des Projekts Liga):
+- **Pull Request → `main`:** `backend-tests` (Python 3.15: `manage.py check`, `check --deploy` mit generiertem Signing-Key, `DEBUG=True manage.py test`) und `frontend-tests` (Node 26: `npm ci`, `check`, `lint`, `test`) → `e2e-tests` → `security-scan`.
+- **`e2e-tests`:** Es gibt keine Browser-E2E-Suite (kein Playwright); der Job ist ein **Container-Smoke-Test**: Produktiv-Image mit Produktiv-Konfiguration (DEBUG=False, Key als Secret-Datei) starten und per `curl` prüfen (`/api/config`, SPA-Routen, OIDC-Discovery inkl. `response_modes_supported`, JWKS, 401 auf geschützten Endpunkten, `/django-admin/` → 404). Bei neuen öffentlichen Endpunkten/Erwartungen dort mitpflegen.
+- **`security-scan`:** Trivy `fs` (vuln, secret, config, license; `CRITICAL,HIGH`, `--ignore-unfixed`, `--skip-dirs demo`) und Trivy `image` auf das lokal gebaute Image. Ausnahmen in `.trivyignore` (befristet mit `exp:`).
+- **`build-and-push`** (Push auf `main`): Image `linux/amd64` nach `ghcr.io/<owner>/<repo>` (Kleinschreibung), Tags `latest` und `github.run_number`; Login mit `GITHUB_TOKEN` (`packages: write` nur in diesem Job).
+- **`trivy-daily`** (Schedule 05:00 UTC, Default-Branch): fs-Scan + Scan von `ghcr.io/…:latest`.
+- Trivy läuft als Container (`aquasec/trivy:latest`), DB-Spiegel `public.ecr.aws` gegen ghcr-Rate-Limits. Empfehlung: Branch-Schutz auf `main` mit Pflicht-Check `security-scan`; Package nach dem ersten Push über das Label `org.opencontainers.image.source` mit dem Repo verknüpft (Sichtbarkeit/Pull-Zugriff in den Package settings).
+
 ## Issue-Tracker
 
 - Issues liegen auf **GitHub** (`BSApp-DE/Chepri`) und werden **ausschließlich über die GitHub CLI `gh`** gelesen und bearbeitet (kein Codeberg/Forgejo-MCP).

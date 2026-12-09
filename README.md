@@ -56,6 +56,7 @@ Chepri/
 ├── frontend/           # SvelteKit-SPA (src/routes, src/lib)
 ├── docs/               # integration.md: Integrationsanleitung für BSApp-Clients
 ├── demo/oidc-node/     # Node-Demo-App zum Testen der OIDC-Anbindung (nur Testzwecke)
+├── .github/workflows/ci.yml  # CI: Tests + Container-Smoke-Test + Trivy (PR), Build & Push nach ghcr.io (main), täglicher CVE-Scan
 ├── Dockerfile, docker-compose.yml, entrypoint.sh
 ├── chepri-logo.svg
 └── fachlichkeit.md
