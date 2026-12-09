@@ -1,0 +1,34 @@
+# Komodo-Stack für Chepri (Resource Sync oder Vorlage für die UI).
+# Anpassen: server, CHEPRI_DOMAIN, E-Mail-Werte.
+# Geheimnisse vorher unter Settings → Variables als *Secret* anlegen:
+#   CHEPRI_SECRET_KEY, CHEPRI_DB_PASSWORD, CHEPRI_SMTP_PASSWORD
+[[stack]]
+name = "chepri"
+description = "Chepri – Identity Provider"
+
+[stack.config]
+server = "mein-server"
+repo = "BSApp-DE/Chepri"
+branch = "main"
+run_directory = "deploy/komodo"
+file_paths = ["compose.yaml"]
+auto_pull = true
+poll_for_updates = true
+environment = """
+CHEPRI_DOMAIN = chepri.example.com
+CHEPRI_IMAGE_TAG = latest
+CHEPRI_BIND = 127.0.0.1
+CHEPRI_PORT = 8000
+TRUSTED_PROXY_COUNT = 1
+ALLOW_REGISTRATION = False
+
+SECRET_KEY = [[CHEPRI_SECRET_KEY]]
+POSTGRES_PASSWORD = [[CHEPRI_DB_PASSWORD]]
+
+EMAIL_HOST = smtp.example.com
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = chepri@example.com
+EMAIL_HOST_PASSWORD = [[CHEPRI_SMTP_PASSWORD]]
+DEFAULT_FROM_EMAIL = chepri@example.com
+"""

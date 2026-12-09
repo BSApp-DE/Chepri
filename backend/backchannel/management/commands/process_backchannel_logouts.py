@@ -1,8 +1,12 @@
+import logging
 import time
 
 from django.core.management.base import BaseCommand
+from django.db import close_old_connections
 
 from backchannel.service import process_due, prune
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -14,7 +18,16 @@ class Command(BaseCommand):
 
     def handle(self, *args, **opts):
         while True:
-            done = process_due()
+            # No request cycle here: drop broken/expired connections (e.g. after a DB restart)
+            close_old_connections()
+            try:
+                done = process_due()
+            except Exception:
+                if not opts['loop']:
+                    raise
+                # The loop is started once by entrypoint.sh and must survive a DB outage
+                logger.exception('Back-channel logout run failed, retrying')
+                done = 0
             if done:
                 self.stdout.write(f'{done} delivery attempt(s)')
             if not opts['loop']:

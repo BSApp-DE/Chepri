@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - **Backend:** Python 3.15 + Django 6.1 + Django Ninja 1.7 (REST/OpenAPI) + django-allauth 65 (Session-Cookie + CSRF, Headless)
 - **Frontend:** SvelteKit 3 + Svelte 5 (runes mode) + TypeScript + Bootstrap 5 / Sveltestrap
-- **Database:** SQLite (dev); swap to PostgreSQL/MySQL for production
+- **Database:** SQLite (dev/tests); PostgreSQL 18 in Produktion (`POSTGRES_HOST` gesetzt → `settings.DATABASES`). CI testet beide.
 - **Auth:** django-allauth headless (Session-Cookie 12 h + CSRF), kein JWT; MFA Pflicht (TOTP/Passkey)
 - **Versions-Pins:** `django-ninja` bleibt < 1.8, solange `django-ninja-extra` (0.31.7) mit 1.8 inkompatibel ist (OpenAPI-Schema → 500). TypeScript bleibt auf 6.x, bis `typescript-eslint`, `svelte-check` und `@sveltejs/kit` TS 7 unterstützen. `svelte-i18n` bekommt per npm-`overrides` ein aktuelles `esbuild` (Audit-Fix).
 
@@ -82,6 +82,8 @@ docker compose up --build
 **Non-root:** das Image läuft als User `chepri` (UID 10001, Trivy DS-0002); `/app` (SQLite-DB, `staticfiles`, `media`) gehört ihm – Volumes (z. B. `media`) werden beim ersten Start aus dem Image-Verzeichnis mit diesem Besitzer befüllt; bind-gemountete Pfade müssen für UID 10001 beschreibbar sein.
 
 **Build flow:** Node (stage 1) builds the SvelteKit static files → Python image (stage 2) runs Django. The frontend `build/` directory is copied to `/app/frontend_build/` and served by whitenoise from the root URL. Django's catch-all view (`urls.py`) serves `index.html` for SPA routes. Django admin static files are served at `/static/` (collected on startup).
+
+**Produktion (Komodo):** `deploy/komodo/` – `compose.yaml` (Image von ghcr.io – kein Build, PostgreSQL 18 im internen Netz, Bind-Mounts unter `/srv/chepri/{postgres,media,backups,secrets}`), `stack.toml`, `prepare-host.sh` (Verzeichnisse + OIDC-Key), `backup.sh` (pg_dump + Medien lokal, verschlüsselt per restic nach S3; Zugang in `/etc/chepri-backup.env`, Vorlage `backup-s3.env.example`), Anleitung `README.md`. Container mit SQLite (Root-`docker-compose.yml`) legen die DB per `SQLITE_PATH` in ein gemountetes Verzeichnis, nie als Datei-/Volume-Mount auf `db.sqlite3`.
 
 **`ALLOW_REGISTRATION`** (default `False`) is read by Django at runtime and exposed via `GET /api/config` so the frontend can show/hide the Register link without a rebuild.
 

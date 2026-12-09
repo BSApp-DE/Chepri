@@ -7,3 +7,6 @@ backend/staticfiles
 backend/db.sqlite3
 **/.env
 .git
+# Lokale Entwicklungsdaten nie in ein lokal gebautes Image übernehmen
+backend/.oidc-dev-key.pem
+backend/media
