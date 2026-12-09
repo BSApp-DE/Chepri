@@ -17,6 +17,8 @@ django-ninja-extra==0.31.7
 gunicorn==27.0.1
 injector==0.24.0
 pillow==13.0.0
+psycopg==3.3.10
+psycopg-binary==3.3.10
 pycparser==3.12
 pydantic==2.14.4
 pydantic-settings==2.16.4

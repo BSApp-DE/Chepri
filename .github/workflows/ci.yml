@@ -34,6 +34,18 @@ jobs:
     name: Backend-Tests (Django)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    # Produktion läuft auf PostgreSQL (deploy/komodo), Entwicklung auf SQLite: beides testen
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: chepri
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: chepri
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U chepri" --health-interval 5s
+          --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -79,6 +91,13 @@ jobs:
       - name: Tests
         env:
           DEBUG: 'True'
+        run: python manage.py test --verbosity=1
+
+      - name: Tests (PostgreSQL)
+        env:
+          DEBUG: 'True'
+          POSTGRES_HOST: localhost
+          POSTGRES_PASSWORD: ci-only
         run: python manage.py test --verbosity=1
 
   frontend-tests:

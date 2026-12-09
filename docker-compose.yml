@@ -14,10 +14,11 @@ services:
       ALLOW_REGISTRATION: "False"
       CHEPRI_ISSUER: ${CHEPRI_ISSUER:?CHEPRI_ISSUER must be set (https URL)}
       OIDC_PRIVATE_KEYS_FILE: /run/secrets/oidc_keys
+      SQLITE_PATH: /app/data/db.sqlite3
     secrets:
       - oidc_keys
     volumes:
-      - db_data:/app/db.sqlite3
+      - db_data:/app/data
       - media_data:/app/media
 
 secrets:

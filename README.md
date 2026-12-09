@@ -34,7 +34,7 @@ Roadmap und offene Tickets: [GitHub Issues](https://github.com/BSApp-DE/Chepri/i
 
 - **Backend:** Python 3.15, Django 6.1, Django Ninja 1.7 (< 1.8), django-allauth (headless, MFA), Argon2
 - **Frontend:** SvelteKit 3, Svelte 5 (Runes), TypeScript 6, Bootstrap 5 / Sveltestrap, svelte-i18n (DE/EN)
-- **Datenbank:** SQLite (Dev); PostgreSQL/MySQL für Produktion
+- **Datenbank:** SQLite (Dev); PostgreSQL in Produktion (sobald `POSTGRES_HOST` gesetzt ist)
 
 ## Projektstruktur
 
@@ -58,6 +58,7 @@ Chepri/
 ├── demo/oidc-node/     # Node-Demo-App zum Testen der OIDC-Anbindung (nur Testzwecke)
 ├── .github/workflows/ci.yml  # CI: Tests + Container-Smoke-Test + Trivy (PR), Build & Push nach ghcr.io (main), täglicher CVE-Scan
 ├── Dockerfile, docker-compose.yml, entrypoint.sh
+├── deploy/komodo/      # Produktions-Stack: compose.yaml, stack.toml, Host-Vorbereitung, Backup, Anleitung
 ├── chepri-logo.svg
 └── fachlichkeit.md
 ```
@@ -84,6 +85,8 @@ npm run dev                                  # http://localhost:5173
 cp .env.example .env    # SECRET_KEY etc. setzen
 docker compose up --build
 ```
+
+**Produktion mit Komodo** (Image aus der Registry, PostgreSQL, Bind-Mounts unter `/srv/chepri`, Backup nach S3, erster Admin): [deploy/komodo/README.md](deploy/komodo/README.md).
 
 Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `SECURE_SSL_REDIRECT=False` für lokale Tests ohne TLS; in Produktion hinter einem TLS-Proxy `SECURE_PROXY_SSL_HEADER` setzen.
 
@@ -114,6 +117,9 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 | `SECURE_SSL_REDIRECT` | `True` | Nur bei `DEBUG=False`; hinter TLS-Proxy ggf. `False` |
 | `SECURE_PROXY_SSL_HEADER` | leer | z.B. `HTTP_X_FORWARDED_PROTO,https` (nur hinter vertrauenswürdigem Proxy) |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | siehe `.env.example` | SMTP |
+| `POSTGRES_HOST` | leer | Gesetzt → PostgreSQL statt SQLite |
+| `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | `5432`, `chepri`, `chepri`, leer | PostgreSQL-Zugang (nur mit `POSTGRES_HOST`) |
+| `SQLITE_PATH` | `backend/db.sqlite3` | Pfad der SQLite-Datenbank; in Docker in ein gemountetes **Verzeichnis** legen (z.B. `/app/data/db.sqlite3`, das Journal liegt daneben) |
 | `MEDIA_ROOT` | `backend/media` | Speicherort der Avatare (außerhalb des Static-Roots; in Docker als Volume mounten) |
 | `DEFAULT_FROM_EMAIL` | `noreply@chepri.local` | Absender |
 | `CHEPRI_ISSUER` | leer (DEV) | **Pflicht** bei `DEBUG=False`: öffentliche `https://`-URL des OIDC-Issuers |
