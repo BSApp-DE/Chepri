@@ -68,7 +68,7 @@ Der Proxy muss `X-Forwarded-For` und `X-Forwarded-Proto` setzen. Chepri vertraut
       reverse_proxy 127.0.0.1:8000
   }
   ```
-- **Proxy als Container** (Traefik, Nginx Proxy Manager, Caddy): `127.0.0.1` ist von dort nicht erreichbar. Proxy und Chepri in ein gemeinsames Docker-Netz legen (in `compose.yaml` ein externes Netz ergänzen) und an `chepri:8000` weiterleiten.
+- **Proxy als Container** (Traefik, Nginx Proxy Manager, Caddy): `127.0.0.1` ist von dort nicht erreichbar. Dafür gibt es [compose.caddy.yaml](compose.caddy.yaml) – anstelle von `compose.yaml` verwenden: kein veröffentlichter Port, Chepri hängt mit fester IP (`CHEPRI_IP`) im externen Netz `caddy-net`; im Caddyfile `reverse_proxy chepri:8000`. Nach Änderungen an einem Caddyfile aus `configs:` den Caddy-Stack mit Destroy + Deploy neu erzeugen. Bei anderen Proxys den Netznamen anpassen.
 - **Proxy auf einem anderen Rechner:** `CHEPRI_BIND` auf die interne IP setzen und den Port per Firewall auf den Proxy beschränken.
 
 Bei mehreren Proxys hintereinander `TRUSTED_PROXY_COUNT` entsprechend erhöhen, sonst stimmen Client-IPs (Rate-Limits, Audit-Log) nicht.
