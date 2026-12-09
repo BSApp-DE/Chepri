@@ -111,7 +111,7 @@ class OIDCTokenEndpointMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.path.rstrip('/') != TOKEN or request.method != 'POST':
+        if request.path_info.rstrip('/') != TOKEN or request.method != 'POST':
             return self.get_response(request)
         grant = request.POST.get('grant_type')
         value = request.POST.get('refresh_token') if grant == 'refresh_token' else None

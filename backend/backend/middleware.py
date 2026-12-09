@@ -33,7 +33,7 @@ class AvatarUploadLimitMiddleware:
     def __call__(self, request):
         if request.method == 'POST':
             for pattern, limit, message in self.LIMITS:
-                if pattern.match(request.path):
+                if pattern.match(request.path_info):
                     try:
                         length = int(request.META.get('CONTENT_LENGTH') or 0)
                     except ValueError:
