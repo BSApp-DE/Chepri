@@ -59,6 +59,7 @@ class ChepriAuthorizationView(allauth_views.AuthorizationView):
         return super().dispatch(request, *args, **kwargs)
 
     def get(self, request, *args, **kwargs):
+        from accounts.auth import session_passed_second_factor
         from backend.middleware import OIDCAuthorizeHardeningMiddleware as policy
 
         params = request.GET
@@ -66,6 +67,9 @@ class ChepriAuthorizationView(allauth_views.AuthorizationView):
             not params.get('code_challenge') or params.get('code_challenge_method') != 'S256'
         ):
             return policy._authorize_error(request, 400, 'invalid_request')
+        if request.user.is_authenticated and not session_passed_second_factor(request, request.user):
+            # Defense in depth (Issue #29): no code for a session without 2nd-factor proof.
+            return policy._force_login(request)
         if (
             request.user.is_authenticated
             and 'login' not in params.get('prompt', '').split()
@@ -111,9 +115,12 @@ class ChepriAuthorizationView(allauth_views.AuthorizationView):
         return grant is not None and grant.covers(self._scopes)
 
     def form_valid(self, form):
+        from accounts.auth import session_passed_second_factor
         from allauth.idp.oidc.adapter import get_adapter
         from allauth.idp.oidc.models import Client
 
+        if not session_passed_second_factor(self.request, self.request.user):
+            return self._respond_with_access_denied()  # Issue #29 (defense in depth)
         # The signed ``request`` field is not bound to a user and never expires: re-check access
         # at consent time (covers POST and the skip_consent / remembered-consent paths).
         client = Client.objects.filter(pk=self._request_info.get('client_id')).first()

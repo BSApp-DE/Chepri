@@ -482,5 +482,65 @@ class DjangoAdminBypassTests(TestCase):
         self.assertTrue(r['Location'].startswith('/login?next='))
         self.assertNotIn('_auth_user_id', self.client.session)
         self.client.force_login(self.user)
-        self.assertEqual(self.client.post('/identity/o/authorize', {}).status_code, 403)
+        # enrolled user without proof: the session is ended before the view, no code is issued
+        r = self.client.post('/identity/o/authorize', {})
+        self.assertIn(r.status_code, (302, 403))
+        self.assertNotIn('code=', r.get('Location', ''))
+        self.assertNotIn('_auth_user_id', self.client.session)
 
+
+
+class SessionWithoutProofTests(TestCase):
+    """Issue #29 (review follow-up): sessions without 2nd-factor proof must not stay usable."""
+
+    H = '/api/_allauth/browser/v1'
+
+    def setUp(self):
+        cache.clear()
+        self.user = mfa_user('flagless', 'flagless@x.de')
+
+    def _flagless_login(self):
+        self.client.force_login(self.user)  # no chepri_2fa_passed
+
+    def test_enrolled_user_session_without_proof_is_ended(self):
+        self._flagless_login()
+        r = self.client.get(f'{self.H}/auth/session')
+        self.assertEqual(r.status_code, 401)
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_flagless_session_cannot_reach_headless_account_endpoints(self):
+        self._flagless_login()
+        totp = Authenticator.objects.get(user=self.user, type=Authenticator.Type.TOTP)
+        r = self.client.delete(f'{self.H}/account/authenticators/totp')
+        self.assertNotEqual(r.status_code, 200)
+        r = self.client.post(
+            f'{self.H}/account/email',
+            json.dumps({'email': 'evil@attacker.test'}),
+            content_type='application/json',
+        )
+        self.assertNotEqual(r.status_code, 200)
+        self.assertTrue(Authenticator.objects.filter(pk=totp.pk).exists())
+        self.assertFalse(EmailAddress.objects.filter(email='evil@attacker.test').exists())
+
+    def test_session_with_proof_stays_valid(self):
+        force_login(self.client, self.user)
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 200)
+        self.assertEqual(self.client.get(f'{self.H}/auth/session').status_code, 200)
+
+    def test_user_without_factor_keeps_enrolment_session(self):
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user('fresh', 'fresh@x.de', 'pw-for-tests-123456')
+        verify_email(user)
+        self.client.force_login(user)  # fresh signup: may enrol a factor without proof
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 200)
+
+    def test_end_all_sessions_command(self):
+        from django.contrib.sessions.models import Session
+        from django.core.management import call_command
+
+        force_login(self.client, self.user)
+        self.assertTrue(Session.objects.exists())
+        call_command('end_all_sessions', stdout=__import__('io').StringIO())
+        self.assertFalse(Session.objects.exists())
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 401)

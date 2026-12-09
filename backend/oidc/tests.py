@@ -6,6 +6,7 @@ from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
 
 import jwt
+from accounts.auth import SECOND_FACTOR_SESSION_KEY
 from accounts.testing import force_login, fresh_login, mfa_user
 from allauth.idp.oidc.models import Client, Token
 from django.contrib.auth.models import Group
@@ -830,6 +831,7 @@ class HeadAndMethodPolicyTests(OIDCTestBase):
             },
         )
         request.user = self.user
+        request.session = {SECOND_FACTOR_SESSION_KEY: True}
         self.assertEqual(authorization(request).status_code, 403)
         head = RequestFactory().put(AUTHORIZE)
         head.user = self.user
@@ -858,3 +860,52 @@ class HeadAndMethodPolicyTests(OIDCTestBase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()['error'], 'invalid_grant')
+
+
+class AuthorizeViewProofTests(OIDCTestBase):
+    """Issue #29: ChepriAuthorizationView checks the 2nd-factor proof itself (without middleware)."""
+
+    def _no_hardening(self):
+        from django.conf import settings
+        from django.test import override_settings
+
+        middleware = [
+            m
+            for m in settings.MIDDLEWARE
+            if m
+            not in (
+                'backend.middleware.OIDCAuthorizeHardeningMiddleware',
+                'backend.middleware.SecondFactorProofMiddleware',
+            )
+        ]
+        return override_settings(MIDDLEWARE=middleware)
+
+    def _authorize(self):
+        _, challenge = pkce_pair()
+        return self.client.get(
+            AUTHORIZE,
+            {
+                'client_id': 'confidential-app',
+                'response_type': 'code',
+                'redirect_uri': REDIRECT,
+                'scope': 'openid profile',
+                'state': 'xyz',
+                'code_challenge': challenge,
+                'code_challenge_method': 'S256',
+            },
+        )
+
+    def test_view_rejects_session_without_proof(self):
+        self.client.logout()
+        self.client.force_login(self.user)  # authenticated, but no chepri_2fa_passed
+        with self._no_hardening():
+            r = self._authorize()
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r['Location'].startswith('/login?next='))
+        self.assertNotIn('code=', r['Location'])
+
+    def test_view_issues_code_with_proof(self):
+        with self._no_hardening():
+            r = self._authorize()
+        self.assertEqual(r.status_code, 302)
+        self.assertIn('code=', r['Location'])

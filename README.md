@@ -92,6 +92,7 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 |---|---|
 | `DEBUG=True python manage.py test backend` | Backend-Tests |
 | `python manage.py prune_audit --days 365` | Audit-Ereignisse älter als N Tage löschen (einziger Löschpfad) |
+| `python manage.py end_all_sessions` | Alle Sitzungen beenden (einmalig beim Deployment des 2FA-Session-Nachweises, Issue #29; Nutzer müssen sich neu anmelden) |
 | `python manage.py prune_rotated_tokens` | Rotierte Refresh-Token-Records (Grace/Reuse-Erkennung) aufräumen |
 | `python manage.py process_backchannel_logouts [--loop]` | Back-Channel-Logout-Zustellungen inkl. Retries abarbeiten (in Docker per `entrypoint.sh` als `--loop` gestartet) |
 | `python manage.py check --deploy` | Härtungs-Checks (mit `DEBUG=False` + Prod-Env) |

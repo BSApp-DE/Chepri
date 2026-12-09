@@ -60,7 +60,7 @@ class BlockStandaloneCodeLoginMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.path.rstrip('/') in self.BLOCKED:
+        if request.path_info.rstrip('/') in self.BLOCKED:
             from django.http import JsonResponse
 
             return JsonResponse(
@@ -84,7 +84,7 @@ class LastLoginMethodMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.method == 'DELETE' and request.path.rstrip('/') == self.PATH:
+        if request.method == 'DELETE' and request.path_info.rstrip('/') == self.PATH:
             from accounts.auth import would_lose_last_login_method
 
             if would_lose_last_login_method(request):
@@ -102,6 +102,27 @@ class LastLoginMethodMiddleware:
                     },
                     status=400,
                 )
+        return self.get_response(request)
+
+
+class SecondFactorProofMiddleware:
+    """Ends logged-in sessions without proof of a completed 2nd factor for users who enrolled one
+    (Issue #29). Such a session can only stem from a login that bypassed allauth (e.g. the former
+    Django-admin login form); allauth's headless endpoints (reauth, authenticators, e-mail) do not
+    know the proof flag, so the session must not stay usable there either."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        user = getattr(request, 'user', None)
+        if user is not None and user.is_authenticated:
+            from accounts.auth import has_enrolled_factor, session_passed_second_factor
+
+            if not session_passed_second_factor(request, user) and has_enrolled_factor(user):
+                from django.contrib.auth import logout
+
+                logout(request)
         return self.get_response(request)
 
 
@@ -225,7 +246,7 @@ class OIDCAuthorizeHardeningMiddleware:
     def __call__(self, request):
         from accounts.auth import session_passed_second_factor
 
-        path = request.path.rstrip('/')
+        path = request.path_info.rstrip('/')
         if path in self.DISABLED:
             return self._error(404, 'not_found', 'Not found')
         if path == self.AUTHORIZE:

@@ -83,6 +83,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'allauth.account.middleware.AccountMiddleware',
     'allauth.usersessions.middleware.UserSessionsMiddleware',
+    'backend.middleware.SecondFactorProofMiddleware',  # sessions without 2FA proof (Issue #29)
     'backend.middleware.LastLoginMethodMiddleware',
     'backend.middleware.OIDCAuthorizeHardeningMiddleware',
     'oidc.token_hardening.OIDCTokenEndpointMiddleware',  # refresh grace/reuse + at+jwt (Issue #24)

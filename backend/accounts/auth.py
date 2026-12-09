@@ -33,6 +33,13 @@ def session_passed_second_factor(request, user):
     return session is not None and session.get(SECOND_FACTOR_SESSION_KEY) is True
 
 
+def has_enrolled_factor(user) -> bool:
+    """User has a TOTP or WebAuthn authenticator set up (recovery codes alone do not count)."""
+    return Authenticator.objects.filter(
+        user=user, type__in=(Authenticator.Type.TOTP, Authenticator.Type.WEBAUTHN)
+    ).exists()
+
+
 def has_second_factor(request, user):
     """Session proof of a completed 2nd factor (TOTP/WebAuthn/recovery or the mandatory e-mail code)."""
     return session_passed_second_factor(request, user)
