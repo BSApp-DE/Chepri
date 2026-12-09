@@ -188,6 +188,12 @@ jobs:
             curl -sf "$base$path" | grep -qi '<html' || { echo "kein HTML auf $path" >&2; exit 1; }
           done
 
+          echo "CSP erlaubt die Inline-Skripte der SPA (sonst bleibt die Seite im Browser leer)"
+          for path in / /login /apps/manage; do
+            curl -sf -D - -o /dev/null "$base$path" | grep -i '^content-security-policy:' | grep -q "'sha256-" \
+              || { echo "keine Skript-Hashes in der CSP auf $path" >&2; exit 1; }
+          done
+
           echo "OIDC-Discovery und JWKS"
           curl -sf "$base/.well-known/openid-configuration" | python3 -c "
           import json, sys

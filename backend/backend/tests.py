@@ -1,5 +1,7 @@
 import importlib
 import os
+import tempfile
+from pathlib import Path
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -62,6 +64,20 @@ class SecurityHeaderTests(SimpleTestCase):
         csp = r['Content-Security-Policy']
         self.assertIn("'sha256-", csp)
         self.assertNotIn('unsafe-inline', csp)
+
+
+class SpaStartPageTests(SimpleTestCase):
+    """“/” must come from spa_index: whitenoise would send it without the inline-script hashes."""
+
+    def test_start_page_allows_inline_script_by_hash(self):
+        with tempfile.TemporaryDirectory() as build:
+            (Path(build) / 'index.html').write_text('<html><script>start()</script></html>')
+            with override_settings(FRONTEND_BUILD_DIR=Path(build), WHITENOISE_ROOT=build):
+                for path in ('/', '/login'):
+                    with self.subTest(path=path):
+                        r = Client().get(path)
+                        self.assertEqual(r.status_code, 200)
+                        self.assertIn("'sha256-", r['Content-Security-Policy'])
 
 
 class PasswordHashingTests(TestCase):
