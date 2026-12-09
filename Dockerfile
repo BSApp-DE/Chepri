@@ -25,4 +25,11 @@ EXPOSE 8000
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
+# Run as non-root (Trivy DS-0002). /app must be writable: SQLite DB and its journal,
+# collectstatic output (staticfiles) and avatar/logo uploads (media; mount a volume there).
+RUN useradd --system --uid 10001 --user-group --no-create-home chepri \
+    && mkdir -p /app/media /app/staticfiles \
+    && chown -R chepri:chepri /app
+USER chepri
+
 ENTRYPOINT ["/entrypoint.sh"]

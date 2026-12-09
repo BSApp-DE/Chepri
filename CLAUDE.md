@@ -77,6 +77,8 @@ docker run -p 8000:8000 \
 docker compose up --build
 ```
 
+**Non-root:** das Image läuft als User `chepri` (UID 10001, Trivy DS-0002); `/app` (SQLite-DB, `staticfiles`, `media`) gehört ihm – Volumes (z. B. `media`) werden beim ersten Start aus dem Image-Verzeichnis mit diesem Besitzer befüllt; bind-gemountete Pfade müssen für UID 10001 beschreibbar sein.
+
 **Build flow:** Node (stage 1) builds the SvelteKit static files → Python image (stage 2) runs Django. The frontend `build/` directory is copied to `/app/frontend_build/` and served by whitenoise from the root URL. Django's catch-all view (`urls.py`) serves `index.html` for SPA routes. Django admin static files are served at `/static/` (collected on startup).
 
 **`ALLOW_REGISTRATION`** (default `False`) is read by Django at runtime and exposed via `GET /api/config` so the frontend can show/hide the Register link without a rebuild.
