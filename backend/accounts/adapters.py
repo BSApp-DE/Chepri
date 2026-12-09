@@ -28,12 +28,26 @@ class AccountAdapter(DefaultAccountAdapter):
         user = login.user
         if user is None or getattr(login, 'signup', False):
             return False
+        addresses = EmailAddress.objects.filter(user=user)
+        primary = addresses.filter(primary=True).first()
+        # allauth aims every e-mail stage (this one *and* the verification stage that follows) at
+        # the address typed into the login form – which may be an unverified side address or
+        # ``User.email``. Pin it to the primary address so that password + proof of mailbox
+        # ownership of the primary address is always required (Issue #29).
+        if primary is not None:
+            login.email = primary.email
         if is_mfa_enabled(user, [Authenticator.Type.TOTP, Authenticator.Type.WEBAUTHN]):
             return False
-        # Codes go only to a verified primary address. Otherwise the (mandatory) e-mail
-        # verification stage runs instead; that session has no 2nd-factor mark, so
-        # session_auth keeps protected endpoints closed until the next full login.
-        if not EmailAddress.objects.filter(user=user, primary=True, verified=True).exists():
+        if primary is None:
+            # No primary address on record: fall back to any verified one, never password-only.
+            fallback = addresses.filter(verified=True).order_by('pk').first()
+            if fallback is None:
+                return False
+            login.email = fallback.email
+        elif not primary.verified:
+            # The (mandatory) e-mail verification of the primary address runs instead; that
+            # session has no 2nd-factor mark, so session_auth keeps protected endpoints closed
+            # until the next full login.
             return False
         # Passwordless e-mail-code login cannot start (blocked in middleware), so this stage
         # is only reached after a password authentication.

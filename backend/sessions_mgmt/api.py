@@ -109,7 +109,8 @@ def _target(request, sub: uuid.UUID, *, mutate: bool = False):
     user = User.objects.filter(sub=sub).first()
     if user is None:
         raise HttpError(404, 'User not found')
-    if mutate:
+    # reads too: sessions/grants of privileged accounts are only visible to Chepri-Admins
+    if user.pk != request.user.pk or mutate:
         require_can_manage_account(request, user)
     return user
 

@@ -567,3 +567,42 @@ class DjangoAdminPrivilegeFieldsTests(TestCase):
         staff.is_superuser = True
         self.assertNotIn('is_superuser', user_admin.get_readonly_fields(rf))
         self.assertNotIn('permissions', group_admin.get_readonly_fields(rf))
+
+
+class LoginEmailPinningTests(EmailCodeSecondFactorTests):
+    """Issue #29 (review): e-mail stages are always aimed at the primary address."""
+
+    def _user(self, name, primary_verified=True):
+        from django.contrib.auth import get_user_model
+
+        u = get_user_model().objects.create_user(name, f'{name}@x.de', PW)
+        EmailAddress.objects.create(user=u, email=u.email, verified=primary_verified, primary=True)
+        return u
+
+    def test_code_goes_to_primary_not_to_unverified_side_address(self):
+        u = self._user('gina')
+        EmailAddress.objects.create(user=u, email='typo@attacker.test', verified=False, primary=False)
+        mail.outbox.clear()
+        r = self.post('/auth/login', {'email': 'typo@attacker.test', 'password': PW})
+        self.assertIn('login_by_code', self.flows(r))
+        self.assertEqual([m.to for m in mail.outbox], [['gina@x.de']])
+
+    def test_verified_side_address_does_not_bypass_unverified_primary(self):
+        u = self._user('hank', primary_verified=False)
+        EmailAddress.objects.create(user=u, email='side@x.de', verified=True, primary=False)
+        mail.outbox.clear()
+        r = self.post('/auth/login', {'email': 'side@x.de', 'password': PW})
+        self.assertNotEqual(r.status_code, 200, r.content)
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 401)
+        self.assertIn('verify_email', self.flows(r))
+        self.assertEqual([m.to for m in mail.outbox], [['hank@x.de']])  # to the primary address
+
+    def test_no_primary_row_falls_back_to_verified_address_with_code(self):
+        from django.contrib.auth import get_user_model
+
+        u = get_user_model().objects.create_user('ivy', 'ivy@x.de', PW)
+        EmailAddress.objects.create(user=u, email='ivy-side@x.de', verified=True, primary=False)
+        mail.outbox.clear()
+        r = self.post('/auth/login', {'email': 'ivy-side@x.de', 'password': PW})
+        self.assertIn('login_by_code', self.flows(r))
+        self.assertEqual([m.to for m in mail.outbox], [['ivy-side@x.de']])

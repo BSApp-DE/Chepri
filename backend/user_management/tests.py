@@ -671,3 +671,55 @@ class AppBoundGroupTests(Base):
         free = Group.objects.create(name='Free')
         self.as_(deleter)
         self.assertEqual(self.call('delete', f'/api/groups/{free.pk}').status_code, 204)
+
+
+class OwnerAndDeveloperProtectionTests(Base):
+    """Issue #28 (review): app owners and developers are protected accounts, reads included."""
+
+    def setUp(self):
+        super().setUp()
+        from allauth.idp.oidc.models import Client
+        from apps_registry.models import ClientProfile
+
+        self.helpdesk = self.grant(
+            mfa_user('help', 'help@x.de'), 'users.view_user', 'users.change_user'
+        )
+        self.owner = mfa_user('owner', 'owner@x.de')
+        client = Client.objects.create(
+            id='crm', name='crm', type='confidential', scopes='openid',
+            grant_types='authorization_code', redirect_uris='https://crm.example.com/cb',
+        )
+        ClientProfile.objects.create(client=client, display_name='CRM').owners.add(self.owner)
+        self.dev = self.grant(mfa_user('dev', 'dev@x.de'), 'apps_registry.create_clients')
+
+    def test_owner_and_developer_cannot_be_taken_over_by_helpdesk(self):
+        self.as_(self.helpdesk)
+        reauthenticate(self.client, self.helpdesk)
+        for target in (self.owner, self.dev):
+            sub = target.sub
+            for call in (
+                ('post', f'/api/users/{sub}/reset-mfa'),
+                ('post', f'/api/users/{sub}/emails', {'email': 'evil@attacker.test'}),
+                ('post', f'/api/users/{sub}/force-password-reset'),
+                ('get', f'/api/users/{sub}/sessions'),
+                ('get', f'/api/users/{sub}/grants'),
+                ('get', f'/api/users/{sub}/emails'),
+            ):
+                self.assertEqual(self.call(*call).status_code, 403, (target.username, call))
+        self.assertTrue(Authenticator.objects.filter(user=self.owner).exists())
+
+    def test_group_members_cannot_smuggle_in_privileged_accounts(self):
+        free = Group.objects.create(name='Free')
+        manager = self.grant(
+            mfa_user('gm', 'gm@x.de'), 'auth.view_group', 'auth.change_group', 'users.view_user'
+        )
+        self.as_(manager)
+        r = self.call('put', f'/api/groups/{free.pk}/members', {'user_subs': [str(self.owner.sub)]})
+        self.assertEqual(r.status_code, 403)
+        r = self.call('put', f'/api/groups/{free.pk}/members', {'user_subs': [str(self.victim.sub)]})
+        self.assertEqual(r.status_code, 200)
+
+    def test_admin_may_still_manage_owner(self):
+        self.as_(self.admin)
+        reauthenticate(self.client, self.admin)
+        self.assertEqual(self.call('post', f'/api/users/{self.owner.sub}/reset-mfa').status_code, 200)

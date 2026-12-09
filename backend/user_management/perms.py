@@ -43,11 +43,17 @@ def is_admin_account(user) -> bool:
 
 
 def is_privileged_account(user) -> bool:
-    """Chepri-Admin, Superuser/Staff or holder of privileged permissions (via group **or**
-    directly) – active or deactivated. Runs on the DB: ``has_perm`` is empty for inactive users."""
+    """Chepri-Admin, Superuser/Staff, app owner, developer or holder of privileged permissions (via
+    group **or** directly) – active or deactivated. Runs on the DB: ``has_perm`` is empty for inactive users."""
     if user.is_superuser or user.is_staff or is_admin_account(user):
         return True
-    privileged = Permission.objects.filter(PRIVILEGED_PERMISSIONS)
+    # App owners and developers (``create_clients``) steer apps – and thereby SSO into them –
+    # so their accounts need the same protection although the right itself is delegable.
+    if user.pk and user.owned_apps.exists():
+        return True
+    privileged = Permission.objects.filter(
+        PRIVILEGED_PERMISSIONS | Q(content_type__app_label='apps_registry', codename='create_clients')
+    )
     return (
         user.groups.filter(permissions__in=privileged).exists()
         or user.user_permissions.filter(pk__in=privileged).exists()

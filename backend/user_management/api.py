@@ -509,6 +509,8 @@ class GroupController:
             require_can_assign_group(request, group)
             if request.user.pk in diff:
                 raise HttpError(403, 'Forbidden')
+            for changed in User.objects.filter(pk__in=diff):
+                require_can_manage_account(request, changed)  # privileged accounts: admins only
         if group.name == ADMIN_GROUP:
             if not is_chepri_admin(request.user):
                 raise HttpError(403, 'Forbidden')
