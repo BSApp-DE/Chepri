@@ -263,6 +263,9 @@ class OIDCAuthorizeHardeningMiddleware:
                 params = request.GET
                 if params.get('response_type') != 'code':
                     return self._authorize_error(request, 400, 'invalid_request')
+                if params.get('response_mode', 'query') != 'query':
+                    # fragment/form_post: the code would bypass ClientSession/sid + audit (Issue #31)
+                    return self._authorize_error(request, 400, 'invalid_request')
                 if (
                     not params.get('code_challenge')
                     or params.get('code_challenge_method') != 'S256'

@@ -96,6 +96,15 @@ def require_can_grant_permissions(request, permissions) -> None:
             raise HttpError(403, 'Forbidden')
 
 
+def apps_bound_to_group(group: Group):
+    """Apps that use ``group`` as access restriction or as target of an app-role assignment."""
+    from apps_registry.models import ClientProfile
+
+    return ClientProfile.objects.filter(
+        Q(restrict_to_groups=group) | Q(roles__assignments__group=group)
+    ).distinct()
+
+
 def require_can_assign_group(request, group: Group) -> None:
     """Membership of ``group`` may only be changed by admins, or for a non-privileged group
     whose permissions the actor holds himself."""
@@ -103,6 +112,13 @@ def require_can_assign_group(request, group: Group) -> None:
         return
     if is_privileged_group(group):
         raise HttpError(403, 'Forbidden')
+    # A group without Django rights can still carry an app role or an app's access: only the
+    # owners of every such app (or admins) may hand it out (Issue #30).
+    from apps_registry.perms import can_manage
+
+    for profile in apps_bound_to_group(group):
+        if not can_manage(request.user, profile):
+            raise HttpError(403, 'Forbidden')
     require_can_grant_permissions(request, group.permissions.all())
 
 

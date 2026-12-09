@@ -27,12 +27,19 @@ RETRYABLE_ERRORS = {'dns_failure', 'timeout', 'connection_error', 'tls_error'}
 
 
 # ── sid bookkeeping ─────────────────────────────────────────────────────────────
+def authorization_code_from(response) -> str:
+    """Authorization code of an authorize redirect; query **and** fragment (``response_mode``)."""
+    parts = urlsplit(response.get('Location', ''))
+    params = parse_qs(parts.fragment) | parse_qs(parts.query)
+    return params.get('code', [''])[0]
+
+
 def register_authorization(request, response) -> None:
     """Authorize answered with a code: remember (user, app, browser session) → ``sid``."""
     user = request.user
     if not user.is_authenticated or not request.session.session_key:
         return
-    code = parse_qs(urlsplit(response.get('Location', '')).query).get('code', [''])[0]
+    code = authorization_code_from(response)
     client = getattr(request, 'chepri_oidc_client', None)
     if client is None:
         client_id = request.GET.get('client_id')

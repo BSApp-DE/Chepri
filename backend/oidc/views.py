@@ -67,6 +67,8 @@ class ChepriAuthorizationView(allauth_views.AuthorizationView):
             not params.get('code_challenge') or params.get('code_challenge_method') != 'S256'
         ):
             return policy._authorize_error(request, 400, 'invalid_request')
+        if params.get('response_mode', 'query') != 'query':
+            return policy._authorize_error(request, 400, 'invalid_request')  # Issue #31
         if request.user.is_authenticated and not session_passed_second_factor(request, request.user):
             # Defense in depth (Issue #29): no code for a session without 2nd-factor proof.
             return policy._force_login(request)
@@ -129,6 +131,9 @@ class ChepriAuthorizationView(allauth_views.AuthorizationView):
         # The consent POST carries no client_id: expose the client from the signed request so the
         # middleware hooks (ClientSession/sid, audit) can attribute the authorization (Issue #31).
         self.request.chepri_oidc_client = client
+        # The consent POST body is unsigned: force the response mode (signed request info takes
+        # precedence over body/query parameters) so the code always arrives in the query string.
+        self._request_info['response_mode'] = 'query'
         response = super().form_valid(form)
         # Remember only an explicit approval (POST), never the skip_consent / remembered path.
         if (

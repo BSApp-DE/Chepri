@@ -607,3 +607,67 @@ class GroupEscalationTests(Base):
         self.assertEqual(r.status_code, 200)
         r = self.call('patch', f'/api/groups/{self.dev.pk}', {'permissions': [self._perm_id('users', 'change_user')]})
         self.assertEqual(r.status_code, 200)
+
+
+class AppBoundGroupTests(Base):
+    """Issue #30 (review): groups that carry app roles/access are not freely assignable, and an
+    access group in use cannot be deleted (it would open the app for everybody)."""
+
+    def setUp(self):
+        super().setUp()
+        from apps_registry.models import AppRole, AppRoleAssignment, ClientProfile
+        from allauth.idp.oidc.models import Client
+
+        self.helpdesk = self.grant(
+            mfa_user('help', 'help@x.de'), 'users.view_user', 'users.add_user', 'users.change_user'
+        )
+        client = Client.objects.create(
+            id='crm', name='crm', type='confidential', scopes='openid', grant_types='authorization_code',
+            redirect_uris='https://crm.example.com/cb',
+        )
+        self.profile = ClientProfile.objects.create(client=client, display_name='CRM')
+        self.crm_admins = Group.objects.create(name='CRM-Admins')
+        role = AppRole.objects.create(profile=self.profile, key='admin', name='Admin')
+        AppRoleAssignment.objects.create(role=role, group=self.crm_admins)
+        self.access = Group.objects.create(name='ERP-Users')
+        self.profile.restrict_to_groups.add(self.access)
+
+    def test_role_group_not_assignable_by_helpdesk(self):
+        self.as_(self.helpdesk)
+        for group in (self.crm_admins, self.access):
+            r = self.call('post', '/api/users', {'email': f'p{group.pk}@attacker.test', 'groups': [group.pk]})
+            self.assertEqual(r.status_code, 403, group.name)
+            r = self.call('patch', f'/api/users/{self.victim.sub}', {'groups': [group.pk]})
+            self.assertEqual(r.status_code, 403, group.name)
+        self.assertFalse(self.victim.groups.exists())
+
+    def test_owner_with_user_rights_may_assign(self):
+        self.profile.owners.add(self.helpdesk)
+        self.as_(self.helpdesk)
+        r = self.call('patch', f'/api/users/{self.victim.sub}', {'groups': [self.crm_admins.pk]})
+        self.assertEqual(r.status_code, 200)
+
+    def test_admin_may_assign(self):
+        self.as_(self.admin)
+        r = self.call('patch', f'/api/users/{self.victim.sub}', {'groups': [self.crm_admins.pk]})
+        self.assertEqual(r.status_code, 200)
+
+    def test_group_without_app_binding_stays_assignable(self):
+        free = Group.objects.create(name='Free')
+        self.as_(self.helpdesk)
+        r = self.call('patch', f'/api/users/{self.victim.sub}', {'groups': [free.pk]})
+        self.assertEqual(r.status_code, 200)
+
+    def test_access_group_in_use_cannot_be_deleted(self):
+        deleter = self.grant(mfa_user('del', 'del@x.de'), 'auth.view_group', 'auth.delete_group')
+        for actor in (deleter, self.admin):
+            self.as_(actor)
+            r = self.call('delete', f'/api/groups/{self.access.pk}')
+            self.assertEqual(r.status_code, 400, actor.username)
+            self.assertTrue(Group.objects.filter(pk=self.access.pk).exists())
+        from apps_registry.perms import user_may_access
+
+        self.assertFalse(user_may_access(self.plain, self.profile))
+        free = Group.objects.create(name='Free')
+        self.as_(deleter)
+        self.assertEqual(self.call('delete', f'/api/groups/{free.pk}').status_code, 204)

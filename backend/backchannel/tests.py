@@ -382,3 +382,43 @@ class ConsentSessionTests(BackchannelBase):
         self._consent_login(client_id='public-app')
         self.assertFalse(ClientSession.objects.filter(client_id='public-app').exists())
         self.assertTrue(ClientSession.objects.filter(client=self.client_obj).exists())
+
+
+class ResponseModeTests(ConsentSessionTests):
+    """Issue #31 (review): response_mode=fragment must neither bypass sid bookkeeping nor audit."""
+
+    def test_authorize_get_rejects_fragment_response_mode(self):
+        _, challenge = oidc_tests.pkce_pair()
+        for mode in ('fragment', 'form_post'):
+            r = self.authorize(challenge=challenge, response_mode=mode)
+            self.assertEqual(r.status_code, 400, mode)
+            self.assertNotIn('code=', r.get('Location', ''))
+        self.assertFalse(ClientSession.objects.exists())
+
+    def test_authorize_get_accepts_explicit_query_mode(self):
+        _, challenge = oidc_tests.pkce_pair()
+        self.client_obj.skip_consent = True
+        self.client_obj.save()
+        r = self.authorize(challenge=challenge, response_mode='query')
+        self.assertEqual(r.status_code, 302)
+        self.assertIn('code=', r['Location'])
+        self.assertTrue(ClientSession.objects.filter(client=self.client_obj).exists())
+
+    def test_consent_post_body_response_mode_is_ignored(self):
+        r = self._consent_login(response_mode='fragment')
+        self.assertEqual(r.status_code, 302, r.content)
+        self.assertIn('?code=', r['Location'])
+        self.assertNotIn('#', r['Location'])
+        self.assertTrue(ClientSession.objects.filter(client=self.client_obj).exists())
+        self.assertTrue(AuditEvent.objects.filter(event_type=T.OIDC_AUTHORIZATION_GRANTED).exists())
+
+    def test_fragment_code_is_still_recorded_as_defense_in_depth(self):
+        from backchannel.service import authorization_code_from
+
+        self.assertEqual(authorization_code_from({'Location': 'https://a/cb#code=abc&state=x'}), 'abc')
+        self.assertEqual(authorization_code_from({'Location': 'https://a/cb?code=abc&state=x'}), 'abc')
+        self.assertEqual(authorization_code_from({'Location': 'https://a/cb?error=x'}), '')
+
+    def test_discovery_publishes_query_only(self):
+        r = self.client.get('/.well-known/openid-configuration')
+        self.assertEqual(r.json()['response_modes_supported'], ['query'])

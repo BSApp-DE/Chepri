@@ -83,5 +83,6 @@ class ChepriOIDCAdapter(DefaultOIDCAdapter):
 
     def populate_server_metadata(self, data):
         super().populate_server_metadata(data)
+        data['response_modes_supported'] = ['query']  # fragment/form_post are rejected (Issue #31)
         data['backchannel_logout_supported'] = True
         data['backchannel_logout_session_supported'] = True

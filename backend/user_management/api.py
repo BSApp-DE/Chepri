@@ -480,6 +480,9 @@ class GroupController:
         if group.name == ADMIN_GROUP:
             raise HttpError(400, 'protected_group')
         require_can_edit_group(request, group)
+        # Deleting the last access group would open a restricted app to every user (Issue #30).
+        if group.restricted_apps.exists():
+            raise HttpError(400, 'group_in_use')
         gid, gname = group.pk, group.name
         group.delete()
         record(T.GROUP_CHANGED, request, actor=request.user, action='deleted', group_id=gid, group=gname)

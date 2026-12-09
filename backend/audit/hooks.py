@@ -30,8 +30,9 @@ def authorization_granted(request, response):
     """Authorize answered with a redirect that carries an authorization code."""
     if not request.user.is_authenticated:
         return
-    query = parse_qs(urlsplit(response.get('Location', '')).query)
-    if 'code' in query:
+    from backchannel.service import authorization_code_from
+
+    if authorization_code_from(response):
         record(
             T.OIDC_AUTHORIZATION_GRANTED,
             request,

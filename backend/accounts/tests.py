@@ -544,3 +544,26 @@ class SessionWithoutProofTests(TestCase):
         call_command('end_all_sessions', stdout=__import__('io').StringIO())
         self.assertFalse(Session.objects.exists())
         self.assertEqual(self.client.get('/api/auth/me').status_code, 401)
+
+
+class DjangoAdminPrivilegeFieldsTests(TestCase):
+    """Issue #30 (review): non-superuser staff cannot edit privilege fields in the Django admin."""
+
+    def test_privilege_fields_readonly_for_non_superuser(self):
+        from django.contrib import admin
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.models import Group
+        from django.test import RequestFactory
+
+        user_admin = admin.site._registry[get_user_model()]
+        group_admin = admin.site._registry[Group]
+        rf = RequestFactory().get('/')
+        staff = get_user_model()(username='s', is_staff=True)
+        rf.user = staff
+        for field in ('is_superuser', 'is_staff', 'groups', 'user_permissions'):
+            self.assertIn(field, user_admin.get_readonly_fields(rf))
+        self.assertIn('permissions', group_admin.get_readonly_fields(rf))
+        self.assertFalse(group_admin.has_delete_permission(rf))
+        staff.is_superuser = True
+        self.assertNotIn('is_superuser', user_admin.get_readonly_fields(rf))
+        self.assertNotIn('permissions', group_admin.get_readonly_fields(rf))

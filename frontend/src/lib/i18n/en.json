@@ -245,6 +245,7 @@
 			"name_taken": "This name is already taken.",
 			"invalid_name": "Invalid name.",
 			"protected_group": "This built-in group cannot be changed this way.",
+			"group_in_use": "This group restricts access to an app and cannot be deleted. Remove it from the app first.",
 			"user_not_invitable": "This user cannot receive an invitation.",
 			"cannot_target_self": "You cannot do this to your own account here.",
 			"invalid_username": "Invalid username (letters, digits and @/./+/-/_ only).",
