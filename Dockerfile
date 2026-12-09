@@ -11,7 +11,11 @@ FROM python:3.15-slim
 WORKDIR /app
 
 COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# pip/setuptools stammen veraltet aus dem Basis-Image (setuptools CVE-2025-47273, pip vendort
+# eigene Paketkopien); zur Laufzeit werden sie nicht gebraucht. Nach dem requirements-Install
+# entfernen statt upgraden (verkleinert zudem die Angriffsfläche).
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip uninstall -y pip setuptools wheel
 
 COPY backend/ .
 COPY --from=frontend-builder /frontend/build/ /app/frontend_build/
