@@ -383,7 +383,7 @@ Muster für Interpolation (Zahlen, Namen):
 - Passwörter: Argon2 (PBKDF2 nur zum Verifizieren/Upgrade beim Login), Mindestlänge 12.
 - Cookies: `chepri_session` (HttpOnly, Lax, Secure in Prod), `chepri_csrftoken` (JS-lesbar für SPA-Header).
 - Header (Prod): HSTS, nosniff, Referrer-Policy, X-Frame-Options DENY, COOP same-origin, CSP (`SECURE_CSP`), Permissions-Policy (`backend/middleware.py`, WebAuthn bleibt erlaubt).
-- CSP: kein `unsafe-inline`; das Inline-Bootstrap-Script des SPA-Builds wird in `spa_index` (`backend/urls.py`) per SHA-256-Hash erlaubt. `form-action` wird für OIDC-Redirects pro Response erweitert (siehe Abschnitt OpenID Connect Provider).
+- CSP: kein `unsafe-inline`; das Inline-Bootstrap-Script des SPA-Builds wird in `spa_index` (`backend/urls.py`) per SHA-256-Hash erlaubt. Deshalb `WHITENOISE_INDEX_FILE = False`: „/“ muss über `spa_index` laufen, sonst blockiert der Browser die Skripte (Test `SpaStartPageTests`, CI-Smoke-Test). `form-action` wird für OIDC-Redirects pro Response erweitert (siehe Abschnitt OpenID Connect Provider).
 - `check --deploy`: W021 (HSTS-Preload) ist bewusst silenced (Preload ist praktisch irreversibel).
 - Tests: `DEBUG=True python manage.py test backend`
 - Tests Auth: `DEBUG=True python manage.py test accounts`

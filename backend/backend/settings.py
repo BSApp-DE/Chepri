@@ -173,7 +173,8 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 FRONTEND_BUILD_DIR = Path(os.getenv('FRONTEND_BUILD_DIR', str(BASE_DIR.parent / 'frontend' / 'build')))
 WHITENOISE_ROOT = str(FRONTEND_BUILD_DIR)
-WHITENOISE_INDEX_FILE = True
+# No index file: “/” has to reach spa_index, which adds the CSP hashes of the inline scripts
+WHITENOISE_INDEX_FILE = False
 
 AUTH_USER_MODEL = 'users.User'
 
