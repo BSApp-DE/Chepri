@@ -1,0 +1,18 @@
+{% extends "idp/oidc/base.html" %}
+{% load i18n idp_ui %}
+{% block head_title %}{% trans "Authorize" %}{% endblock %}
+{% block content %}
+{% app_identity client as app %}
+{% include "idp/oidc/_app.html" %}
+<h1>{% blocktranslate with name=app.name %}Sign in to {{ name }}{% endblocktranslate %}</h1>
+<p>{% blocktranslate with name=app.name %}{{ name }} wants to access your BSApp - Chepri account.{% endblocktranslate %}</p>
+{% url 'idp:oidc:authorization' as authorize_url %}
+<form method="post" action="{{ authorize_url }}">
+	{% csrf_token %}
+	{{ form }}
+	<div class="actions">
+		<button type="submit" name="action" value="grant">{% trans "Authorize" %}</button>
+		<button type="submit" name="action" value="cancel" class="secondary">{% trans "Cancel" %}</button>
+	</div>
+</form>
+{% endblock %}

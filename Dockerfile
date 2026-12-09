@@ -11,7 +11,11 @@ FROM python:3.15-slim
 WORKDIR /app
 
 COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# pip/setuptools stammen veraltet aus dem Basis-Image (setuptools CVE-2025-47273, pip vendort
+# eigene Paketkopien); zur Laufzeit werden sie nicht gebraucht. Nach dem requirements-Install
+# entfernen statt upgraden (verkleinert zudem die Angriffsfläche).
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip uninstall -y pip setuptools wheel
 
 COPY backend/ .
 COPY --from=frontend-builder /frontend/build/ /app/frontend_build/
@@ -24,5 +28,12 @@ EXPOSE 8000
 
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
+
+# Run as non-root (Trivy DS-0002). /app must be writable: SQLite DB and its journal,
+# collectstatic output (staticfiles) and avatar/logo uploads (media; mount a volume there).
+RUN useradd --system --uid 10001 --user-group --no-create-home chepri \
+    && mkdir -p /app/media /app/staticfiles \
+    && chown -R chepri:chepri /app
+USER chepri
 
 ENTRYPOINT ["/entrypoint.sh"]

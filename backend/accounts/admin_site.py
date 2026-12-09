@@ -1,130 +1,49 @@
-from django.contrib.admin import AdminSite
-from django.contrib.auth import get_user_model, login as auth_login
-from django.shortcuts import redirect, render
-from django.utils.decorators import method_decorator
+"""Django admin behind the allauth login (MFA, rate limits, audit) — never its own password form."""
+
+from urllib.parse import urlencode
+
+from django.conf import settings
+from django.contrib import admin
+from django.contrib.auth import logout
+from django.http import HttpResponseRedirect
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.views.decorators.cache import never_cache
 
-_ADMIN_DEFAULT = '/django-admin/'
+from .auth import session_passed_second_factor
 
 
-def _safe_next(request, default: str = _ADMIN_DEFAULT) -> str:
-    """Return the `next` URL only if it is safe (same host, no open redirect)."""
-    url = request.POST.get('next') or request.GET.get('next') or default
-    if not url_has_allowed_host_and_scheme(
-        url,
-        allowed_hosts={request.get_host()},
-        require_https=request.is_secure(),
+def _next_url(request):
+    target = request.GET.get('next') or request.POST.get('next') or ''
+    # Only same-site admin paths; anything else falls back to the admin index.
+    if target.startswith('/django-admin/') and url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
     ):
-        return default
-    return url
+        return target
+    return '/django-admin/'
 
 
-class MFAAdminSite(AdminSite):
+def allauth_admin_login(request, extra_context=None):
+    """Replaces ``admin.site.login``: credentials are never evaluated here (any method).
 
-    @method_decorator(never_cache)
+    A session without the 2nd-factor proof (e.g. left over from a bypass) is ended first, so the
+    SPA login (``/login``) is the only way to obtain an admin session.
+    """
+    if request.user.is_authenticated and session_passed_second_factor(request, request.user):
+        return HttpResponseRedirect(_next_url(request))
+    if request.user.is_authenticated:
+        logout(request)
+    return HttpResponseRedirect(f'{settings.LOGIN_URL}?{urlencode({"next": _next_url(request)})}')
+
+
+class ChepriAdminSite(admin.AdminSite):
+    def has_permission(self, request):
+        return super().has_permission(request) and session_passed_second_factor(
+            request, request.user
+        )
+
     def login(self, request, extra_context=None):
-        if request.user.is_authenticated and request.user.is_staff:
-            return redirect(_safe_next(request))
+        return allauth_admin_login(request, extra_context)
 
-        # Allow user to restart login by going back
-        if request.GET.get('back') and 'admin_mfa_user_id' in request.session:
-            self._clear_mfa_session(request)
 
-        # ── Step 2: MFA pending ───────────────────────────────────────────────
-        if 'admin_mfa_user_id' in request.session:
-            if request.method == 'POST':
-                if request.POST.get('action') == 'resend':
-                    return self._resend_admin_mfa(request)
-                return self._verify_admin_mfa(request)
-            return render(request, 'admin/mfa_login.html', self._mfa_context(request))
-
-        # ── Step 1: credential submission ────────────────────────────────────
-        if request.method == 'POST' and 'username' in request.POST:
-            from django.contrib.auth import authenticate as auth_authenticate
-
-            user = auth_authenticate(
-                request,
-                username=request.POST.get('username', ''),
-                password=request.POST.get('password', ''),
-            )
-            if user is not None and user.is_active and (user.is_staff or user.is_superuser):
-                from .mfa import create_email_challenge, create_totp_challenge, get_mfa_method
-
-                method = get_mfa_method(user)
-                challenge = (
-                    create_email_challenge(user)
-                    if method == 'email'
-                    else create_totp_challenge(user)
-                )
-                request.session['admin_mfa_user_id'] = user.id
-                request.session['admin_mfa_token'] = challenge.token
-                request.session['admin_mfa_method'] = method
-                request.session['admin_mfa_next'] = _safe_next(request)
-                return render(request, 'admin/mfa_login.html', self._mfa_context(request))
-
-        return super().login(request, extra_context)
-
-    # ── helpers ──────────────────────────────────────────────────────────────
-
-    def _mfa_context(self, request, error=None, info=None):
-        return {
-            'method': request.session.get('admin_mfa_method', 'email'),
-            'error': error,
-            'info': info,
-            **self.each_context(request),
-        }
-
-    def _verify_admin_mfa(self, request):
-        from .mfa import verify_mfa_challenge
-
-        token = request.session.get('admin_mfa_token')
-        user_id = request.session.get('admin_mfa_user_id')
-        next_url = request.session.get('admin_mfa_next', _ADMIN_DEFAULT)
-        pin = request.POST.get('pin', '').strip()
-
-        user = verify_mfa_challenge(token, pin)
-        # Re-verify staff status in case it was revoked between step 1 and step 2
-        if user and user.id == user_id and user.is_active and (user.is_staff or user.is_superuser):
-            self._clear_mfa_session(request)
-            user.backend = 'django.contrib.auth.backends.ModelBackend'
-            auth_login(request, user)
-            return redirect(next_url)
-
-        error = (
-            'Ungültiger oder abgelaufener Code.'
-            if user is None
-            else 'Zugriff verweigert.'
-        )
-        return render(
-            request,
-            'admin/mfa_login.html',
-            self._mfa_context(request, error=error),
-        )
-
-    def _resend_admin_mfa(self, request):
-        from .mfa import create_email_challenge
-
-        user_id = request.session.get('admin_mfa_user_id')
-        method = request.session.get('admin_mfa_method', 'email')
-        if method != 'email':
-            return render(request, 'admin/mfa_login.html', self._mfa_context(request))
-
-        User = get_user_model()
-        try:
-            user = User.objects.get(pk=user_id)
-        except User.DoesNotExist:
-            return redirect(_ADMIN_DEFAULT + 'login/')
-
-        challenge = create_email_challenge(user)
-        request.session['admin_mfa_token'] = challenge.token
-        return render(
-            request,
-            'admin/mfa_login.html',
-            self._mfa_context(request, info='Ein neuer Code wurde an Ihre E-Mail gesendet.'),
-        )
-
-    @staticmethod
-    def _clear_mfa_session(request):
-        for key in ['admin_mfa_user_id', 'admin_mfa_token', 'admin_mfa_method', 'admin_mfa_next']:
-            request.session.pop(key, None)
+def install(site=admin.site):
+    """Swap the default site's class in place (models are registered on ``admin.site``)."""
+    site.__class__ = ChepriAdminSite

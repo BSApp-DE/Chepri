@@ -60,7 +60,7 @@ Basis-Profil: Benutzername, E-Mail (+ verifiziert), Vorname, Nachname, Anzeigena
 - Scopes/Claims: `openid`, `profile`, `email`, `groups`, `roles`.
 - **JWT Access Tokens** (RFC 9068), kurzlebig; **rotierende Refresh Tokens** (RFC 6749 / RFC 9700).
 - **RP-Initiated Logout** und **Back-Channel Logout**.
-- Client Credentials (Service-Accounts): Phase 2. Consent-Screen: Nice-to-have.
+- Client Credentials (Service-Accounts): Phase 2. Consent-Screen: pro App steuerbar (Standard: Zustimmung erforderlich, Abschalten nur durch Chepri-Admins) mit Pflicht-Scopes, die Nutzer nicht abwählen können (`openid` immer).
 
 ### Ausfallsicherheit der BSApps (Integrationsmuster)
 
@@ -73,13 +73,13 @@ Betrieb **nicht** unbrauchbar werden. Standardmuster (BFF, OIDC-konform, kein ei
    - Chepri bestätigt → weiter
    - Chepri lehnt ab (`invalid_grant`, gesperrt) → Sitzung **sofort** beenden
    - Chepri nicht erreichbar → weiterarbeiten innerhalb einer **Kulanzzeit** (pro App konfigurierbar, z. B. 12 h)
-4. Back-Channel-Logout beendet Sitzungen aktiv.
+4. Back-Channel-Logout beendet Sitzungen aktiv: Chepri sendet bei Logout, Sitzungs-/Zugriffs-Widerruf, Sperrung und MFA-Reset ein Logout-Token an die betroffenen Apps (asynchron, mit Wiederholungen; Chepri-Ausfall oder nicht erreichbare App → die App fällt auf den Hintergrund-Refresh aus Punkt 3 zurück).
 
 Nur **neue** Logins sind während eines Chepri-Ausfalls nicht möglich.
 
 ## Sicherheitsfunktionen über Pocket ID hinaus
 
-- Unveränderliches **Audit-Log** aller sicherheitsrelevanten Ereignisse.
+- Unveränderliches **Audit-Log** aller sicherheitsrelevanten Ereignisse (append-only; Nutzer sehen eigene, Chepri-Admins alle Ereignisse; Aufbewahrung 365 Tage per `prune_audit`).
 - **Sicherheits-Mails**: Login von neuem Gerät, Änderung von Passkey/TOTP/Passwort/E-Mail.
 - **Sitzungs- und Geräteverwaltung**: aktive Sitzungen und erteilte App-Zugriffe einsehen und widerrufen.
 - **Recovery-Codes**.

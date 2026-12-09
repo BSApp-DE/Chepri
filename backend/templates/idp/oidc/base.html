@@ -1,0 +1,20 @@
+{% load i18n static %}<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'de' }}">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<meta name="robots" content="noindex">
+	<title>{% block head_title %}{% endblock %} – BSApp - Chepri</title>
+	<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+	<link rel="stylesheet" href="{% static 'oidc/idp.css' %}">
+</head>
+<body>
+<main>
+	<div class="brand"><img src="/favicon.svg" alt="{% trans 'Chepri logo' %}"></div>
+	<div class="card {% block card_class %}{% endblock %}">
+		{% block content %}{% endblock %}
+	</div>
+</main>
+</body>
+</html>

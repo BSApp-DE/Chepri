@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    
+    <style>
+      .anthrazit { fill: #2B2B2E; }
+      .blau { fill: #4C7EF3; }
+      .rot { fill: #E8483A; }
+      .gold { fill: #F2BB3A; }
+      .weiss { fill: #FFFFFF; }
+      .stroke-weiss { stroke: #FFFFFF; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+      .stroke-gold { stroke: #F2BB3A; fill: none; }
+      .text-logo { 
+        font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
+        font-weight: 700; 
+        font-size: 56px; 
+        letter-spacing: -1px;
+        fill: #FFFFFF;
+      }
+    </style>
+  </defs>
+
+  
+  
+  <path class="blau" d="M 42,256 C 42,137.8 137.8,42 256,42 C 330,42 395,79.5 433.5,137 C 392,89 331,58 263,58 C 149.8,58 58,149.8 58,263 C 58,318 79.8,367.8 115,404.5 C 69.5,366 42,314 42,256 Z" />
+  
+  
+  <path class="blau" d="M 470,256 C 470,374.2 374.2,470 256,470 C 182,470 117,432.5 78.5,375 C 120,423 181,454 249,454 C 362.2,454 454,362.2 454,249 C 454,194 432.2,144.2 397,107.5 C 442.5,146 470,198 470,256 Z" />
+
+  
+  <path class="gold" d="M 256,64 C 362,64 448,150 448,256 C 448,325 411.5,385.5 356.5,419.5 C 402.5,383 432,326.5 432,263 C 432,163 351,82 251,82 C 195,82 145,107.5 112,147.5 C 147.5,97 198.5,64 256,64 Z" />
+
+  
+  <path class="gold" d="M 256,448 C 150,448 64,362 64,256 C 64,187 100.5,126.5 155.5,92.5 C 109.5,129 80,185.5 80,249 C 80,349 161,430 261,430 C 317,430 367,404.5 400,364.5 C 364.5,415 313.5,448 256,448 Z" />
+
+  
+  <circle class="anthrazit" cx="256" cy="256" r="168" />
+
+  
+  <circle class="stroke-gold" cx="256" cy="140" r="17" stroke-width="7" />
+  <circle class="gold" cx="256" cy="140" r="6.5" />
+
+  
+  <g id="arrow">
+    
+    <line class="stroke-weiss" x1="168" y1="336" x2="338" y2="166" stroke-width="8" />
+    
+    <polygon class="weiss" points="354,150 322,160 344,182" />
+    
+    <polygon class="weiss" points="168,336 146,336 134,348 156,348 156,370 168,358" />
+  </g>
+
+  
+  
+  <path class="rot" d="M 212,212 L 122,212 L 138,242 L 178,242 L 178,250 L 144,250 L 160,276 L 212,276 Z" />
+  
+  <path class="rot" d="M 300,212 L 390,212 L 374,242 L 334,242 L 334,250 L 368,250 L 352,276 L 300,276 Z" />
+
+  
+  <g class="stroke-weiss" stroke-width="7">
+    
+    <path d="M 244,185 L 238,175" />
+    <path d="M 268,185 L 274,175" />
+    
+    <polyline points="222,202 208,184 220,164" />
+    <polyline points="290,202 304,184 292,164" />
+    
+    <polyline points="222,296 206,314 224,332" />
+    <polyline points="290,296 306,314 288,332" />
+  </g>
+
+  
+  
+  <path class="weiss" d="M 218,218 C 218,195 235,182 256,182 C 277,182 294,195 294,218 L 256,232 Z" />
+  
+  
+  <path class="rot" d="M 216,224 L 253,238 L 253,316 C 230,312 216,292 216,266 Z" />
+  
+  
+  <path class="rot" d="M 296,224 L 259,238 L 259,316 C 282,312 296,292 296,266 Z" />
+
+  
+  <text x="256" y="388" text-anchor="middle" class="text-logo">Chepri</text>
+</svg>

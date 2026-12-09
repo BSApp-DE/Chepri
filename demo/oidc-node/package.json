@@ -1,0 +1,17 @@
+{
+	"name": "chepri-oidc-demo",
+	"version": "1.0.0",
+	"private": true,
+	"description": "Minimale Node-Demo-App zum Testen der Chepri-OIDC-Anbindung (nur Testzwecke)",
+	"type": "module",
+	"scripts": {
+		"start": "node --env-file-if-exists=.env server.js"
+	},
+	"engines": {
+		"node": ">=22"
+	},
+	"dependencies": {
+		"jose": "^6.0.0",
+		"openid-client": "^6.9.1"
+	}
+}

@@ -6,7 +6,7 @@ class AccountsConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
 
     def ready(self):
-        from django.contrib import admin
-        from .admin_site import MFAAdminSite
+        from . import checks  # noqa: F401  (registers system checks)
+        from .admin_site import install
 
-        admin.site.__class__ = MFAAdminSite
+        install()  # harmless while /django-admin/ is not mounted (ENABLE_DJANGO_ADMIN=False)

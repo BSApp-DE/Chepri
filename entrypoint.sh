@@ -11,6 +11,9 @@ fi
 python manage.py migrate --noinput
 python manage.py collectstatic --noinput
 
+# Back-channel logout retries (first attempt runs in the web process)
+python manage.py process_backchannel_logouts --loop &
+
 exec gunicorn backend.wsgi:application \
     --bind 0.0.0.0:8000 \
     --workers 2 \

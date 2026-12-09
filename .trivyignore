@@ -1,0 +1,3 @@
+# Befristete Ausnahmen (`exp:`-Datum) für den Security-Scan – nur für Funde, die weder aus
+# backend/requirements.txt noch aus package-lock.json stammen und im eigenen Code nicht fixbar
+# sind (z. B. Basis-Image). Aktuell keine Einträge.

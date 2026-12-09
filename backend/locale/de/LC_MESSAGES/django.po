@@ -1,0 +1,136 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: de\n"
+
+msgid "Chepri logo"
+msgstr "Chepri-Logo"
+
+msgid "Authorize"
+msgstr "Zugriff erlauben"
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "Sign in to %(name)s"
+msgstr "Anmelden bei %(name)s"
+
+msgid "%(name)s wants to access your BSApp - Chepri account."
+msgstr "%(name)s möchte auf dein BSApp-Chepri-Konto zugreifen."
+
+msgid "Sign out"
+msgstr "Abmelden"
+
+msgid "Do you also want to sign out of BSApp - Chepri?"
+msgstr "Möchtest du dich auch bei BSApp - Chepri abmelden?"
+
+msgid "Sign out of the app only"
+msgstr "Nur aus App abmelden"
+
+msgid "Also sign out of Chepri"
+msgstr "Auch aus Chepri abmelden"
+
+msgid "Error"
+msgstr "Fehler"
+
+msgid "Something went wrong"
+msgstr "Etwas ist schiefgelaufen"
+
+msgid "You do not have access to this app."
+msgstr "Kein Zugriff auf diese App."
+
+msgid "This app is unknown or no longer available."
+msgstr "Diese App ist unbekannt oder nicht mehr verfügbar."
+
+msgid "The return address of this app is not registered. You have not been redirected."
+msgstr "Die Rücksprungadresse dieser App ist nicht registriert. Du wurdest nicht weitergeleitet."
+
+msgid "The request of the app is invalid and could not be processed."
+msgstr "Die Anfrage der App ist ungültig und konnte nicht verarbeitet werden."
+
+msgid "Chepri: new sign-in from an unknown device"
+msgstr "Chepri: Neue Anmeldung von einem unbekannten Gerät"
+
+msgid "Your account was signed in to from a device or browser we have not seen in the last 90 days."
+msgstr "Dein Konto wurde von einem Gerät oder Browser angemeldet, den wir in den letzten 90 Tagen nicht gesehen haben."
+
+msgid "Browser: %(ua)s"
+msgstr "Browser: %(ua)s"
+
+msgid "Chepri: your password was changed"
+msgstr "Chepri: Dein Passwort wurde geändert"
+
+msgid "The password of your account was changed."
+msgstr "Das Passwort deines Kontos wurde geändert."
+
+msgid "Chepri: your e-mail address was changed"
+msgstr "Chepri: Deine E-Mail-Adresse wurde geändert"
+
+msgid "The primary e-mail address of your account was changed. This message goes to the previous address."
+msgstr "Die primäre E-Mail-Adresse deines Kontos wurde geändert. Diese Nachricht geht an die bisherige Adresse."
+
+msgid "authenticator app (TOTP)"
+msgstr "Authenticator-App (TOTP)"
+
+msgid "passkey"
+msgstr "Passkey"
+
+msgid "recovery codes"
+msgstr "Wiederherstellungscodes"
+
+msgid "security method"
+msgstr "Sicherheitsmethode"
+
+msgid "Your recovery codes were regenerated."
+msgstr "Deine Wiederherstellungscodes wurden neu erzeugt."
+
+msgid "Chepri: recovery codes regenerated"
+msgstr "Chepri: Wiederherstellungscodes neu erzeugt"
+
+msgid "A sign-in method was added: %(name)s."
+msgstr "Eine Anmeldemethode wurde hinzugefügt: %(name)s."
+
+msgid "Chepri: sign-in method added"
+msgstr "Chepri: Anmeldemethode hinzugefügt"
+
+msgid "A sign-in method was removed: %(name)s."
+msgstr "Eine Anmeldemethode wurde entfernt: %(name)s."
+
+msgid "Chepri: sign-in method removed"
+msgstr "Chepri: Anmeldemethode entfernt"
+
+msgid "Chepri: a recovery code was used"
+msgstr "Chepri: Ein Wiederherstellungscode wurde verwendet"
+
+msgid "A recovery code was used to sign in to your account."
+msgstr "Ein Wiederherstellungscode wurde zur Anmeldung an deinem Konto verwendet."
+
+msgid "Time"
+msgstr "Zeit"
+
+msgid "If this was not you, change your password immediately and review your security settings. Do not reply to this message."
+msgstr "Wenn du das nicht warst, ändere sofort dein Passwort und prüfe deine Sicherheitseinstellungen. Bitte antworte nicht auf diese Nachricht."
+
+msgid "Identify you with your Chepri account"
+msgstr "Dich mit deinem Chepri-Konto identifizieren"
+
+msgid "Your name, display name, profile picture and language"
+msgstr "Dein Name, Anzeigename, Profilbild und deine Sprache"
+
+msgid "Your email address"
+msgstr "Deine E-Mail-Adresse"
+
+msgid "The groups you belong to"
+msgstr "Die Gruppen, in denen du Mitglied bist"
+
+msgid "Your roles in this app"
+msgstr "Deine Rollen in dieser App"
+
+msgid "Keep you signed in without asking again"
+msgstr "Dich angemeldet halten, ohne erneut zu fragen"
+
+msgid "required"
+msgstr "erforderlich"
+
+msgid "Select at least one permission."
+msgstr "Wähle mindestens eine Berechtigung aus."

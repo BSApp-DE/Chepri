@@ -1,0 +1,6 @@
+{% if app %}
+<div class="app">
+	{% if app.logo_url %}<img class="app-logo" src="{{ app.logo_url }}" alt="">{% else %}<span class="app-initial" aria-hidden="true">{{ app.initial }}</span>{% endif %}
+	<p class="app-name">{{ app.name }}</p>
+</div>
+{% endif %}
