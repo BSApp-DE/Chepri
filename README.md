@@ -45,7 +45,7 @@ Chepri/
 │   ├── backend/        # settings.py, urls.py, middleware.py (Permissions-Policy), tests.py
 │   ├── accounts/       # Profil-API, allauth-Adapter, Session-Auth
 │   ├── sessions_mgmt/  # App-Zugriffe (Grants) und Admin-Sitzungsverwaltung, Endpoints
-│   ├── mailing/        # Mail-Fundament: Versand-Helper, Registry, preview_mails, Logo; Templates in templates/mail/
+│   ├── mailing/        # Mail-Fundament: Versand-Helper, asynchrone Outbox, Registry, preview_mails, Logo; Templates in templates/mail/
 │   ├── audit/          # Audit-Log (AuditEvent, Signale, Hooks), Sicherheits-Mails, prune_audit, Endpoints
 │   ├── portal/         # App-Portal: GET /api/portal/apps (nur erlaubte, startbare Apps)
 │   ├── backchannel/    # OIDC Back-Channel Logout: sid-Zuordnung, Outbox, Logout-Token, SSRF-sichere Zustellung, Worker-Command
@@ -102,6 +102,7 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 | `python manage.py end_all_sessions` | Alle Sitzungen beenden (einmalig beim Deployment des 2FA-Session-Nachweises, Issue #29; Nutzer müssen sich neu anmelden) |
 | `python manage.py prune_rotated_tokens` | Rotierte Refresh-Token-Records (Grace/Reuse-Erkennung) aufräumen |
 | `python manage.py process_backchannel_logouts [--loop]` | Back-Channel-Logout-Zustellungen inkl. Retries abarbeiten (in Docker per `entrypoint.sh` als `--loop` gestartet) |
+| `python manage.py process_outbound_mails [--loop]` | Mail-Outbox abarbeiten (Retries, Aufräumen nach 7 Tagen; in Docker per `entrypoint.sh` als `--loop` gestartet). Ohne laufenden Worker gibt es keine Retries – außerhalb von Docker per Cron/systemd starten |
 | `python manage.py check --deploy` | Härtungs-Checks (mit `DEBUG=False` + Prod-Env) |
 | `npm run check` / `lint` / `format` / `build` / `test` | Frontend (`test` = Vitest, z.B. `safeNext()`) |
 
@@ -128,6 +129,9 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 | `CHEPRI_ISSUER` | leer (DEV) | **Pflicht** bei `DEBUG=False`: öffentliche `https://`-URL des OIDC-Issuers |
 | `BACKCHANNEL_ALLOW_PRIVATE_HOSTS` | leer | Kommagetrennte Hostnamen, deren Back-Channel-Logout-URI auf private/Loopback-Adressen auflösen darf (nur interne Deployments; sonst blockiert der SSRF-Schutz) |
 | `BACKCHANNEL_INLINE_WORKER` | `True` | Erster Zustellversuch in einem Hintergrund-Thread direkt nach dem Request; Retries übernimmt `process_backchannel_logouts --loop` |
+| `MAIL_ASYNC` | `True` | Mails asynchron über die DB-Outbox versenden; `False` = synchron im Request (Tests nutzen das automatisch) |
+| `MAIL_INLINE_WORKER` | `True` | Erster Versandversuch in einem Hintergrund-Thread direkt nach dem Request; Retries übernimmt `process_outbound_mails --loop` |
+| `MAIL_MAX_AGE_SECONDS` | `3600` | Ältere Mails werden nicht mehr zugestellt (Codes/Links sind dann abgelaufen) |
 | `OIDC_PRIVATE_KEYS_FILE` / `OIDC_PRIVATE_KEY` | – | **Pflicht** bei `DEBUG=False`: Signing-Key(s) (RSA, RS256) als JSON-Datei bzw. einzelnes PEM; nie committen |
 | `WEBAUTHN_RP_ID` | `localhost` | WebAuthn Relying-Party-ID (Domain, unter der Passkeys gelten) |
 

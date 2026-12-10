@@ -86,7 +86,8 @@ export const EVENT_TYPES = [
 	'app_owners_changed',
 	'app_groups_changed',
 	'backchannel_logout_sent',
-	'backchannel_logout_failed'
+	'backchannel_logout_failed',
+	'mail_delivery_failed'
 ] as const;
 
 function qs(params: Record<string, string | number | undefined>): string {

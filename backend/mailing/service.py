@@ -104,10 +104,21 @@ def build_message(to, content: dict, *, lang: str, request=None) -> ChepriMail:
 
 
 def send(to, content_fn, *, user=None, request=None, fail_silently=False) -> ChepriMail:
-    """Render ``content_fn()`` in the recipient's language and send it."""
+    """Render ``content_fn()`` in the recipient's language and hand it to the outbox (Issue #38).
+
+    With ``MAIL_ASYNC=False`` (tests) the mail is sent synchronously instead."""
     primary = to if isinstance(to, str) else to[0]
     lang = resolve_locale(user=user, email=primary, request=request)
     with translation.override(lang):
         msg = build_message(to, content_fn(), lang=translation.get_language() or lang, request=request)
-    msg.send(fail_silently=fail_silently)
+    if not getattr(settings, 'MAIL_ASYNC', True):
+        msg.send(fail_silently=fail_silently)
+        return msg
+    from . import outbox
+
+    try:
+        outbox.enqueue(msg)
+    except Exception:
+        if not fail_silently:
+            raise
     return msg

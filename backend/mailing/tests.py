@@ -1,14 +1,20 @@
 import re
+import smtplib
 import tempfile
+from datetime import timedelta
 from io import StringIO
 from pathlib import Path
+from unittest import mock
 
 from allauth.account.models import EmailAddress
 from django.core import mail
 from django.core.management import call_command
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
-from mailing import registry, service
+from audit.models import AuditEvent
+from mailing import outbox, registry, service
+from mailing.models import OutboundMail
 from users.models import User
 
 
@@ -237,3 +243,100 @@ class AccountMailVariantTests(TestCase):
                 HTTP_ACCEPT_LANGUAGE=lang,
             )
             self.assertEqual(User.objects.get(email=email).locale, expected)
+
+
+@override_settings(MAIL_ASYNC=True, MAIL_INLINE_WORKER=False, MAIL_MAX_AGE_SECONDS=3600)
+class AsyncOutboxTests(TestCase):
+    """Issue #38: mails go to an encrypted outbox and are delivered by the worker."""
+
+    def _send(self, to='anna@example.com'):
+        return service.send(
+            to, lambda: {'subject': 'Hi', 'heading': 'H', 'paragraphs': ['p'], 'code': 'ABCD-EFGH'}
+        )
+
+    def test_send_does_not_deliver_inline(self):
+        self._send()
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(OutboundMail.objects.filter(status='pending').count(), 1)
+
+    def test_payload_encrypted_and_cleared_after_delivery(self):
+        self._send()
+        row = OutboundMail.objects.get()
+        self.assertNotIn('ABCD-EFGH', row.payload)
+        self.assertNotIn('anna', row.payload)
+        self.assertEqual(row.recipient_domain, 'example.com')
+        self.assertEqual(outbox.process_due(), 1)
+        row.refresh_from_db()
+        self.assertEqual((row.status, row.payload, row.attempts), ('sent', '', 1))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('ABCD-EFGH', mail.outbox[0].body)
+        self.assertEqual(mail.outbox[0].to, ['anna@example.com'])
+        self.assertEqual(outbox.process_due(), 0)  # nothing sent twice
+
+    def test_retry_with_backoff_then_success(self):
+        self._send()
+        with mock.patch.object(service.ChepriMail, 'send', side_effect=OSError('down')):
+            outbox.process_due()
+        row = OutboundMail.objects.get()
+        self.assertEqual((row.status, row.attempts, row.last_error), ('pending', 1, 'OSError'))
+        self.assertTrue(row.payload)
+        self.assertEqual(outbox.process_due(), 0)  # backoff not over yet
+        OutboundMail.objects.update(next_attempt_at=timezone.now())
+        outbox.process_due()
+        row.refresh_from_db()
+        self.assertEqual((row.status, row.payload), ('sent', ''))
+
+    def test_final_failure_audits_without_secrets(self):
+        self._send()
+        with mock.patch.object(service.ChepriMail, 'send', side_effect=OSError('down')):
+            for _ in range(outbox.MAX_ATTEMPTS):
+                OutboundMail.objects.update(next_attempt_at=timezone.now())
+                outbox.process_due()
+        row = OutboundMail.objects.get()
+        self.assertEqual((row.status, row.payload), ('failed', ''))
+        event = AuditEvent.objects.get(event_type='mail_delivery_failed')
+        self.assertEqual(event.data['recipient_domain'], 'example.com')
+        self.assertEqual(event.data['reason'], 'OSError')
+        self.assertNotIn('anna', str(event.data))
+        self.assertNotIn('ABCD', str(event.data))
+
+    def test_permanent_error_fails_immediately(self):
+        self._send()
+        err = smtplib.SMTPRecipientsRefused({'anna@example.com': (550, b'no')})
+        with mock.patch.object(service.ChepriMail, 'send', side_effect=err):
+            outbox.process_due()
+        self.assertEqual(OutboundMail.objects.get().status, 'failed')
+
+    def test_expired_mail_is_dropped(self):
+        self._send()
+        OutboundMail.objects.update(created_at=timezone.now() - timedelta(hours=2))
+        outbox.process_due()
+        row = OutboundMail.objects.get()
+        self.assertEqual((row.status, row.last_error, row.payload), ('failed', 'expired', ''))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_claimed_mail_is_not_taken_by_second_worker(self):
+        self._send()
+        OutboundMail.objects.update(next_attempt_at=timezone.now() + timedelta(seconds=60))
+        self.assertEqual(outbox.process_due(), 0)
+
+    def test_enqueue_failure_respects_fail_silently(self):
+        with mock.patch.object(outbox, 'enqueue', side_effect=RuntimeError('db')):
+            with self.assertRaises(RuntimeError):
+                self._send()
+            service.send('a@b.de', lambda: {'subject': 's', 'heading': 'h'}, fail_silently=True)
+
+    def test_inline_thread_is_scheduled_after_commit(self):
+        with override_settings(MAIL_INLINE_WORKER=True), mock.patch.object(outbox.threading, 'Thread') as thread:
+            with self.captureOnCommitCallbacks(execute=True):
+                self._send()
+        thread.assert_called_once()
+        thread.return_value.start.assert_called_once()
+
+    def test_command_runs_and_prunes(self):
+        self._send()
+        call_command('process_outbound_mails', stdout=StringIO())
+        self.assertEqual(len(mail.outbox), 1)
+        OutboundMail.objects.update(created_at=timezone.now() - timedelta(days=8))
+        call_command('process_outbound_mails', stdout=StringIO())
+        self.assertEqual(OutboundMail.objects.count(), 0)
