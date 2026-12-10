@@ -134,3 +134,225 @@ msgstr "erforderlich"
 
 msgid "Select at least one permission."
 msgstr "Wähle mindestens eine Berechtigung aus."
+
+msgid "Browser"
+msgstr "Browser"
+
+msgid "You are receiving this e-mail because of an action on your Chepri account."
+msgstr "Du erhältst diese E-Mail aufgrund einer Aktion in deinem Chepri-Konto."
+
+msgid "You are receiving this security notice because of an event on your Chepri account."
+msgstr "Du erhältst diese Sicherheitsmitteilung wegen eines Ereignisses in deinem Chepri-Konto."
+
+msgid "Your Chepri sign-in code"
+msgstr "Dein Chepri-Anmeldecode"
+
+msgid "Your sign-in code"
+msgstr "Dein Anmeldecode"
+
+msgid "Enter this code in your open browser window to finish signing in."
+msgstr "Gib diesen Code im geöffneten Browserfenster ein, um die Anmeldung abzuschließen."
+
+msgid "The code is valid for 3 minutes. Never share it with anyone."
+msgstr "Der Code ist 3 Minuten gültig. Gib ihn niemals an andere weiter."
+
+msgid "You are receiving this e-mail because someone is signing in to your Chepri account. If this was not you, you can ignore this message."
+msgstr "Du erhältst diese E-Mail, weil sich jemand bei deinem Chepri-Konto anmeldet. Wenn du das nicht warst, kannst du diese Nachricht ignorieren."
+
+msgid "Your Chepri password reset code"
+msgstr "Dein Chepri-Code zum Zurücksetzen des Passworts"
+
+msgid "Reset your password"
+msgstr "Passwort zurücksetzen"
+
+msgid "Enter this code in your open browser window to choose a new password."
+msgstr "Gib diesen Code im geöffneten Browserfenster ein, um ein neues Passwort zu wählen."
+
+msgid "Never share this code with anyone."
+msgstr "Gib diesen Code niemals an andere weiter."
+
+msgid "You are receiving this e-mail because a password reset was requested for your Chepri account. If this was not you, you can ignore this message."
+msgstr "Du erhältst diese E-Mail, weil für dein Chepri-Konto ein neues Passwort angefordert wurde. Wenn du das nicht warst, kannst du diese Nachricht ignorieren."
+
+msgid "Confirm your e-mail address"
+msgstr "E-Mail-Adresse bestätigen"
+
+msgid "You are receiving this e-mail because this address was used for a Chepri account. If this was not you, you can ignore this message."
+msgstr "Du erhältst diese E-Mail, weil diese Adresse für ein Chepri-Konto verwendet wurde. Wenn du das nicht warst, kannst du diese Nachricht ignorieren."
+
+msgid "Enter this code in your open browser window to confirm your e-mail address."
+msgstr "Gib diesen Code im geöffneten Browserfenster ein, um deine E-Mail-Adresse zu bestätigen."
+
+msgid "Confirm that this address belongs to you."
+msgstr "Bestätige, dass diese Adresse dir gehört."
+
+msgid "Confirm e-mail address"
+msgstr "E-Mail-Adresse bestätigen"
+
+msgid "Reset your Chepri password"
+msgstr "Chepri-Passwort zurücksetzen"
+
+msgid "Someone requested a password reset for your account. Use the button to choose a new password."
+msgstr "Für dein Konto wurde ein neues Passwort angefordert. Wähle es über die Schaltfläche."
+
+msgid "Choose a new password"
+msgstr "Neues Passwort wählen"
+
+msgid "If you did not request this, you can ignore this message; your password stays unchanged."
+msgstr "Wenn du das nicht angefordert hast, ignoriere diese Nachricht; dein Passwort bleibt unverändert."
+
+msgid "You are receiving this e-mail because a password reset was requested for your Chepri account."
+msgstr "Du erhältst diese E-Mail, weil für dein Chepri-Konto ein neues Passwort angefordert wurde."
+
+msgid "%(n)d day"
+msgstr "%(n)d Tag"
+
+msgid "%(n)d days"
+msgstr "%(n)d Tage"
+
+msgid "%(n)d hour"
+msgstr "%(n)d Stunde"
+
+msgid "%(n)d hours"
+msgstr "%(n)d Stunden"
+
+msgid "%(n)d minute"
+msgstr "%(n)d Minute"
+
+msgid "%(n)d minutes"
+msgstr "%(n)d Minuten"
+
+msgid "The code is valid for %(duration)s. Never share it with anyone."
+msgstr "Der Code ist %(duration)s gültig. Gib ihn niemals an andere weiter."
+
+msgid "You are receiving this e-mail because someone entered the correct password of your Chepri account. If this was not you, ignore this message and change your password."
+msgstr "Du erhältst diese E-Mail, weil jemand das richtige Passwort deines Chepri-Kontos eingegeben hat. Warst du das nicht, ignoriere diese Nachricht und ändere dein Passwort."
+
+msgid "The link is valid for %(duration)s. If you did not request this, you can ignore this message; your password stays unchanged."
+msgstr "Der Link ist %(duration)s gültig. Hast du das nicht angefordert, kannst du diese Nachricht ignorieren; dein Passwort bleibt unverändert."
+
+msgid "You have been invited to Chepri"
+msgstr "Einladung zu Chepri"
+
+msgid "Welcome to Chepri"
+msgstr "Willkommen bei Chepri"
+
+msgid "An administrator created a Chepri account for you. Chepri is the central sign-in for your organisation's apps."
+msgstr "Ein Administrator hat ein Chepri-Konto für dich angelegt. Chepri ist die zentrale Anmeldung für die Apps deiner Organisation."
+
+msgid "Use the button to set your password. Afterwards you can sign in and set up a passkey or an authenticator app."
+msgstr "Lege über die Schaltfläche dein Passwort fest. Danach kannst du dich anmelden und einen Passkey oder eine Authenticator-App einrichten."
+
+msgid "Set password"
+msgstr "Passwort festlegen"
+
+msgid "The link is valid for %(duration)s. After that, ask an administrator to send you a new invitation."
+msgstr "Der Link ist %(duration)s gültig. Danach kannst du bei einem Administrator eine neue Einladung anfordern."
+
+msgid "You are receiving this e-mail because an administrator invited you to Chepri. If you do not expect this, you can ignore it."
+msgstr "Du erhältst diese E-Mail, weil ein Administrator dich zu Chepri eingeladen hat. Erwartest du das nicht, kannst du sie ignorieren."
+
+msgid "Your Chepri password was reset by an administrator"
+msgstr "Dein Chepri-Passwort wurde von einem Administrator zurückgesetzt"
+
+msgid "Your password was reset"
+msgstr "Dein Passwort wurde zurückgesetzt"
+
+msgid "An administrator reset your password. Your old password no longer works and you were signed out of all devices."
+msgstr "Ein Administrator hat dein Passwort zurückgesetzt. Das alte Passwort funktioniert nicht mehr, und du wurdest auf allen Geräten abgemeldet."
+
+msgid "Use the button to choose a new password."
+msgstr "Wähle über die Schaltfläche ein neues Passwort."
+
+msgid "The link is valid for %(duration)s. After that, ask an administrator to send you a new link."
+msgstr "Der Link ist %(duration)s gültig. Danach kannst du bei einem Administrator einen neuen Link anfordern."
+
+msgid "You are receiving this e-mail because an administrator reset the password of your Chepri account."
+msgstr "Du erhältst diese E-Mail, weil ein Administrator das Passwort deines Chepri-Kontos zurückgesetzt hat."
+
+msgid "Password reset requested"
+msgstr "Passwort-Reset angefordert"
+
+msgid "No account found"
+msgstr "Kein Konto gefunden"
+
+msgid "A password reset was requested for this e-mail address, but there is no Chepri account for it."
+msgstr "Für diese E-Mail-Adresse wurde ein Passwort-Reset angefordert, es gibt dazu aber kein Chepri-Konto."
+
+msgid "If you want to create an account, you can sign up."
+msgstr "Wenn du ein Konto erstellen möchtest, kannst du dich registrieren."
+
+msgid "Sign up"
+msgstr "Registrieren"
+
+msgid "You are receiving this e-mail because this address was entered in a password reset form. If this was not you, you can ignore this message."
+msgstr "Du erhältst diese E-Mail, weil diese Adresse in ein Passwort-Reset-Formular eingegeben wurde. Warst du das nicht, kannst du diese Nachricht ignorieren."
+
+msgid "Chepri account already exists"
+msgstr "Chepri-Konto existiert bereits"
+
+msgid "You already have an account"
+msgstr "Du hast bereits ein Konto"
+
+msgid "Someone tried to sign up with this e-mail address, but a Chepri account already exists for it. If it was you, you can reset your password."
+msgstr "Jemand hat versucht, sich mit dieser E-Mail-Adresse zu registrieren, es existiert aber bereits ein Chepri-Konto. Warst du das, kannst du dein Passwort zurücksetzen."
+
+msgid "Reset password"
+msgstr "Passwort zurücksetzen"
+
+msgid "You are receiving this e-mail because this address was used to sign up. If this was not you, you can ignore this message."
+msgstr "Du erhältst diese E-Mail, weil diese Adresse für eine Registrierung verwendet wurde. Warst du das nicht, kannst du diese Nachricht ignorieren."
+
+msgid "Was this not you?"
+msgstr "Warst du das nicht?"
+
+msgid "Change your password immediately."
+msgstr "Ändere sofort dein Passwort."
+
+msgid "Review your passkeys, authenticator apps and active sessions in your security settings and remove anything you do not recognise."
+msgstr "Prüfe in deinen Sicherheitseinstellungen Passkeys, Authenticator-Apps und aktive Sitzungen und entferne alles, was du nicht kennst."
+
+msgid "Contact your administrator if you cannot sign in any more."
+msgstr "Wende dich an deine Administration, falls du dich nicht mehr anmelden kannst."
+
+msgid "Affected account"
+msgstr "Betroffenes Konto"
+
+msgid "Performed by"
+msgstr "Durchgeführt von"
+
+msgid "Was this change not expected?"
+msgstr "Kam diese Änderung unerwartet?"
+
+msgid "Check with the administrator named above whether the change was intended."
+msgstr "Kläre mit der oben genannten Administration, ob die Änderung beabsichtigt war."
+
+msgid "If not, review the account and the audit log and secure the account."
+msgstr "Falls nicht, prüfe das Konto und das Audit-Log und sichere das Konto."
+
+msgid "You are receiving this security notice because you are a Chepri administrator."
+msgstr "Du erhältst diese Sicherheitsmitteilung, weil du Chepri-Administrator bist."
+
+msgid "Chepri: your password was reset"
+msgstr "Chepri: Dein Passwort wurde zurückgesetzt"
+
+msgid "The password of your account was reset."
+msgstr "Das Passwort deines Kontos wurde zurückgesetzt."
+
+msgid "Chepri: a password was set"
+msgstr "Chepri: Ein Passwort wurde festgelegt"
+
+msgid "A password was set for your account."
+msgstr "Für dein Konto wurde ein Passwort festgelegt."
+
+msgid "Chepri: administrator account changed"
+msgstr "Chepri: Administrator-Konto geändert"
+
+msgid "An administrator account was reactivated."
+msgstr "Ein Administrator-Konto wurde reaktiviert."
+
+msgid "The second factors of an administrator account were reset."
+msgstr "Die zweiten Faktoren eines Administrator-Kontos wurden zurückgesetzt."
+
+msgid "The primary e-mail address of an administrator account was changed."
+msgstr "Die primäre E-Mail-Adresse eines Administrator-Kontos wurde geändert."

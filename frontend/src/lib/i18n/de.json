@@ -650,6 +650,7 @@
 		"app_owners_changed": "App-Verantwortliche geändert",
 		"app_groups_changed": "App-Zugriffsgruppen geändert",
 		"backchannel_logout_sent": "Back-Channel-Logout an App gesendet",
-		"backchannel_logout_failed": "Back-Channel-Logout an App fehlgeschlagen"
+		"backchannel_logout_failed": "Back-Channel-Logout an App fehlgeschlagen",
+		"mail_delivery_failed": "E-Mail-Zustellung endgültig fehlgeschlagen"
 	}
 }

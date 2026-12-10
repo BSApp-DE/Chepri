@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import sys
 
 from dotenv import load_dotenv
 
@@ -64,6 +65,7 @@ INSTALLED_APPS = [
     'oidc',
     'accounts',
     'audit',
+    'mailing',
     'backchannel',
 ]
 
@@ -201,6 +203,7 @@ MFA_ADAPTER = 'accounts.adapters.MFAAdapter'
 ACCOUNT_LOGIN_METHODS = {'email'}
 ACCOUNT_SIGNUP_FIELDS = ['email*', 'password1*']
 ACCOUNT_EMAIL_VERIFICATION = 'mandatory'
+ACCOUNT_EMAIL_SUBJECT_PREFIX = ''  # no "[domain] " prefix (Issue #34)
 ACCOUNT_EMAIL_VERIFICATION_BY_CODE_ENABLED = True
 ACCOUNT_PREVENT_ENUMERATION = True
 ACCOUNT_REAUTHENTICATION_REQUIRED = True
@@ -329,6 +332,14 @@ BACKCHANNEL_ALLOW_PRIVATE_HOSTS = [
 # First delivery attempt in a background thread right after the request; retries need the
 # ``process_backchannel_logouts --loop`` worker (started by entrypoint.sh).
 BACKCHANNEL_INLINE_WORKER = os.getenv('BACKCHANNEL_INLINE_WORKER', 'True').lower() == 'true'
+
+# ── Asynchronous mail delivery (Issue #38) ──────────────────────────────────────
+# Mails go to a DB outbox; the first attempt runs in a background thread after the request,
+# retries need ``process_outbound_mails --loop`` (entrypoint.sh). ``MAIL_ASYNC=False`` sends
+# synchronously (always in ``manage.py test``). Mails older than ``MAIL_MAX_AGE_SECONDS`` are dropped.
+MAIL_ASYNC = os.getenv('MAIL_ASYNC', 'True').lower() == 'true' and sys.argv[1:2] != ['test']
+MAIL_INLINE_WORKER = os.getenv('MAIL_INLINE_WORKER', 'True').lower() == 'true'
+MAIL_MAX_AGE_SECONDS = int(os.getenv('MAIL_MAX_AGE_SECONDS', '3600'))
 IDP_OIDC_DCR_ENABLED = False
 IDP_OIDC_CIMD_ENABLED = False
 

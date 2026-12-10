@@ -19,7 +19,8 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 | 🧩 | App-Verwaltungs-API (Clients, Gruppenbeschränkung, App-Rollen, App-Verantwortliche, Logo) |
 | 🛠️ | App-Verwaltungs-Oberfläche `/apps/manage` (Tabs Allgemein · OIDC · Zugriff · Rollen · Verantwortliche; Owner sehen nur ihre Apps ohne Admin-Controls) |
 | 🛠️ | App-Portal auf `/`: Kachel-Übersicht der erlaubten Apps (Gruppenbeschränkung, Suche ab > 8 Apps), `GET /api/portal/apps` |
-| 📜 | Unveränderliches Audit-Log aller sicherheitsrelevanten Ereignisse (append-only, `prune_audit`) und Sicherheits-Mails (neues Gerät, Passwort/E-Mail/Passkey/TOTP/Recovery-Codes), `GET /api/me/audit`, `GET /api/audit` (Admins) |
+| ✉️ | Mail-Fundament (Issue #34): alle Mails (allauth + Sicherheits-Mails) als HTML + Klartext im Chepri-Design, Inline-Logo, Absender `Chepri <adresse>`, Sprache nach Nutzerprofil, Vorschau per `preview_mails`; Konto-Mails (Issue #35): eigene DE/EN-Texte inkl. Einladung und Admin-Passwort-Reset, Sprache nach Profil, keine Nutzernamen an unverifizierte Adressen |
+| 📜 | Unveränderliches Audit-Log aller sicherheitsrelevanten Ereignisse (append-only, `prune_audit`) und Sicherheits-Mails im gemeinsamen Layout ohne Links (Issue #36: neues Gerät, Passwort geändert/gesetzt/zurückgesetzt, E-Mail, Passkey/TOTP/Recovery-Codes, Admin-Hinweise; Detailtabelle + „Warst du das nicht?“-Box), `GET /api/me/audit`, `GET /api/audit` (Admins) |
 | 💻 | Sitzungen & App-Zugriffe: `/account/sessions` (Geräte, einzeln/alle anderen abmelden), `/account/apps` (Zugriff je App widerrufen), `/account/activity` (eigene Ereignisse); Admin: `/admin/audit` und Tabs „Sitzungen“/„App-Zugriffe“ im Nutzer-Dialog; `GET/DELETE /api/me/grants`, `/api/users/{sub}/sessions|grants` |
 | 👥 | Admin-Verwaltung (`/admin/users`, `/admin/groups`): Nutzer anlegen/einladen, bearbeiten, deaktivieren (beendet Sitzungen, widerruft Tokens), MFA zurücksetzen (Reauth), Gruppen & Mitglieder, Schutz des letzten Chepri-Admins; Vollverwaltung (Issue #25): Username ändern, E-Mail-Adressen verwalten (hinzufügen/verifizieren/primär/löschen), einzelne Passkeys/TOTP entfernen, Passwort-Reset erzwingen, Avatar entfernen, Nutzer-Aktivität; Chepri-Admin-Konten (auch deaktivierte) nur durch Chepri-Admins änderbar, Benachrichtigung bei Reaktivierung/E-Mail-Wechsel/MFA-Reset (Issue #28); `is_staff`/`is_superuser` nur lesbar; Warnung beim Vergeben der Admin-Gruppe; keine Rechteausweitung über Gruppen: privilegierte Gruppen/Rechte (`users.*`, `auth.*`, `manage_all_clients`) nur durch Chepri-Admins, sonst nur Rechte, die man selbst hat, keine Selbstzuweisung (Issue #30) |
 | 🧑‍💻 | Drei Rollen: **Chepri-Admins** (alles), **Chepri-Entwickler** (Permission `apps_registry.create_clients`: Apps registrieren, eigene Apps verwalten und löschen; Ersteller wird Owner) und normale Nutzer |
@@ -44,6 +45,7 @@ Chepri/
 │   ├── backend/        # settings.py, urls.py, middleware.py (Permissions-Policy), tests.py
 │   ├── accounts/       # Profil-API, allauth-Adapter, Session-Auth
 │   ├── sessions_mgmt/  # App-Zugriffe (Grants) und Admin-Sitzungsverwaltung, Endpoints
+│   ├── mailing/        # Mail-Fundament: Versand-Helper, asynchrone Outbox, Registry, preview_mails, Logo; Templates in templates/mail/
 │   ├── audit/          # Audit-Log (AuditEvent, Signale, Hooks), Sicherheits-Mails, prune_audit, Endpoints
 │   ├── portal/         # App-Portal: GET /api/portal/apps (nur erlaubte, startbare Apps)
 │   ├── backchannel/    # OIDC Back-Channel Logout: sid-Zuordnung, Outbox, Logout-Token, SSRF-sichere Zustellung, Worker-Command
@@ -95,10 +97,12 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 | Befehl | Zweck |
 |---|---|
 | `DEBUG=True python manage.py test backend` | Backend-Tests |
+| `python manage.py preview_mails --output <dir> [--locale de\|en]` | Alle Mail-Typen mit Dummy-Daten als `.html`/`.txt` rendern (ohne Versand; Logo `cid:` wird im Browser nicht angezeigt) |
 | `python manage.py prune_audit --days 365` | Audit-Ereignisse älter als N Tage löschen (einziger Löschpfad) |
 | `python manage.py end_all_sessions` | Alle Sitzungen beenden (einmalig beim Deployment des 2FA-Session-Nachweises, Issue #29; Nutzer müssen sich neu anmelden) |
 | `python manage.py prune_rotated_tokens` | Rotierte Refresh-Token-Records (Grace/Reuse-Erkennung) aufräumen |
 | `python manage.py process_backchannel_logouts [--loop]` | Back-Channel-Logout-Zustellungen inkl. Retries abarbeiten (in Docker per `entrypoint.sh` als `--loop` gestartet) |
+| `python manage.py process_outbound_mails [--loop]` | Mail-Outbox abarbeiten (Retries, Aufräumen nach 7 Tagen; in Docker per `entrypoint.sh` als `--loop` gestartet). Ohne laufenden Worker gibt es keine Retries – außerhalb von Docker per Cron/systemd starten |
 | `python manage.py check --deploy` | Härtungs-Checks (mit `DEBUG=False` + Prod-Env) |
 | `npm run check` / `lint` / `format` / `build` / `test` | Frontend (`test` = Vitest, z.B. `safeNext()`) |
 
@@ -125,6 +129,9 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 | `CHEPRI_ISSUER` | leer (DEV) | **Pflicht** bei `DEBUG=False`: öffentliche `https://`-URL des OIDC-Issuers |
 | `BACKCHANNEL_ALLOW_PRIVATE_HOSTS` | leer | Kommagetrennte Hostnamen, deren Back-Channel-Logout-URI auf private/Loopback-Adressen auflösen darf (nur interne Deployments; sonst blockiert der SSRF-Schutz) |
 | `BACKCHANNEL_INLINE_WORKER` | `True` | Erster Zustellversuch in einem Hintergrund-Thread direkt nach dem Request; Retries übernimmt `process_backchannel_logouts --loop` |
+| `MAIL_ASYNC` | `True` | Mails asynchron über die DB-Outbox versenden; `False` = synchron im Request (Tests nutzen das automatisch) |
+| `MAIL_INLINE_WORKER` | `True` | Erster Versandversuch in einem Hintergrund-Thread direkt nach dem Request; Retries übernimmt `process_outbound_mails --loop` |
+| `MAIL_MAX_AGE_SECONDS` | `3600` | Ältere Mails werden nicht mehr zugestellt (Codes/Links sind dann abgelaufen) |
 | `OIDC_PRIVATE_KEYS_FILE` / `OIDC_PRIVATE_KEY` | – | **Pflicht** bei `DEBUG=False`: Signing-Key(s) (RSA, RS256) als JSON-Datei bzw. einzelnes PEM; nie committen |
 | `WEBAUTHN_RP_ID` | `localhost` | WebAuthn Relying-Party-ID (Domain, unter der Passkeys gelten) |
 

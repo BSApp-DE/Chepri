@@ -1,0 +1,23 @@
+{% autoescape off %}{% block heading %}{{ heading }}{% endblock %}
+
+{% block text %}{% for p in paragraphs %}{{ p }}
+
+{% endfor %}{% endblock %}{% block code %}{% if code %}{{ code }}
+
+{% endif %}{% endblock %}{% block button %}{% if button %}{{ button.label }}:
+{{ button.url }}
+
+{% endif %}{% endblock %}{% block validity %}{% if validity %}{{ validity }}
+
+{% endif %}{% endblock %}{% block notice %}{% if notice %}{{ notice.title }}
+{% for step in notice.steps %}{{ forloop.counter }}. {{ step }}
+{% endfor %}{% if host %}{{ host }}
+{% endif %}
+{% endif %}{% endblock %}{% block details %}{% if details %}--
+{% for label, value in details %}{{ label }}: {{ value }}
+{% endfor %}{% endif %}{% endblock %}
+--
+Chepri
+{% block footer %}{{ reason }}{% if host %}
+{{ host }}{% endif %}{% endblock %}
+{% endautoescape %}

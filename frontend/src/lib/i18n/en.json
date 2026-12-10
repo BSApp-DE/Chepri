@@ -650,6 +650,7 @@
 		"app_owners_changed": "App owners changed",
 		"app_groups_changed": "App access groups changed",
 		"backchannel_logout_sent": "Back-channel logout sent to app",
-		"backchannel_logout_failed": "Back-channel logout to app failed"
+		"backchannel_logout_failed": "Back-channel logout to app failed",
+		"mail_delivery_failed": "E-mail delivery finally failed"
 	}
 }

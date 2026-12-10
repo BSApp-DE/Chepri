@@ -12,7 +12,7 @@ from django.contrib.auth.models import Group
 from django.core import mail
 from django.core.management import call_command
 from django.test import RequestFactory, TestCase, override_settings
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from .models import AppendOnlyError, AuditEvent
 from .service import record, sanitize
@@ -363,3 +363,84 @@ class ApiTests(Base):
         nomfa = get_user_model().objects.create_user('n', 'n@x.de', 'pw-for-tests-123456')
         self.client.force_login(nomfa)
         self.assertIn(self.client.get('/api/me/audit').status_code, (401, 403))
+
+
+class SecurityMailLayoutTests(Base):
+    """Issue #36: all security/admin mails in the shared layout, without links."""
+
+    def setUp(self):
+        super().setUp()
+        self.r = req(user=self.user)
+
+    def _all_mails(self):
+        from mailing import registry, service
+
+        out = []
+        for name, build in registry.load_all().items():
+            if not name.startswith('security_'):
+                continue
+            for lang in ('de', 'en'):
+                with translation.override(lang):
+                    out.append((name, lang, service.render_parts(build(), lang=lang, host='id.example.com')))
+        return out
+
+    def test_registry_covers_all_types(self):
+        names = {n for n, _l, _p in self._all_mails()}
+        self.assertEqual(len(names), 12)
+
+    def test_no_links_in_any_mail(self):
+        for name, lang, (_s, text, html) in self._all_mails():
+            self.assertNotIn('<a ', html, name)
+            self.assertNotIn('href', html, name)
+            self.assertNotRegex(text, r'https?://', name)
+            self.assertNotRegex(html, r'https?://', name)
+            self.assertIn('id.example.com', text, name)
+            self.assertIn('id.example.com', html, name)
+
+    def test_user_agent_escaped_and_clipped(self):
+        from audit.notifications import notify_new_device
+
+        AuditEvent.objects.create(event_type=T.LOGIN_SUCCESS, subject_user=self.user, subject_sub=self.user.sub)
+        event = AuditEvent.objects.create(
+            event_type=T.LOGIN_SUCCESS, subject_user=self.user, subject_sub=self.user.sub, ip='198.51.100.1',
+            user_agent='<script>alert(1)</script>' + 'A' * 225, data={'fp': 'new'},
+        )
+        notify_new_device(self.user, event)
+        m = mail.outbox[-1]
+        self.assertNotIn('<script>', m.html)
+        self.assertIn('&lt;script&gt;', m.html)
+        self.assertNotIn('A' * 200, m.html)  # clipped to 200 chars
+        self.assertIn('198.51.100.1', m.html)
+
+    def test_empty_rows_omitted(self):
+        from audit.notifications import security_content
+
+        labels = [label for label, _v in security_content('Chepri: x', ['y'], timezone.now())['details']]
+        self.assertEqual(len(labels), 1)
+
+    def test_password_kinds(self):
+        self.user.locale = 'de'
+        self.user.save()
+        account_signals.password_set.send(sender=None, request=self.r, user=self.user)
+        account_signals.password_reset.send(sender=None, request=self.r, user=self.user)
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertNotEqual(mail.outbox[0].subject, mail.outbox[1].subject)
+        self.assertIn('festgelegt', mail.outbox[0].subject)
+        self.assertIn('zurückgesetzt', mail.outbox[1].subject)
+
+    def test_admin_mail_table_and_no_secrets(self):
+        from django.contrib.auth.models import Group
+
+        from audit.notifications import notify_admins_account_change
+
+        from users.models import User
+
+        admin = User.objects.create_user(username='adm', email='adm@x.de', password='x' * 14, locale='de')
+        admin.groups.add(Group.objects.get(name='Chepri-Admins'))
+        mail.outbox.clear()
+        notify_admins_account_change(self.user, 'mfa_reset', admin)
+        m = next(m for m in mail.outbox if m.to == ['adm@x.de'])
+        self.assertIn(str(self.user.sub), m.body)
+        self.assertIn('u@x.de', m.body)
+        self.assertIn('Durchgeführt von: adm@x.de', m.body)
+        self.assertNotIn('href', m.html)

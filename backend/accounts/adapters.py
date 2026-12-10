@@ -3,8 +3,13 @@ from allauth.account.models import EmailAddress
 from allauth.mfa.adapter import DefaultMFAAdapter
 from allauth.mfa.models import Authenticator
 from allauth.mfa.utils import is_mfa_enabled
+from allauth.core import context as allauth_context
 from django.conf import settings
+from django.utils import translation
 
+from mailing import service as mail_service
+
+from . import mails
 from .auth import (
     EMAIL_CODE_SESSION_KEY,
     SECOND_FACTOR_SESSION_KEY,
@@ -15,6 +20,37 @@ from .auth import (
 
 
 class AccountAdapter(DefaultAccountAdapter):
+    def get_from_email(self):
+        return mail_service.sender()
+
+    def render_mail(self, template_prefix, email, context, headers=None):
+        """All allauth mails go through the shared layout (Issue #34): HTML + text, inline logo,
+        recipient language (profile locale, never the request's Accept-Language)."""
+        request = allauth_context.request
+        to = [email] if isinstance(email, str) else list(email)
+        lang = mail_service.resolve_locale(email=to[0], request=request)
+        with translation.override(lang):
+            from django.template.loader import render_to_string
+
+            subject = ' '.join(render_to_string(f'{template_prefix}_subject.txt', context).split())
+            subject = self.format_email_subject(subject)
+            content = mails.content_for(template_prefix, context, request, subject)
+            msg = mail_service.build_message(to, content, lang=lang, request=request)
+        if headers:
+            msg.extra_headers.update(headers)
+        return msg
+
+    def send_password_reset_mail(self, user, email, context):
+        # Variant (reset / invitation / admin reset) is set server-side via mails.mail_kind().
+        context['chepri_kind'] = mails.current_kind()
+        return super().send_password_reset_mail(user, email, context)
+
+    def save_user(self, request, user, form, commit=True):
+        # The model default would send German mails to English-speaking self-registrants.
+        lang = translation.get_language_from_request(request)[:2] if request is not None else ''
+        user.locale = lang if lang in ('de', 'en') else user.locale
+        return super().save_user(request, user, form, commit)
+
     def is_open_for_signup(self, request):
         return bool(settings.ALLOW_REGISTRATION)
 
