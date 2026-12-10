@@ -5,7 +5,7 @@ Layout, logo, sender, subject and language are applied here, so allauth mails
 
 A mail is described by a *content* dict (already translated, see ``resolve_locale``):
 ``subject``, ``heading``, ``paragraphs``, optional ``preheader``, ``code``, ``button``
-(``{'label', 'url'}``), ``validity``, ``details`` (list of ``(label, value)``) and ``reason``.
+(``{'label', 'url'}``), ``validity``, ``notice`` (``{'title', 'steps'}``, a "was this not you?" box), ``details`` (list of ``(label, value)``) and ``reason``.
 """
 
 from email.utils import formataddr, parseaddr

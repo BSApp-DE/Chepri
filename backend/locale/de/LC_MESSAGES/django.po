@@ -302,3 +302,57 @@ msgstr "Passwort zurücksetzen"
 
 msgid "You are receiving this e-mail because this address was used to sign up. If this was not you, you can ignore this message."
 msgstr "Du erhältst diese E-Mail, weil diese Adresse für eine Registrierung verwendet wurde. Warst du das nicht, kannst du diese Nachricht ignorieren."
+
+msgid "Was this not you?"
+msgstr "Warst du das nicht?"
+
+msgid "Change your password immediately."
+msgstr "Ändere sofort dein Passwort."
+
+msgid "Review your passkeys, authenticator apps and active sessions in your security settings and remove anything you do not recognise."
+msgstr "Prüfe in deinen Sicherheitseinstellungen Passkeys, Authenticator-Apps und aktive Sitzungen und entferne alles, was du nicht kennst."
+
+msgid "Contact your administrator if you cannot sign in any more."
+msgstr "Wende dich an deine Administration, falls du dich nicht mehr anmelden kannst."
+
+msgid "Affected account"
+msgstr "Betroffenes Konto"
+
+msgid "Performed by"
+msgstr "Durchgeführt von"
+
+msgid "Was this change not expected?"
+msgstr "Kam diese Änderung unerwartet?"
+
+msgid "Check with the administrator named above whether the change was intended."
+msgstr "Kläre mit der oben genannten Administration, ob die Änderung beabsichtigt war."
+
+msgid "If not, review the account and the audit log and secure the account."
+msgstr "Falls nicht, prüfe das Konto und das Audit-Log und sichere das Konto."
+
+msgid "You are receiving this security notice because you are a Chepri administrator."
+msgstr "Du erhältst diese Sicherheitsmitteilung, weil du Chepri-Administrator bist."
+
+msgid "Chepri: your password was reset"
+msgstr "Chepri: Dein Passwort wurde zurückgesetzt"
+
+msgid "The password of your account was reset."
+msgstr "Das Passwort deines Kontos wurde zurückgesetzt."
+
+msgid "Chepri: a password was set"
+msgstr "Chepri: Ein Passwort wurde festgelegt"
+
+msgid "A password was set for your account."
+msgstr "Für dein Konto wurde ein Passwort festgelegt."
+
+msgid "Chepri: administrator account changed"
+msgstr "Chepri: Administrator-Konto geändert"
+
+msgid "An administrator account was reactivated."
+msgstr "Ein Administrator-Konto wurde reaktiviert."
+
+msgid "The second factors of an administrator account were reset."
+msgstr "Die zweiten Faktoren eines Administrator-Kontos wurden zurückgesetzt."
+
+msgid "The primary e-mail address of an administrator account was changed."
+msgstr "Die primäre E-Mail-Adresse eines Administrator-Kontos wurde geändert."

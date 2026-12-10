@@ -9,6 +9,10 @@
 
 {% endif %}{% endblock %}{% block validity %}{% if validity %}{{ validity }}
 
+{% endif %}{% endblock %}{% block notice %}{% if notice %}{{ notice.title }}
+{% for step in notice.steps %}{{ forloop.counter }}. {{ step }}
+{% endfor %}{% if host %}{{ host }}
+{% endif %}
 {% endif %}{% endblock %}{% block details %}{% if details %}--
 {% for label, value in details %}{{ label }}: {{ value }}
 {% endfor %}{% endif %}{% endblock %}

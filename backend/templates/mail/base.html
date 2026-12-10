@@ -39,6 +39,7 @@
       {% block button %}{% if button %}{% include "mail/_button.html" %}{% endif %}{% endblock %}
       {% block validity %}{% if validity %}<p class="muted" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#6b6f76;">{{ validity }}</p>{% endif %}{% endblock %}
       {% block details %}{% if details %}{% include "mail/_details.html" %}{% endif %}{% endblock %}
+      {% block notice %}{% if notice %}{% include "mail/_notice.html" %}{% endif %}{% endblock %}
     </td></tr>
     <tr><td align="center" class="muted" style="padding:20px 12px 0 12px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#6b6f76;">
       {% block footer %}{{ reason }}{% if host %}<br>{{ host }}{% endif %}{% endblock %}
