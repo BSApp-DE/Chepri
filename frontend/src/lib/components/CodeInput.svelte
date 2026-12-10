@@ -117,8 +117,7 @@
 				autocapitalize="characters"
 				spellcheck="false"
 				required
-				class="form-control text-center px-0 fw-semibold"
-				style="width: 2.4rem; max-width: 12%"
+				class="form-control text-center px-0 fw-semibold code-box"
 				aria-label={$_('code.box_label', { values: { index: i + 1, total: length } })}
 				value={chars[i] ?? ''}
 				oninput={(e) => oninput(e, i)}
@@ -129,3 +128,11 @@
 		{/each}
 	</div>
 </FormGroup>
+
+<style>
+	/* Class instead of a style attribute: the production CSP blocks inline styles. */
+	.code-box {
+		width: 2.4rem;
+		max-width: 12%;
+	}
+</style>

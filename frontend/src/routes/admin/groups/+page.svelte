@@ -258,7 +258,7 @@
 
 		<FormGroup class="mb-4">
 			<Label>{$_('admin.permissions')}</Label>
-			<div class="border rounded p-3 overflow-auto" style="max-height: 240px">
+			<div class="border rounded p-3 overflow-auto permission-list">
 				{#each Object.entries(permsByApp) as [appLabel, perms] (appLabel)}
 					<p class="text-muted text-uppercase small fw-semibold mb-1">{appLabel}</p>
 					{#each perms as perm (perm.id)}
@@ -288,8 +288,7 @@
 							{memberInfo.get(sub)?.display_name || memberInfo.get(sub)?.email || sub}
 							<button
 								type="button"
-								class="btn-close btn-close-white ms-1"
-								style="font-size: 0.55rem"
+								class="btn-close btn-close-white ms-1 remove-member"
 								aria-label={$_('admin.remove_member')}
 								onclick={() => (memberSubs = memberSubs.filter((s) => s !== sub))}
 							></button>
@@ -345,3 +344,13 @@
 		<Button color="secondary" onclick={() => (deleteTarget = null)}>{$_('admin.cancel')}</Button>
 	</ModalFooter>
 </Modal>
+
+<style>
+	/* Class instead of a style attribute: the production CSP blocks inline styles. */
+	.permission-list {
+		max-height: 240px;
+	}
+	.remove-member {
+		font-size: 0.55rem;
+	}
+</style>

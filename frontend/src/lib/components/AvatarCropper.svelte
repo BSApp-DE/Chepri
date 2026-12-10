@@ -18,20 +18,20 @@
 	const MAX_ZOOM = 4;
 
 	let canvas: HTMLCanvasElement | undefined = $state();
-	let img = $state<HTMLImageElement | null>(null);
+	let img = $state.raw<ImageBitmap | null>(null);
 	let loadError = $state(false);
 	let zoom = $state(1);
 	let ox = $state(0);
 	let oy = $state(0);
 	let drag: { x: number; y: number; ox: number; oy: number } | null = null;
 
-	const cover = $derived(img ? Math.max(VIEW / img.naturalWidth, VIEW / img.naturalHeight) : 1);
+	const cover = $derived(img ? Math.max(VIEW / img.width, VIEW / img.height) : 1);
 	const scale = $derived(cover * zoom);
 
 	function clamp() {
 		if (!img) return;
-		ox = Math.min(0, Math.max(VIEW - img.naturalWidth * scale, ox));
-		oy = Math.min(0, Math.max(VIEW - img.naturalHeight * scale, oy));
+		ox = Math.min(0, Math.max(VIEW - img.width * scale, ox));
+		oy = Math.min(0, Math.max(VIEW - img.height * scale, oy));
 	}
 
 	function setZoom(next: number) {
@@ -48,18 +48,23 @@
 	}
 
 	onMount(() => {
-		const url = URL.createObjectURL(file);
-		const el = new Image();
-		el.onload = () => {
-			img = el;
-			// centre the image, covering the whole viewport (no empty border)
-			const s = Math.max(VIEW / el.naturalWidth, VIEW / el.naturalHeight);
-			ox = (VIEW - el.naturalWidth * s) / 2;
-			oy = (VIEW - el.naturalHeight * s) / 2;
+		let disposed = false;
+		// No blob: URL: the production CSP (img-src 'self' data:) would block it.
+		createImageBitmap(file).then(
+			(bitmap) => {
+				if (disposed) return bitmap.close();
+				// centre the image, covering the whole viewport (no empty border)
+				const s = Math.max(VIEW / bitmap.width, VIEW / bitmap.height);
+				ox = (VIEW - bitmap.width * s) / 2;
+				oy = (VIEW - bitmap.height * s) / 2;
+				img = bitmap;
+			},
+			() => (loadError = true)
+		);
+		return () => {
+			disposed = true;
+			img?.close();
 		};
-		el.onerror = () => (loadError = true);
-		el.src = url;
-		return () => URL.revokeObjectURL(url);
 	});
 
 	function draw(target: HTMLCanvasElement, factor: number) {
@@ -71,8 +76,8 @@
 			img,
 			ox * factor,
 			oy * factor,
-			img.naturalWidth * scale * factor,
-			img.naturalHeight * scale * factor
+			img.width * scale * factor,
+			img.height * scale * factor
 		);
 	}
 
