@@ -134,3 +134,72 @@ msgstr "erforderlich"
 
 msgid "Select at least one permission."
 msgstr "Wähle mindestens eine Berechtigung aus."
+
+msgid "Browser"
+msgstr "Browser"
+
+msgid "You are receiving this e-mail because of an action on your Chepri account."
+msgstr "Du erhältst diese E-Mail aufgrund einer Aktion in deinem Chepri-Konto."
+
+msgid "You are receiving this security notice because of an event on your Chepri account."
+msgstr "Du erhältst diese Sicherheitsmitteilung wegen eines Ereignisses in deinem Chepri-Konto."
+
+msgid "Your Chepri sign-in code"
+msgstr "Dein Chepri-Anmeldecode"
+
+msgid "Your sign-in code"
+msgstr "Dein Anmeldecode"
+
+msgid "Enter this code in your open browser window to finish signing in."
+msgstr "Gib diesen Code im geöffneten Browserfenster ein, um die Anmeldung abzuschließen."
+
+msgid "The code is valid for 3 minutes. Never share it with anyone."
+msgstr "Der Code ist 3 Minuten gültig. Gib ihn niemals an andere weiter."
+
+msgid "You are receiving this e-mail because someone is signing in to your Chepri account. If this was not you, you can ignore this message."
+msgstr "Du erhältst diese E-Mail, weil sich jemand bei deinem Chepri-Konto anmeldet. Wenn du das nicht warst, kannst du diese Nachricht ignorieren."
+
+msgid "Your Chepri password reset code"
+msgstr "Dein Chepri-Code zum Zurücksetzen des Passworts"
+
+msgid "Reset your password"
+msgstr "Passwort zurücksetzen"
+
+msgid "Enter this code in your open browser window to choose a new password."
+msgstr "Gib diesen Code im geöffneten Browserfenster ein, um ein neues Passwort zu wählen."
+
+msgid "Never share this code with anyone."
+msgstr "Gib diesen Code niemals an andere weiter."
+
+msgid "You are receiving this e-mail because a password reset was requested for your Chepri account. If this was not you, you can ignore this message."
+msgstr "Du erhältst diese E-Mail, weil für dein Chepri-Konto ein neues Passwort angefordert wurde. Wenn du das nicht warst, kannst du diese Nachricht ignorieren."
+
+msgid "Confirm your e-mail address"
+msgstr "E-Mail-Adresse bestätigen"
+
+msgid "You are receiving this e-mail because this address was used for a Chepri account. If this was not you, you can ignore this message."
+msgstr "Du erhältst diese E-Mail, weil diese Adresse für ein Chepri-Konto verwendet wurde. Wenn du das nicht warst, kannst du diese Nachricht ignorieren."
+
+msgid "Enter this code in your open browser window to confirm your e-mail address."
+msgstr "Gib diesen Code im geöffneten Browserfenster ein, um deine E-Mail-Adresse zu bestätigen."
+
+msgid "Confirm that this address belongs to you."
+msgstr "Bestätige, dass diese Adresse dir gehört."
+
+msgid "Confirm e-mail address"
+msgstr "E-Mail-Adresse bestätigen"
+
+msgid "Reset your Chepri password"
+msgstr "Chepri-Passwort zurücksetzen"
+
+msgid "Someone requested a password reset for your account. Use the button to choose a new password."
+msgstr "Für dein Konto wurde ein neues Passwort angefordert. Wähle es über die Schaltfläche."
+
+msgid "Choose a new password"
+msgstr "Neues Passwort wählen"
+
+msgid "If you did not request this, you can ignore this message; your password stays unchanged."
+msgstr "Wenn du das nicht angefordert hast, ignoriere diese Nachricht; dein Passwort bleibt unverändert."
+
+msgid "You are receiving this e-mail because a password reset was requested for your Chepri account."
+msgstr "Du erhältst diese E-Mail, weil für dein Chepri-Konto ein neues Passwort angefordert wurde."

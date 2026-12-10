@@ -1,6 +1,1 @@
-{% autoescape off %}Chepri
-
-{% block content %}{% endblock content %}
-
-— Chepri
-{% endautoescape %}
+{% autoescape off %}{% block content %}{% endblock content %}{% endautoescape %}

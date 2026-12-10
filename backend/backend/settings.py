@@ -64,6 +64,7 @@ INSTALLED_APPS = [
     'oidc',
     'accounts',
     'audit',
+    'mailing',
     'backchannel',
 ]
 
@@ -201,6 +202,7 @@ MFA_ADAPTER = 'accounts.adapters.MFAAdapter'
 ACCOUNT_LOGIN_METHODS = {'email'}
 ACCOUNT_SIGNUP_FIELDS = ['email*', 'password1*']
 ACCOUNT_EMAIL_VERIFICATION = 'mandatory'
+ACCOUNT_EMAIL_SUBJECT_PREFIX = ''  # no "[domain] " prefix (Issue #34)
 ACCOUNT_EMAIL_VERIFICATION_BY_CODE_ENABLED = True
 ACCOUNT_PREVENT_ENUMERATION = True
 ACCOUNT_REAUTHENTICATION_REQUIRED = True

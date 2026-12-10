@@ -1,13 +1,14 @@
-"""Security e-mails (DE/EN per user locale). Plain text, no links, never any secrets."""
+"""Security e-mails (DE/EN per user locale), sent through ``mailing.service``. No links, never any secrets."""
 
 import logging
 from datetime import timedelta
 
 from django.conf import settings
-from django.core.mail import send_mail
-from django.template.loader import render_to_string
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
+
+from mailing import service as mail_service
+from mailing.registry import register
 
 from .models import AuditEvent
 
@@ -22,21 +23,41 @@ def _primary_email(user) -> str:
     return addr.email if addr else user.email
 
 
-def _send(user, subject, lines, to=None, event=None):
+def security_content(subject, lines, when, ip=None, browser=None):
+    """Content dict of a security mail (shared by sending and ``preview_mails``)."""
+    subject = str(subject)
+    heading = subject.removeprefix('Chepri: ').removeprefix('Chepri:').strip()
+    details = [(_('Time'), timezone.localtime(when).strftime('%Y-%m-%d %H:%M'))]
+    if ip:
+        details.append(('IP', ip))
+    if browser:
+        details.append((_('Browser'), browser))
+    return {
+        'subject': subject,
+        'heading': heading[:1].upper() + heading[1:],
+        'paragraphs': [str(line) for line in lines]
+        + [_('If this was not you, change your password immediately and review your security settings. Do not reply to this message.')],
+        'details': details,
+        'reason': _('You are receiving this security notice because of an event on your Chepri account.'),
+    }
+
+
+def _send(user, subject, lines, to=None, event=None, browser=None):
     to = to or _primary_email(user)
     if not to:
         return
     try:
-        with translation.override(user.locale or settings.LANGUAGE_CODE):
-            body = render_to_string(
-                'audit/mail/security.txt',
-                {
-                    'lines': [str(line) for line in lines],
-                    'when': timezone.localtime(event.timestamp if event else timezone.now()),
-                    'ip': event.ip if event else None,
-                },
-            )
-        send_mail(str(subject), body, settings.DEFAULT_FROM_EMAIL, [to], fail_silently=False)
+        mail_service.send(
+            to,
+            lambda: security_content(
+                subject,
+                lines,
+                event.timestamp if event else timezone.now(),
+                event.ip if event else None,
+                browser,
+            ),
+            user=user,
+        )
     except Exception:
         log.exception('could not send security e-mail')
 
@@ -62,9 +83,9 @@ def notify_new_device(user, event):
     _send(
         user,
         _t(user, lambda: _('Chepri: new sign-in from an unknown device')),
-        [_t(user, lambda: _('Your account was signed in to from a device or browser we have not seen in the last 90 days.')),
-         _t(user, lambda: _('Browser: %(ua)s') % {'ua': event.user_agent or '-'})],
+        [_t(user, lambda: _('Your account was signed in to from a device or browser we have not seen in the last 90 days.'))],
         event=event,
+        browser=event.user_agent or '-',
     )
 
 
@@ -119,3 +140,18 @@ def notify_recovery_code_used(user, event):
           [_t(user, lambda: _('A recovery code was used to sign in to your account.'))], event=event)
 
 
+
+
+def _preview(subject, line, browser=None):
+    """Registry builder; texts are passed as callables so they are translated at render time."""
+    return lambda: security_content(subject(), [line()], timezone.now(), '203.0.113.7', browser)
+
+
+register('security_new_device')(_preview(
+    lambda: _('Chepri: new sign-in from an unknown device'),
+    lambda: _('Your account was signed in to from a device or browser we have not seen in the last 90 days.'),
+    'Mozilla/5.0 (X11; Linux x86_64) <b>Preview</b>'))
+register('security_password_changed')(_preview(
+    lambda: _('Chepri: your password was changed'), lambda: _('The password of your account was changed.')))
+register('security_recovery_code_used')(_preview(
+    lambda: _('Chepri: a recovery code was used'), lambda: _('A recovery code was used to sign in to your account.')))

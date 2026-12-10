@@ -1,0 +1,50 @@
+{% load i18n %}<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{% block title %}{{ subject }}{% endblock %}</title>
+<style>
+  :root { color-scheme: light dark; supported-color-schemes: light dark; }
+  @media only screen and (max-width: 600px) { .card-pad { padding: 24px 18px !important; } .code { font-size: 24px !important; letter-spacing: 3px !important; } }
+  @media (prefers-color-scheme: dark) {
+    .bg { background-color: #1b1b1e !important; }
+    .card { background-color: #26262a !important; border-color: #3a3a40 !important; }
+    .text { color: #ececf0 !important; }
+    .muted { color: #a3a7ae !important; }
+    .codebox { background-color: #1b1b1e !important; border-color: #4a4a52 !important; }
+    .rule { border-color: #3a3a40 !important; }
+    .link { color: #7ea3f7 !important; }
+  }
+</style>
+</head>
+<body class="bg" style="margin:0;padding:0;background-color:#f1f3f6;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#f1f3f6;">{% block preheader %}{{ preheader }}{% endblock %}&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background-color:#f1f3f6;">
+<tr><td align="center" style="padding:24px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td align="center" style="padding:8px 0 20px 0;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td style="padding-right:10px;"><img src="cid:chepri-logo" width="40" height="40" alt="Chepri" style="display:block;border:0;width:40px;height:40px;"></td>
+        <td class="text" style="font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;font-weight:700;color:#2b2b2e;">Chepri</td>
+      </tr></table>
+    </td></tr>
+    <tr><td class="card card-pad" style="background-color:#ffffff;border:1px solid #e2e5ea;border-top:4px solid #f2bb3a;border-radius:12px;padding:32px 32px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+      {% block heading %}<h1 class="text" style="margin:0 0 16px 0;font-size:20px;line-height:1.3;font-weight:700;color:#2b2b2e;">{{ heading }}</h1>{% endblock %}
+      {% block text %}{% for p in paragraphs %}<p class="text" style="margin:0 0 16px 0;white-space:pre-line;font-size:15px;line-height:1.55;color:#2b2b2e;">{{ p }}</p>
+      {% endfor %}{% endblock %}
+      {% block code %}{% if code %}{% include "mail/_code.html" %}{% endif %}{% endblock %}
+      {% block button %}{% if button %}{% include "mail/_button.html" %}{% endif %}{% endblock %}
+      {% block validity %}{% if validity %}<p class="muted" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#6b6f76;">{{ validity }}</p>{% endif %}{% endblock %}
+      {% block details %}{% if details %}{% include "mail/_details.html" %}{% endif %}{% endblock %}
+    </td></tr>
+    <tr><td align="center" class="muted" style="padding:20px 12px 0 12px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#6b6f76;">
+      {% block footer %}{{ reason }}{% if host %}<br>{{ host }}{% endif %}{% endblock %}
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>

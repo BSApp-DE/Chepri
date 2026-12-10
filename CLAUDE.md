@@ -44,6 +44,7 @@ API docs (Swagger UI): `http://localhost:8000/api/docs`
 - `backend/accounts/` — auth module: `api.py` (AuthController with `/auth/me`, `/auth/profile`), `adapters.py` (AccountAdapter/MFAAdapter), `auth.py` (`session_auth`), `schemas.py` (Pydantic: RegisterSchema, UserSchema)
 - `backend/users/` — custom `User` model (UUID `sub`, profile fields), avatar upload/serving
 - `backend/apps_registry/` — App-Verwaltung (Clients, Gruppenbeschränkung, App-Rollen, Owner, Logo), siehe Abschnitt App-Verwaltung
+- `backend/mailing/` — Mail-Fundament, siehe Abschnitt Mail-Fundament
 - `backend/audit/` — Audit-Log (append-only) + Sicherheits-Mails, siehe Abschnitt Audit-Log
 - `backend/oidc/` — OIDC-Provider-Adapter (`adapter.py`: Claims, Zugriffs-Hook) + Tests; Policy-Middleware in `backend/middleware.py`
 - `backend/user_management/` — user/group management: `api.py` (UserController `/users`, GroupController `/groups`, PermissionController), `perms.py`, `schemas.py`
@@ -401,9 +402,18 @@ Muster für Interpolation (Zahlen, Namen):
 - Schreiben ausschließlich über `audit.service.record(event_type, request, actor=, subject=, client=, **data)`; wirft nie in den Request-Flow. `sanitize()` verwirft Schlüssel mit `password|code|secret|token|otp|credential|pem` und kürzt Werte (200 Zeichen). Keine Secrets/Codes/Passwörter/Tokens in `data` (Tests).
 - **IP:** nur über allauth `get_client_ip`; `X-Forwarded-For` wird nur mit `TRUSTED_PROXY_COUNT` > 0 (→ `ALLAUTH_TRUSTED_PROXY_COUNT`, Default 0) ausgewertet.
 - **Erfassung:** allauth-Signale in `audit/signals.py` (login/logout/signup, E-Mail verifiziert/geändert, Passwort geändert/gesetzt/reset, Authenticator hinzugefügt/entfernt, Recovery-Codes neu erzeugt/benutzt, MFA Erfolg/Fehler inkl. E-Mail-Code); Login-Fehlschlag über `AccountAdapter.authentication_failed` (Zugangsdaten werden nie gespeichert, Konto nur verknüpft wenn vorhanden); OIDC-Autorisierung, Refresh verweigert, Token-Widerruf und Session-Widerruf (`DELETE …/auth/sessions`) über `audit/hooks.py`, aufgerufen in `OIDCAuthorizeHardeningMiddleware`; Admin-Aktionen (Nutzer, Gruppen, Apps, Secret-Rotation, Owner/Gruppen/Rollen) direkt in `user_management/api.py` und `apps_registry/api.py`.
-- **Sicherheits-Mails** (`audit/notifications.py`, Template `templates/audit/mail/security.txt`, DE/EN je `user.locale`, Kataloge in `locale/de`, ohne Links): neues Gerät (Fingerprint IP+UA-Hash `data.fp`, nicht in den letzten 90 Tagen unter `login_success` gesehen; erster Login überhaupt löst keine Mail aus), Passwort geändert/gesetzt/reset, E-Mail geändert (an die **alte** Adresse), Authenticator hinzugefügt/entfernt, Recovery-Codes neu erzeugt/benutzt.
+- **Sicherheits-Mails** (`audit/notifications.py`, Versand über `mailing.service` mit HTML-/Klartext-Layout `templates/mail/`, DE/EN je `user.locale`, Kataloge in `locale/de`, ohne Links): neues Gerät (Fingerprint IP+UA-Hash `data.fp`, nicht in den letzten 90 Tagen unter `login_success` gesehen; erster Login überhaupt löst keine Mail aus), Passwort geändert/gesetzt/reset, E-Mail geändert (an die **alte** Adresse), Authenticator hinzugefügt/entfernt, Recovery-Codes neu erzeugt/benutzt.
 - Endpoints: `GET /api/me/audit` (nur eigene Ereignisse als `subject`, paginiert, Filter `event_type`), `GET /api/audit` (nur Chepri-Admins, sonst 403; Filter `user` (sub), `event_type`, `client`, `date_from`, `date_to`; `page_size` ≤ 100).
 - Tests: `DEBUG=True python manage.py test audit` (+ `oidc.tests.AuditTests`).
+
+## Mail-Fundament (Issue #34)
+
+- `backend/mailing/service.py` ist der **einzige Versandweg**: `send(to, content_fn, user=…, request=…)` (Inhalt wird in der Empfängersprache gerendert) bzw. `build_message`. Ein Mail-Inhalt ist ein Dict (`subject`, `heading`, `paragraphs`, optional `code`, `button{label,url}`, `validity`, `details[(label,value)]`, `reason`, `preheader`). Nie eigene `send_mail`-Aufrufe.
+- Templates `templates/mail/base.html|base.txt` (Blöcke preheader/title/heading/text/code/button/validity/details/footer; Includes `_code`, `_button` (mit Klartext-URL), `_details`): Tabellenlayout, Inline-Styles, 560 px, `color-scheme` + `prefers-color-scheme: dark`, Autoescape (nie `|safe`). Keine externen Ressourcen; Logo `mailing/assets/logo.png` (96 px aus `frontend/static/icon-192.png`) als Inline-Anhang `cid:chepri-logo` – MIME: `multipart/alternative[text/plain, multipart/related[text/html, image/png]]` (`ChepriMail._add_bodies`, `MIMEPart`).
+- Absender `Chepri <adresse>` bei nackter `DEFAULT_FROM_EMAIL`; `ACCOUNT_EMAIL_SUBJECT_PREFIX=''`; Footer-Host aus `CHEPRI_ISSUER` (DEV: Request-Host).
+- **Sprache:** `resolve_locale` – `User.locale` (Nutzer oder Lookup über jede E-Mail-Adresse, case-insensitiv), sonst Request-Sprache, sonst `LANGUAGE_CODE`; nie abhängig von `Accept-Language` bei bekanntem Konto.
+- allauth: `AccountAdapter.render_mail` → `accounts/mails.py: content_for` (strukturiert für Login-/Reset-Code, E-Mail-Bestätigung, Reset-Link; alle anderen allauth-Mails: Klartext-Template in Absätze zerlegt). Sicherheits-Mails: `audit/notifications.py: security_content`.
+- **Neue Mail-Typen** in `mailing.registry` per `@register('name')` eintragen (Builder ohne Argumente, Dummy-Daten, Texte erst beim Aufruf übersetzen) und Modul in `registry.load_all()` importieren; `python manage.py preview_mails --output <dir> [--locale de|en]` rendert alle ohne Versand. Tests: `DEBUG=True python manage.py test mailing`.
 
 ## Sitzungen & App-Zugriffe (Issue #17)
 
