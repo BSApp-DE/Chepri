@@ -368,7 +368,13 @@ SECURE_CSP = {
     'default-src': [CSP.SELF],
     'img-src': [CSP.SELF, 'data:'],
     'script-src': [CSP.SELF],
-    'style-src': [CSP.SELF],
+    # The hash allows exactly one style attribute: SvelteKit's screen-reader route announcer.
+    # It changes if SvelteKit changes that markup (the browser console then reports the new hash).
+    'style-src': [
+        CSP.SELF,
+        CSP.UNSAFE_HASHES,
+        'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo=',
+    ],
     'object-src': [CSP.NONE],
     'base-uri': [CSP.NONE],
     'frame-ancestors': [CSP.NONE],

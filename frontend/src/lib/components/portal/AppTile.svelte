@@ -17,7 +17,6 @@
 			{:else}
 				<span
 					class="logo-fallback d-inline-flex align-items-center justify-content-center rounded bg-body-secondary flex-shrink-0 text-body-secondary"
-					style="width: 48px; height: 48px"
 				>
 					<Icon name="app-indicator" />
 				</span>
