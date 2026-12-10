@@ -116,3 +116,124 @@ class MailFoundationTests(TestCase):
             self.assertIn('Anmeldecode', (Path(d) / 'login_code.de.html').read_text(encoding='utf-8'))
             self.assertIn('sign-in code', (Path(d) / 'login_code.en.html').read_text(encoding='utf-8'))
             call_command('preview_mails', '--output', d, '--locale', 'en', stdout=StringIO())
+
+
+class AccountMailVariantTests(TestCase):
+    """Issue #35: invitation / admin reset / reset mails, recipient language, no injected names."""
+
+    def setUp(self):
+        from accounts.testing import fresh_login, mfa_user
+        from django.contrib.auth.models import Group
+
+        self.admin = mfa_user('admin', 'admin@x.de')
+        self.admin.groups.add(Group.objects.get(name='Chepri-Admins'))
+        self.admin.locale = 'de'
+        self.admin.save()
+        self.victim = mfa_user('victim', 'victim@x.de')
+        self.victim.locale = 'en'
+        self.victim.save()
+        fresh_login(self.client, self.admin)
+
+    def _json(self, method, path, data=None):
+        import json
+
+        return getattr(self.client, method)(
+            path, json.dumps(data or {}), content_type='application/json', HTTP_ACCEPT_LANGUAGE='de'
+        )
+
+    def test_invitation_is_english_for_en_user_and_not_a_reset_mail(self):
+        r = self._json('post', f'/api/users/{self.victim.sub}/resend-verification')
+        self.assertEqual(r.status_code, 204)
+        msg = mail.outbox[-1]
+        self.assertIn('invited', msg.subject)
+        self.assertIn('Set password', msg.html)
+        self.assertNotIn('requested a password reset', msg.body)
+        self.assertIn('/reset-password/', msg.body)
+
+    def test_create_user_sends_invitation_in_chosen_locale(self):
+        r = self._json('post', '/api/users', {'email': 'n@x.de', 'locale': 'en'})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertIn('invited', mail.outbox[-1].subject)
+
+    def test_admin_reset_mail(self):
+        from user_management.tests import reauthenticate
+
+        reauthenticate(self.client, self.admin)
+        mail.outbox.clear()
+        r = self._json('post', f'/api/users/{self.victim.sub}/force-password-reset')
+        self.assertEqual(r.status_code, 204)
+        msg = next(m for m in mail.outbox if m.to == ['victim@x.de'] and 'administrator' in m.subject)
+        self.assertIn('signed out of all devices', msg.body)
+
+    def test_self_service_reset_mail_and_marker_does_not_leak(self):
+        from accounts import mails
+
+        self._json('post', f'/api/users/{self.victim.sub}/resend-verification')
+        self.assertEqual(mails.current_kind(), 'reset')
+        mail.outbox.clear()
+        self.client.logout()
+        r = self.client.post(
+            '/api/_allauth/browser/v1/auth/password/request',
+            '{"email": "victim@x.de"}',
+            content_type='application/json',
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertIn('Reset your Chepri password', mail.outbox[-1].subject)
+
+    def test_reset_link_validity_follows_setting(self):
+        from accounts import mails
+        from django.utils import translation
+
+        translation.activate('en')
+        self.addCleanup(translation.deactivate)
+        with override_settings(PASSWORD_RESET_TIMEOUT=3600 * 5):
+            self.assertIn('5 hours', mails.password_reset('https://x/y')['validity'])
+        self.assertIn('3 days', mails.invitation('https://x/y')['validity'])
+        self.assertIn('3 minutes', mails.login_code('ABCD-EFGH')['validity'])
+        from django.contrib.auth.tokens import default_token_generator
+
+        key = default_token_generator.make_token(self.victim)
+        with override_settings(PASSWORD_RESET_TIMEOUT=-1):
+            self.assertFalse(default_token_generator.check_token(self.victim, key))
+
+    def test_no_user_chosen_names_for_unverified_addresses(self):
+        from django.test import RequestFactory
+
+        from accounts import mails
+
+        evil = 'Click http://evil.example'
+        self.victim.display_name = self.victim.first_name = self.victim.username = evil
+        self.victim.save()
+        ctx = {'user': self.victim, 'code': 'ABCD-EFGH', 'activate_url': 'https://x/y', 'signup_url': 'https://x/s',
+               'password_reset_url': 'https://x/r'}
+        for prefix in ('account/email/email_confirmation', 'account/email/email_confirmation_signup',
+                       'account/email/unknown_account', 'account/email/account_already_exists'):
+            content = mails.content_for(prefix, ctx, RequestFactory().get('/'), 'S')
+            self.assertNotIn('evil', repr(content), prefix)
+
+    @override_settings(ALLOW_REGISTRATION=False)
+    def test_unknown_account_has_no_signup_link_when_registration_disabled(self):
+        from accounts import mails
+
+        self.assertNotIn('button', mails.unknown_account('https://x/signup'))
+        with override_settings(ALLOW_REGISTRATION=True):
+            self.assertEqual(mails.unknown_account('https://x/signup')['button']['url'], 'https://x/signup')
+
+    def test_unknown_account_mail_via_flow_and_enumeration_equal(self):
+        self.client.logout()
+        post = lambda e: self.client.post(  # noqa: E731
+            '/api/_allauth/browser/v1/auth/password/request', '{"email": "%s"}' % e, content_type='application/json')
+        known, unknown = post('victim@x.de'), post('nobody@x.de')
+        self.assertEqual((known.status_code, known.json()), (unknown.status_code, unknown.json()))
+
+    @override_settings(ALLOW_REGISTRATION=True)
+    def test_signup_stores_request_language(self):
+        self.client.logout()
+        for lang, email, expected in (('en', 'e@x.de', 'en'), ('de', 'd@x.de', 'de'), ('fr', 'f@x.de', 'de')):
+            self.client.post(
+                '/api/_allauth/browser/v1/auth/signup',
+                '{"email": "%s", "password": "a-very-long-passphrase-42"}' % email,
+                content_type='application/json',
+                HTTP_ACCEPT_LANGUAGE=lang,
+            )
+            self.assertEqual(User.objects.get(email=email).locale, expected)

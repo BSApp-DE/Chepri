@@ -40,6 +40,17 @@ class AccountAdapter(DefaultAccountAdapter):
             msg.extra_headers.update(headers)
         return msg
 
+    def send_password_reset_mail(self, user, email, context):
+        # Variant (reset / invitation / admin reset) is set server-side via mails.mail_kind().
+        context['chepri_kind'] = mails.current_kind()
+        return super().send_password_reset_mail(user, email, context)
+
+    def save_user(self, request, user, form, commit=True):
+        # The model default would send German mails to English-speaking self-registrants.
+        lang = translation.get_language_from_request(request)[:2] if request is not None else ''
+        user.locale = lang if lang in ('de', 'en') else user.locale
+        return super().save_user(request, user, form, commit)
+
     def is_open_for_signup(self, request):
         return bool(settings.ALLOW_REGISTRATION)
 

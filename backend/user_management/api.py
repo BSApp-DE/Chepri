@@ -2,6 +2,7 @@ import logging
 import uuid
 
 from allauth.account.adapter import get_adapter
+from accounts.mails import mail_kind
 from allauth.account.internal.flows.password_reset import request_password_reset
 from allauth.account.internal.flows.reauthentication import (
     did_recently_reauthenticate,
@@ -216,8 +217,10 @@ def _valid_groups(ids: list[int]) -> list[Group]:
     return groups
 
 
-def _send_invite(request, user) -> None:
-    request_password_reset(request, user.email, [user], None)
+def _send_invite(request, user, kind: str = 'invitation') -> None:
+    """``kind`` ('invitation' | 'admin_reset') is chosen by the calling endpoint, never by input."""
+    with mail_kind(kind):
+        request_password_reset(request, user.email, [user], None)
 
 
 # ── users ────────────────────────────────────────────────────────────────────

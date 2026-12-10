@@ -234,7 +234,7 @@ class UserSecurityController:
             user.set_unusable_password()
             user.save(update_fields=['password'])
             _end_sessions_and_tokens(user, 'password_reset_forced')
-        _send_invite(request, user)
+        _send_invite(request, user, 'admin_reset')
         event = record(T.PASSWORD_RESET, request, actor=request.user, subject=user, via='admin')
         if event:
             notifications.notify_password_changed(user, event)
