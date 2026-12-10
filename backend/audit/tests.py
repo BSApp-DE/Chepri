@@ -403,13 +403,13 @@ class SecurityMailLayoutTests(Base):
         AuditEvent.objects.create(event_type=T.LOGIN_SUCCESS, subject_user=self.user, subject_sub=self.user.sub)
         event = AuditEvent.objects.create(
             event_type=T.LOGIN_SUCCESS, subject_user=self.user, subject_sub=self.user.sub, ip='198.51.100.1',
-            user_agent='<script>alert(1)</script>' + 'A' * 500, data={'fp': 'new'},
+            user_agent='<script>alert(1)</script>' + 'A' * 225, data={'fp': 'new'},
         )
         notify_new_device(self.user, event)
         m = mail.outbox[-1]
         self.assertNotIn('<script>', m.html)
         self.assertIn('&lt;script&gt;', m.html)
-        self.assertNotIn('A' * 250, m.html)
+        self.assertNotIn('A' * 200, m.html)  # clipped to 200 chars
         self.assertIn('198.51.100.1', m.html)
 
     def test_empty_rows_omitted(self):

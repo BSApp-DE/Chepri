@@ -335,8 +335,10 @@ class AsyncOutboxTests(TestCase):
 
     def test_command_runs_and_prunes(self):
         self._send()
-        call_command('process_outbound_mails', stdout=StringIO())
-        self.assertEqual(len(mail.outbox), 1)
-        OutboundMail.objects.update(created_at=timezone.now() - timedelta(days=8))
-        call_command('process_outbound_mails', stdout=StringIO())
+        # close_old_connections would close the test transaction's connection
+        with mock.patch('mailing.management.commands.process_outbound_mails.close_old_connections'):
+            call_command('process_outbound_mails', stdout=StringIO())
+            self.assertEqual(len(mail.outbox), 1)
+            OutboundMail.objects.update(created_at=timezone.now() - timedelta(days=8))
+            call_command('process_outbound_mails', stdout=StringIO())
         self.assertEqual(OutboundMail.objects.count(), 0)
