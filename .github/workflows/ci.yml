@@ -212,6 +212,18 @@ jobs:
           assert None not in d['parameters'].values(), d
           "
 
+          echo "Mail ohne SMTP: allauth-Mails landen in der Outbox, kein 500 (Issue #43)"
+          docker exec chepri-e2e python manage.py shell -c "
+          import json
+          from django.test import Client
+          from mailing.models import OutboundMail
+          r = Client(HTTP_HOST='localhost').post(
+              '/api/_allauth/browser/v1/auth/password/request',
+              json.dumps({'email': 'nobody@example.com'}), content_type='application/json', secure=True)
+          assert r.status_code == 200, (r.status_code, r.content[:200])
+          assert OutboundMail.objects.filter(recipient_domain='example.com').exists()
+          "
+
           echo "Geschützte Endpunkte verlangen eine Anmeldung"
           [ "$(code "$base/api/auth/me")" = "401" ]
           [ "$(code "$base/api/users")" = "401" ]

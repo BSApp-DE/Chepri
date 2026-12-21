@@ -5,6 +5,7 @@ from allauth.mfa.models import Authenticator
 from allauth.mfa.utils import is_mfa_enabled
 from allauth.core import context as allauth_context
 from django.conf import settings
+from django.contrib.sites.shortcuts import get_current_site
 from django.utils import translation
 
 from mailing import service as mail_service
@@ -39,6 +40,16 @@ class AccountAdapter(DefaultAccountAdapter):
         if headers:
             msg.extra_headers.update(headers)
         return msg
+
+    def send_mail(self, template_prefix, email, context):
+        """Like allauth's ``send_mail`` (same context), but handed to the mail outbox instead of
+        ``msg.send()`` inside the request (Issue #43): an SMTP outage must not turn signup,
+        login codes or password resets into a 500. Every allauth mail goes through here."""
+        request = allauth_context.request
+        ctx = {'request': request, 'email': email, 'current_site': get_current_site(request)}
+        ctx.update(context)
+        msg = self.render_mail(template_prefix, email, ctx)
+        mail_service.dispatch(msg)
 
     def send_password_reset_mail(self, user, email, context):
         # Variant (reset / invitation / admin reset) is set server-side via mails.mail_kind().
