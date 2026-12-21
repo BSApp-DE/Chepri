@@ -182,6 +182,26 @@ Hinweise:
 - Den Access-Token nicht an den Browser geben und nicht loggen.
 - Die Django-Session muss **serverseitig** gespeichert sein (DB/Cache, **nicht** `signed_cookies`), sonst läge das ID-Token im Browser.
 
+### 4.1 Registrierung aus der App und `login_hint`
+
+Nutzer ohne Chepri-Konto können sich **direkt aus dem Login-Flow der App** registrieren; danach geht es automatisch zurück zum Authorize-Request und die App bekommt wie gewohnt einen Code. Die App braucht dafür nichts Besonderes:
+
+1. Die App leitet wie oben zu `/identity/o/authorize` (Code + PKCE).
+2. Chepri zeigt die Login-Seite (mit App-Logo/-Name). Der Link **„Konto erstellen“** führt in den Registrierungs-Assistenten und trägt den Authorize-Request mit.
+3. Nach E-Mail-Bestätigung (Code) und Einrichtung des zweiten Faktors (Passkey bzw. TOTP; ohne TOTP ein erneuter Login mit E-Mail-Code) landet der Nutzer wieder beim Authorize-Request → Consent (falls nötig) → Redirect mit `code` an die App.
+
+Die Registrierung ist in Chepri standardmäßig offen (`ALLOW_REGISTRATION=True`) und durch Proof-of-Work, Honeypot und Limits gegen Bots geschützt; `ALLOW_REGISTRATION=False` ist der Notaus des Betreibers – dann fehlt der Link, und nur bestehende Konten können sich anmelden.
+
+**`login_hint`** (OIDC Core 3.1.2.1): Kennt die App die E-Mail-Adresse schon (z. B. Migrations-Wizard nach einem Alt-Login), kann sie sie mitgeben – Chepri **füllt** damit das E-Mail-Feld auf Login- und Registrierungsseite **vor** (änderbar, nie automatisch abgesendet, kein Server-Lookup):
+
+```python
+return oauth.chepri.authorize_redirect(request, redirect_uri, login_hint=alter_nutzer.email)
+```
+
+- Nur eine E-Mail-Adresse ist sinnvoll (sonst wird der Hinweis ignoriert).
+- Der Hinweis ist **kein** Identitätsnachweis: Die App ordnet Konten **immer** über das `sub` aus dem ID-Token zu, nie über die vorgeschlagene E-Mail (der Nutzer kann eine andere Adresse eingeben).
+- Bei `prompt=login` bleibt `login_hint` erhalten.
+
 ## 5. BFF-Muster: Session und Refresh-Token
 
 Die BSApp stellt **ihre eigene** Session aus (Django-Session-Cookie, `HttpOnly`, `Secure`, `Lax`). Das Chepri-Refresh-Token bleibt serverseitig, **verschlüsselt at rest**, und ist je Session/Chepri-`sid` verknüpft.

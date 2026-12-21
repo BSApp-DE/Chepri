@@ -9,11 +9,12 @@
 	import { Alert, Button, Form, Icon, Spinner } from '@sveltestrap/sveltestrap';
 	import AuthCard from '#lib/components/AuthCard.svelte';
 	import FormField from '#lib/components/FormField.svelte';
-	import { nextTarget, followNext, loginStep } from '#lib/utils/next';
+	import { nextTarget, followNext, loginHintFromNext, loginStep, withNext } from '#lib/utils/next';
 	import { failureKey } from '#lib/utils/authResult';
 	import { conditionalUiSupported, getAssertion, webauthnSupported } from '#lib/utils/webauthn';
 
-	let email = $state('');
+	// Prefilled from the app's OIDC `login_hint` (only an editable suggestion, Issue #40).
+	let email = $state(loginHintFromNext(nextTarget(page.url)));
 	let password = $state('');
 	let errorKey = $state<string | null>(null);
 	let passkeyBusy = $state(false);
@@ -146,7 +147,7 @@
 	{#if appConfig.allowRegistration}
 		<p class="text-center text-muted small mt-2 mb-0">
 			{$_('login.no_account')}
-			<a href="/register" class="text-decoration-none">{$_('nav.register')}</a>
+			<a href={withNext('/signup', page.url)} class="text-decoration-none">{$_('nav.register')}</a>
 		</p>
 	{/if}
 </AuthCard>

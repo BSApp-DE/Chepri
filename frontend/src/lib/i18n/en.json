@@ -303,7 +303,10 @@
 		"email_taken": "This email address is already in use.",
 		"signup_closed": "Registration is disabled.",
 		"unexpected": "An unexpected error occurred.",
-		"last_method": "The last login method cannot be removed. Add a password or another passkey first."
+		"last_method": "The last login method cannot be removed. Add a password or another passkey first.",
+		"bot_check": "The automatic browser check failed. Please try again.",
+		"bot_check_unavailable": "The browser check could not be completed. Please reload the page and try again.",
+		"signup_limited": "Too many signup attempts. Please try again later."
 	},
 	"theme": {
 		"label": "Color theme",
@@ -356,7 +359,9 @@
 		"copy": "Copy",
 		"copied": "Copied",
 		"download": "Download",
-		"recovery_confirm": "I have stored my recovery codes safely."
+		"recovery_confirm": "I have stored my recovery codes safely.",
+		"checking_browser": "Checking your browser …",
+		"honeypot_label": "Leave this field empty"
 	},
 	"verify_email": {
 		"title": "Verify email",
@@ -651,6 +656,8 @@
 		"app_groups_changed": "App access groups changed",
 		"backchannel_logout_sent": "Back-channel logout sent to app",
 		"backchannel_logout_failed": "Back-channel logout to app failed",
-		"mail_delivery_failed": "E-mail delivery finally failed"
+		"mail_delivery_failed": "E-mail delivery finally failed",
+		"signup_blocked": "Signup blocked",
+		"unverified_users_pruned": "Unverified accounts deleted"
 	}
 }

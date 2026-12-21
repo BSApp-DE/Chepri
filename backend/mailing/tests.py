@@ -1,3 +1,4 @@
+import json
 import re
 import smtplib
 import tempfile
@@ -15,6 +16,7 @@ from django.utils import timezone
 from audit.models import AuditEvent
 from mailing import outbox, registry, service
 from mailing.models import OutboundMail
+from signup_protection.testing import protection_fields
 from users.models import User
 
 
@@ -238,7 +240,7 @@ class AccountMailVariantTests(TestCase):
         for lang, email, expected in (('en', 'e@x.de', 'en'), ('de', 'd@x.de', 'de'), ('fr', 'f@x.de', 'de')):
             self.client.post(
                 '/api/_allauth/browser/v1/auth/signup',
-                '{"email": "%s", "password": "a-very-long-passphrase-42"}' % email,
+                json.dumps({'email': email, 'password': 'a-very-long-passphrase-42', **protection_fields()}),
                 content_type='application/json',
                 HTTP_ACCEPT_LANGUAGE=lang,
             )
@@ -342,3 +344,116 @@ class AsyncOutboxTests(TestCase):
             OutboundMail.objects.update(created_at=timezone.now() - timedelta(days=8))
             call_command('process_outbound_mails', stdout=StringIO())
         self.assertEqual(OutboundMail.objects.count(), 0)
+
+
+@override_settings(MAIL_ASYNC=True, MAIL_INLINE_WORKER=False, ALLOW_REGISTRATION=True)
+class AllauthMailOutboxTests(TestCase):
+    """Issue #43: every allauth mail goes to the outbox; an SMTP outage never breaks a request."""
+
+    API = '/api/_allauth/browser/v1'
+    PW = 'a-very-long-passphrase-42'
+
+    def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        # Any synchronous delivery attempt inside the request would raise.
+        self.patcher = mock.patch.object(
+            service.ChepriMail, 'send', side_effect=ConnectionRefusedError(111, 'refused')
+        )
+        self.smtp = self.patcher.start()
+        self.addCleanup(self.patcher.stop)
+
+    def post(self, path, data):
+        return self.client.post(f'{self.API}{path}', json.dumps(data), content_type='application/json')
+
+    def assert_queued(self, to, count=1):
+        self.assertEqual(OutboundMail.objects.count(), count)
+        self.assertEqual(len(mail.outbox), 0)
+        self.smtp.assert_not_called()
+        row = OutboundMail.objects.latest('created_at')
+        self.assertNotIn(to, row.payload)  # encrypted at rest
+        self.assertEqual(row.recipient_domain, to.rsplit('@', 1)[1])
+        return row
+
+    def deliver(self, row):
+        self.patcher.stop()  # SMTP back: the worker delivers (locmem backend in tests)
+        outbox.process_due()
+        row.refresh_from_db()
+        self.assertEqual(row.status, 'sent')
+        return mail.outbox[-1]
+
+    def test_password_signup_queues_verification_code(self):
+        r = self.post('/auth/signup', {'email': 'neu@example.com', 'password': self.PW, **protection_fields()})
+        self.assertEqual(r.status_code, 401, r.content)
+        row = self.assert_queued('neu@example.com')
+        msg = self.deliver(row)
+        self.assertEqual(msg.to, ['neu@example.com'])
+        self.assertRegex(msg.body, r'\b[A-Z0-9]{4}-[A-Z0-9]{4}\b')
+
+    def test_passkey_signup_start_queues_verification_code(self):
+        r = self.post('/auth/webauthn/signup', {'email': 'pk@example.com', **protection_fields()})
+        self.assertEqual(r.status_code, 401, r.content)
+        self.assert_queued('pk@example.com')
+
+    def test_signup_for_existing_address_queues_notice(self):
+        User.objects.create_user('old', 'old@example.com', self.PW)
+        r = self.post('/auth/signup', {'email': 'old@example.com', 'password': self.PW, **protection_fields()})
+        self.assertEqual(r.status_code, 401, r.content)
+        self.assert_queued('old@example.com')
+
+    def test_login_code_is_queued_in_recipient_language(self):
+        user = User.objects.create_user('codey', 'codey@example.com', self.PW, locale='en')
+        EmailAddress.objects.create(user=user, email=user.email, verified=True, primary=True)
+        r = self.post('/auth/login', {'email': 'codey@example.com', 'password': self.PW})
+        self.assertEqual(r.status_code, 401, r.content)
+        msg = self.deliver(self.assert_queued('codey@example.com'))
+        self.assertIn('code', msg.subject.lower())
+        self.assertNotIn('Code für', msg.subject)
+
+    def test_password_reset_known_and_unknown_address(self):
+        user = User.objects.create_user('resi', 'resi@example.com', self.PW)
+        EmailAddress.objects.create(user=user, email=user.email, verified=True, primary=True)
+        for i, email in enumerate(('resi@example.com', 'nobody@example.com'), start=1):
+            r = self.post('/auth/password/request', {'email': email})
+            self.assertEqual(r.status_code, 200, r.content)
+            self.assert_queued(email, count=i)
+
+    def test_invitation_by_admin_is_queued(self):
+        from accounts.testing import fresh_login, mfa_user
+        from django.contrib.auth.models import Group
+
+        admin = mfa_user('boss', 'boss@x.de')
+        admin.groups.add(Group.objects.get(name='Chepri-Admins'))
+        fresh_login(self.client, admin)
+        r = self.client.post('/api/users', json.dumps({'email': 'invite@example.com'}), content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assert_queued('invite@example.com')
+
+    def test_final_smtp_failure_is_audited(self):
+        self.post('/auth/password/request', {'email': 'nobody@example.com'})
+        for _ in range(outbox.MAX_ATTEMPTS):
+            OutboundMail.objects.update(next_attempt_at=timezone.now())
+            outbox.process_due()
+        self.assertEqual(OutboundMail.objects.get().status, 'failed')
+        self.assertTrue(AuditEvent.objects.filter(event_type='mail_delivery_failed').exists())
+
+    def test_no_direct_mail_sending_outside_mailing(self):
+        """Guard: mails leave Chepri only through ``mailing.service.dispatch``."""
+        import ast
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parent.parent
+        offenders = []
+        for path in root.rglob('*.py'):
+            rel = path.relative_to(root)
+            if rel.parts[0] in ('mailing', '.venv') or path.name.startswith('test') or 'migrations' in rel.parts:
+                continue
+            for node in ast.walk(ast.parse(path.read_text())):
+                if isinstance(node, ast.Call) and isinstance(node.func, (ast.Attribute, ast.Name)):
+                    name = node.func.attr if isinstance(node.func, ast.Attribute) else node.func.id
+                    if name in ('send_mail', 'send_mass_mail', 'send_messages'):
+                        offenders.append(f'{rel}:{node.lineno}')
+                    if isinstance(node.func, ast.Attribute) and name == 'send' and 'msg' in ast.unparse(node.func.value):
+                        offenders.append(f'{rel}:{node.lineno}')
+        self.assertEqual(offenders, [])

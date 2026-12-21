@@ -111,6 +111,13 @@ def send(to, content_fn, *, user=None, request=None, fail_silently=False) -> Che
     lang = resolve_locale(user=user, email=primary, request=request)
     with translation.override(lang):
         msg = build_message(to, content_fn(), lang=translation.get_language() or lang, request=request)
+    return dispatch(msg, fail_silently=fail_silently)
+
+
+def dispatch(msg, *, fail_silently=False):
+    """The only way a rendered mail leaves Chepri: the async outbox (Issue #38), or – with
+    ``MAIL_ASYNC=False`` (tests) – synchronously. Also used for every allauth mail
+    (``AccountAdapter.send_mail``, Issue #43), so an SMTP outage never breaks a request."""
     if not getattr(settings, 'MAIL_ASYNC', True):
         msg.send(fail_silently=fail_silently)
         return msg

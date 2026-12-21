@@ -303,7 +303,10 @@
 		"email_taken": "Diese E-Mail-Adresse wird bereits verwendet.",
 		"signup_closed": "Die Registrierung ist deaktiviert.",
 		"unexpected": "Ein unerwarteter Fehler ist aufgetreten.",
-		"last_method": "Die letzte Anmeldemethode kann nicht entfernt werden. Lege zuerst ein Passwort fest oder füge einen weiteren Passkey hinzu."
+		"last_method": "Die letzte Anmeldemethode kann nicht entfernt werden. Lege zuerst ein Passwort fest oder füge einen weiteren Passkey hinzu.",
+		"bot_check": "Die automatische Browser-Prüfung ist fehlgeschlagen. Bitte versuche es erneut.",
+		"bot_check_unavailable": "Die Browser-Prüfung konnte nicht durchgeführt werden. Bitte lade die Seite neu und versuche es erneut.",
+		"signup_limited": "Zu viele Registrierungsversuche. Bitte versuche es später erneut."
 	},
 	"theme": {
 		"label": "Farbschema",
@@ -356,7 +359,9 @@
 		"copy": "Kopieren",
 		"copied": "Kopiert",
 		"download": "Herunterladen",
-		"recovery_confirm": "Ich habe meine Recovery-Codes sicher gespeichert."
+		"recovery_confirm": "Ich habe meine Recovery-Codes sicher gespeichert.",
+		"checking_browser": "Browser wird geprüft …",
+		"honeypot_label": "Dieses Feld leer lassen"
 	},
 	"verify_email": {
 		"title": "E-Mail bestätigen",
@@ -651,6 +656,8 @@
 		"app_groups_changed": "App-Zugriffsgruppen geändert",
 		"backchannel_logout_sent": "Back-Channel-Logout an App gesendet",
 		"backchannel_logout_failed": "Back-Channel-Logout an App fehlgeschlagen",
-		"mail_delivery_failed": "E-Mail-Zustellung endgültig fehlgeschlagen"
+		"mail_delivery_failed": "E-Mail-Zustellung endgültig fehlgeschlagen",
+		"signup_blocked": "Registrierung blockiert",
+		"unverified_users_pruned": "Unbestätigte Konten gelöscht"
 	}
 }

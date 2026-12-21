@@ -3,6 +3,7 @@
 	import { onDestroy } from 'svelte';
 	import QRCode from 'qrcode';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { auth } from '#lib/stores/auth.svelte';
 	import { appConfig } from '#lib/stores/config.svelte';
 	import { allauth, errorKey as mapErrorKey, type AuthResult } from '#lib/api/allauth';
@@ -13,6 +14,9 @@
 	import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
 	import { failureKey } from '#lib/utils/authResult';
 	import { createCredential, webauthnSupported } from '#lib/utils/webauthn';
+	import { signupProtection } from '#lib/utils/pow';
+	import { followNext, loginHintFromNext, nextTarget, withNext } from '#lib/utils/next';
+	import { APIError } from '#lib/api/client';
 
 	const RESEND_COOLDOWN = 30;
 	const MIN_PASSWORD = 12;
@@ -22,11 +26,15 @@
 	let phase = $state<Phase>('choose');
 	let method = $state<'passkey' | 'password'>('password');
 
-	let email = $state('');
+	// Prefilled from the app's OIDC `login_hint` (only an editable suggestion, Issue #40).
+	let email = $state(loginHintFromNext(nextTarget(page.url)));
 	let password = $state('');
 	let passwordConfirm = $state('');
 	let pin = $state('');
 	let busy = $state(false);
+	// Bot protection (Issue #42): proof of work runs right before the signup request.
+	let checking = $state(false);
+	let honeypot = $state('');
 	let errorKey = $state<string | null>(null);
 	let errorMessages = $state<string[]>([]);
 	let infoKey = $state<string | null>(null);
@@ -51,15 +59,16 @@
 
 	const passwordLongEnough = $derived(password.length >= MIN_PASSWORD);
 
-	// Registration disabled → login; already signed in outside the wizard → home.
+	// Registration disabled (kill switch) → login; already signed in outside the wizard → target.
+	// A validated `next` (e.g. the OIDC authorize request of an app) is kept on every path.
 	$effect(() => {
 		if (appConfig.loaded && !appConfig.allowRegistration && phase === 'choose') {
-			goto('/login', { replaceState: true });
+			goto(withNext('/login', page.url), { replaceState: true });
 		}
 	});
 	$effect(() => {
 		if (auth.initialized && auth.isAuthenticated && (phase === 'choose' || phase === 'form')) {
-			goto('/', { replaceState: true });
+			followNext(nextTarget(page.url), goto);
 		}
 	});
 
@@ -121,10 +130,23 @@
 		}
 		busy = true;
 		try {
+			checking = true;
+			let protection;
+			try {
+				protection = await signupProtection(honeypot);
+			} catch (err) {
+				errorKey =
+					err instanceof APIError && err.status === 429
+						? 'auth_error.rate_limit'
+						: 'auth_error.bot_check_unavailable';
+				return;
+			} finally {
+				checking = false;
+			}
 			const result =
 				method === 'passkey'
-					? await auth.signupWithPasskey(email)
-					: await auth.signup(email, password);
+					? await auth.signupWithPasskey(email, protection)
+					: await auth.signup(email, password, protection);
 			if (result.kind === 'pending' || result.kind === 'authenticated') {
 				phase = 'onboarding';
 				password = passwordConfirm = '';
@@ -227,13 +249,13 @@
 
 	function finish() {
 		recoveryCodes = [];
-		goto('/', { replaceState: true });
+		followNext(nextTarget(page.url), goto);
 	}
 
 	/** Without an authenticator app the e-mail code is the 2nd factor: sign in again. */
 	async function skipTotp() {
 		await auth.logout();
-		goto('/login?registered=1', { replaceState: true });
+		goto(withNext('/login', page.url, { registered: '1' }), { replaceState: true });
 	}
 
 	async function cancel() {
@@ -287,7 +309,7 @@
 		</Button>
 		<p class="text-center text-muted small mt-3 mb-0">
 			{$_('register.have_account')}
-			<a href="/login" class="text-decoration-none">{$_('nav.login')}</a>
+			<a href={withNext('/login', page.url)} class="text-decoration-none">{$_('nav.login')}</a>
 		</p>
 	{:else if step === 'form'}
 		<Form onsubmit={handleSubmit}>
@@ -327,9 +349,23 @@
 					icon="lock"
 				/>
 			{/if}
+			<!-- Honeypot (Issue #42): invisible for humans and screen readers, bots fill it in. -->
+			<div class="visually-hidden" aria-hidden="true">
+				<label for="website">{$_('signup.honeypot_label')}</label>
+				<input
+					id="website"
+					name="website"
+					type="text"
+					tabindex="-1"
+					autocomplete="off"
+					bind:value={honeypot}
+				/>
+			</div>
 			{@render errors()}
 			<Button type="submit" color="primary" class="w-100 mt-1" disabled={busy || auth.loading}>
-				{#if busy || auth.loading}
+				{#if checking}
+					<Spinner size="sm" class="me-2" />{$_('signup.checking_browser')}
+				{:else if busy || auth.loading}
 					<Spinner size="sm" class="me-2" />{$_('register.loading')}
 				{:else}
 					{$_('signup.continue')}

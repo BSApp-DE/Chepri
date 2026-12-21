@@ -19,7 +19,7 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 | 🧩 | App-Verwaltungs-API (Clients, Gruppenbeschränkung, App-Rollen, App-Verantwortliche, Logo) |
 | 🛠️ | App-Verwaltungs-Oberfläche `/apps/manage` (Tabs Allgemein · OIDC · Zugriff · Rollen · Verantwortliche; Owner sehen nur ihre Apps ohne Admin-Controls) |
 | 🛠️ | App-Portal auf `/`: Kachel-Übersicht der erlaubten Apps (Gruppenbeschränkung, Suche ab > 8 Apps), `GET /api/portal/apps` |
-| ✉️ | Mail-Fundament (Issue #34): alle Mails (allauth + Sicherheits-Mails) als HTML + Klartext im Chepri-Design, Inline-Logo, Absender `Chepri <adresse>`, Sprache nach Nutzerprofil, Vorschau per `preview_mails`; Konto-Mails (Issue #35): eigene DE/EN-Texte inkl. Einladung und Admin-Passwort-Reset, Sprache nach Profil, keine Nutzernamen an unverifizierte Adressen |
+| ✉️ | Mail-Fundament (Issue #34): alle Mails (allauth + Sicherheits-Mails) als HTML + Klartext im Chepri-Design, asynchron über die verschlüsselte Outbox – auch alle allauth-Mails, ein SMTP-Ausfall bricht Signup/Login/Reset nicht ab (Issue #43), Inline-Logo, Absender `Chepri <adresse>`, Sprache nach Nutzerprofil, Vorschau per `preview_mails`; Konto-Mails (Issue #35): eigene DE/EN-Texte inkl. Einladung und Admin-Passwort-Reset, Sprache nach Profil, keine Nutzernamen an unverifizierte Adressen |
 | 📜 | Unveränderliches Audit-Log aller sicherheitsrelevanten Ereignisse (append-only, `prune_audit`) und Sicherheits-Mails im gemeinsamen Layout ohne Links (Issue #36: neues Gerät, Passwort geändert/gesetzt/zurückgesetzt, E-Mail, Passkey/TOTP/Recovery-Codes, Admin-Hinweise; Detailtabelle + „Warst du das nicht?“-Box), `GET /api/me/audit`, `GET /api/audit` (Admins) |
 | 💻 | Sitzungen & App-Zugriffe: `/account/sessions` (Geräte, einzeln/alle anderen abmelden), `/account/apps` (Zugriff je App widerrufen), `/account/activity` (eigene Ereignisse); Admin: `/admin/audit` und Tabs „Sitzungen“/„App-Zugriffe“ im Nutzer-Dialog; `GET/DELETE /api/me/grants`, `/api/users/{sub}/sessions|grants` |
 | 👥 | Admin-Verwaltung (`/admin/users`, `/admin/groups`): Nutzer anlegen/einladen, bearbeiten, deaktivieren (beendet Sitzungen, widerruft Tokens), MFA zurücksetzen (Reauth), Gruppen & Mitglieder, Schutz des letzten Chepri-Admins; Vollverwaltung (Issue #25): Username ändern, E-Mail-Adressen verwalten (hinzufügen/verifizieren/primär/löschen), einzelne Passkeys/TOTP entfernen, Passwort-Reset erzwingen, Avatar entfernen, Nutzer-Aktivität; Chepri-Admin-Konten (auch deaktivierte) nur durch Chepri-Admins änderbar, Benachrichtigung bei Reaktivierung/E-Mail-Wechsel/MFA-Reset (Issue #28); `is_staff`/`is_superuser` nur lesbar; Warnung beim Vergeben der Admin-Gruppe; keine Rechteausweitung über Gruppen: privilegierte Gruppen/Rechte (`users.*`, `auth.*`, `manage_all_clients`) nur durch Chepri-Admins, sonst nur Rechte, die man selbst hat, keine Selbstzuweisung (Issue #30) |
@@ -27,6 +27,8 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 | 🪪 | OIDC-Provider (Authorization Code + PKCE S256, JWT-Access-Tokens, rotierende Refresh-Tokens mit 30-s-Grace-Window und Reuse-Erkennung (Familien-Widerruf), `typ: at+jwt`, RP-Initiated Logout, Claims `profile`/`email`/`groups`/`roles`) |
 | 🔁 | OIDC-Übergabeseiten (Issue #12): Login-Weiterleitung mit App-Logo/-Name, Consent-, Logout-Bestätigungs- („Nur aus App“ / „Auch aus Chepri abmelden“) und Fehlerseite im Chepri-Design (hell/dunkel, DE/EN) |
 | 🔔 | OIDC Back-Channel Logout 1.0 (Issue #18): Chepri sendet signierte Logout-Tokens (`events`, `sub`, `sid`, `aud`, `iat`, `jti`, kein `nonce`) an die `backchannel_logout_uri` der betroffenen Apps – bei Logout, Sitzungs-Widerruf, App-Zugriff-Widerruf (nur diese App), Deaktivierung und MFA-Reset; asynchron mit Retries, https-only, SSRF-Schutz, Audit je Ergebnis |
+| 🤖 | Registrierungsschutz (Issue #42): selbst gehosteter Proof-of-Work (ALTCHA, kein externer Dienst, CSP unverändert) für Passwort- und Passkey-Signup, Honeypot, Limits gegen Mail-Bombing (je Ziel-Adresse/-Domain/gesamt), geteilter DB-Cache für alle Rate-Limits, automatisches Löschen unbestätigter Selbstregistrierungen, Audit `signup_blocked` |
+| 🚪 | Registrierung aus dem App-Login (Issue #40): Link „Konto erstellen“ trägt den Authorize-Request mit, nach Signup (E-Mail-Code, Passkey/TOTP) automatisch zurück zur App; OIDC-`login_hint` füllt die E-Mail auf Login und Signup vor; Registrierung standardmäßig offen (`ALLOW_REGISTRATION=False` = Notaus) |
 | 🛣️ | Roadmap: App-Portal, Audit-Log … |
 
 Roadmap und offene Tickets: [GitHub Issues](https://github.com/BSApp-DE/Chepri/issues).
@@ -48,6 +50,7 @@ Chepri/
 │   ├── mailing/        # Mail-Fundament: Versand-Helper, asynchrone Outbox, Registry, preview_mails, Logo; Templates in templates/mail/
 │   ├── audit/          # Audit-Log (AuditEvent, Signale, Hooks), Sicherheits-Mails, prune_audit, Endpoints
 │   ├── portal/         # App-Portal: GET /api/portal/apps (nur erlaubte, startbare Apps)
+│   ├── signup_protection/ # Registrierungsschutz: ALTCHA-Challenge (GET /api/signup/challenge), Signup-Form (Proof-of-Work, Honeypot, Limits), prune_unverified_users, Cache-Tabelle
 │   ├── backchannel/    # OIDC Back-Channel Logout: sid-Zuordnung, Outbox, Logout-Token, SSRF-sichere Zustellung, Worker-Command
 │   ├── apps_registry/  # App-Verwaltung: Clients, Gruppenbeschränkung, App-Rollen, Owner, Logo
 │   ├── oidc/           # OIDC-Provider: Adapter (Claims), Client-Info-API, Template-Tags, CSS, Tests
@@ -103,6 +106,7 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 | `python manage.py prune_rotated_tokens` | Rotierte Refresh-Token-Records (Grace/Reuse-Erkennung) aufräumen |
 | `python manage.py process_backchannel_logouts [--loop]` | Back-Channel-Logout-Zustellungen inkl. Retries abarbeiten (in Docker per `entrypoint.sh` als `--loop` gestartet) |
 | `python manage.py process_outbound_mails [--loop]` | Mail-Outbox abarbeiten (Retries, Aufräumen nach 7 Tagen; in Docker per `entrypoint.sh` als `--loop` gestartet). Ohne laufenden Worker gibt es keine Retries – außerhalb von Docker per Cron/systemd starten |
+| `python manage.py prune_unverified_users [--hours 24] [--loop]` | Unbestätigte Selbstregistrierungen löschen (nie eingeladene, angemeldete, privilegierte oder Konten mit Faktor/Gruppe/App-Bezug; in Docker per `entrypoint.sh` stündlich) |
 | `python manage.py check --deploy` | Härtungs-Checks (mit `DEBUG=False` + Prod-Env) |
 | `npm run check` / `lint` / `format` / `build` / `test` | Frontend (`test` = Vitest, z.B. `safeNext()`) |
 
@@ -115,7 +119,12 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 | `ALLOWED_HOSTS` | leer | Kommagetrennt, kein Wildcard-Default |
 | `CSRF_TRUSTED_ORIGINS` | leer | Kommagetrennt (inkl. Schema); keine IP-Wildcards – im LAN-Dev jede Origin (`http://10.0.1.4:5173`) auflisten |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Frontend-Origins |
-| `ALLOW_REGISTRATION` | `False` | Öffentliche Registrierung |
+| `ALLOW_REGISTRATION` | `True` | Öffentliche Registrierung (standardmäßig offen, auch aus dem OIDC-Flow einer App); `False` = Notaus |
+| `ALTCHA_HMAC_KEY` | leer (aus `SECRET_KEY` abgeleitet) | Optional eigener HMAC-Key für die Proof-of-Work-Challenges der Registrierung |
+| `SIGNUP_POW_COST`, `SIGNUP_POW_MIN_COUNTER`, `SIGNUP_POW_MAX_COUNTER` | `1000`, `1000`, `4000` | Rechenaufwand der Registrierungs-Challenge (PBKDF2-Iterationen je Versuch, Zähler-Spanne; ca. 0,5–2 s im Browser) |
+| `SIGNUP_CHALLENGE_LIMIT` | `30/m/ip` | Abruf von Challenges je IP |
+| `SIGNUP_ADDRESS_LIMIT`, `SIGNUP_DOMAIN_LIMIT`, `SIGNUP_GLOBAL_LIMIT` | `3/h/key`, `100/h/key`, `500/h/key` | Registrierungen je Ziel-Adresse, je Ziel-Domain und insgesamt (gegen Mail-Bombing; Format `Anzahl/Dauer/key`) |
+| `SIGNUP_UNVERIFIED_MAX_AGE_HOURS` | `24` | Unbestätigte Selbstregistrierungen werden danach gelöscht |
 | `TRUSTED_PROXY_COUNT` | `0` | Anzahl vertrauenswürdiger Reverse-Proxys; `0` = `X-Forwarded-For` wird nie ausgewertet (Client-IP für Rate-Limits/Audit) |
 | `ENABLE_DJANGO_ADMIN` | `False` | Mountet `/django-admin/` (sonst 404); Login läuft über den allauth-Login (MFA Pflicht), nicht über das Django-Formular; in Produktion zeigt `check --deploy` eine Warnung |
 | `SECURE_SSL_REDIRECT` | `True` | Nur bei `DEBUG=False`; hinter TLS-Proxy ggf. `False` |
@@ -154,7 +163,7 @@ Technische Details, Key-Erzeugung und Key-Rotation: Abschnitt „OpenID Connect 
 - Passwörter: Argon2 (PBKDF2 nur zum Verifizieren/Upgrade beim Login), Mindestlänge 12.
 - Cookies: `chepri_session` (HttpOnly, SameSite=Lax), `chepri_csrftoken` (JS-lesbar für die SPA); in Produktion `Secure`.
 - Header in Produktion: CSP (ohne `unsafe-inline`; Inline-Script des SPA per Hash), HSTS, `nosniff`, Referrer-Policy, `X-Frame-Options: DENY`, COOP `same-origin`, Permissions-Policy (WebAuthn bleibt erlaubt).
-- Auth: Session-Cookie + CSRF, keine Tokens im Browser; MFA Pflicht (TOTP/Passkey, sonst E-Mail-Code; Code-Login allein gesperrt); Rate-Limits (login 10/min/IP, fehlgeschlagene Logins 5/5 min, signup 20/min/IP, Passwort-Reset 5/min/Key u.a.) – in Produktion geteilten Cache nutzen; Account-Enumeration unterbunden; Details in `CLAUDE.md`.
+- Auth: Session-Cookie + CSRF, keine Tokens im Browser; MFA Pflicht (TOTP/Passkey, sonst E-Mail-Code; Code-Login allein gesperrt); Rate-Limits (login 10/min/IP, fehlgeschlagene Logins 5/5 min, signup 20/min/IP, Passwort-Reset 5/min/Key u.a.) über einen geteilten DB-Cache (alle Worker); Registrierung mit Proof-of-Work, Honeypot und Limits je Ziel-Adresse/-Domain/gesamt; Account-Enumeration unterbunden; Details in `CLAUDE.md`.
 - Django-Admin ist standardmäßig deaktiviert.
 - App-Verwaltung: jeder Endpoint mit Objekt-Check (Admin/Owner, sonst 404), Secret nur einmal sichtbar, exakte https-Redirect-URIs, Logos über die Avatar-Pipeline (max. 1 MB).
 - Avatare: max. 2 MB, Typ per Inhalt geprüft (nur JPEG/PNG/WebP), Re-Encode zu WebP ohne Metadaten, zufällige Dateinamen, Auslieferung nur per API-View mit `nosniff`.
