@@ -3,6 +3,7 @@
 	import { onDestroy } from 'svelte';
 	import QRCode from 'qrcode';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { auth } from '#lib/stores/auth.svelte';
 	import { appConfig } from '#lib/stores/config.svelte';
 	import { allauth, errorKey as mapErrorKey, type AuthResult } from '#lib/api/allauth';
@@ -14,6 +15,7 @@
 	import { failureKey } from '#lib/utils/authResult';
 	import { createCredential, webauthnSupported } from '#lib/utils/webauthn';
 	import { signupProtection } from '#lib/utils/pow';
+	import { followNext, loginHintFromNext, nextTarget, withNext } from '#lib/utils/next';
 	import { APIError } from '#lib/api/client';
 
 	const RESEND_COOLDOWN = 30;
@@ -24,7 +26,8 @@
 	let phase = $state<Phase>('choose');
 	let method = $state<'passkey' | 'password'>('password');
 
-	let email = $state('');
+	// Prefilled from the app's OIDC `login_hint` (only an editable suggestion, Issue #40).
+	let email = $state(loginHintFromNext(nextTarget(page.url)));
 	let password = $state('');
 	let passwordConfirm = $state('');
 	let pin = $state('');
@@ -56,15 +59,16 @@
 
 	const passwordLongEnough = $derived(password.length >= MIN_PASSWORD);
 
-	// Registration disabled → login; already signed in outside the wizard → home.
+	// Registration disabled (kill switch) → login; already signed in outside the wizard → target.
+	// A validated `next` (e.g. the OIDC authorize request of an app) is kept on every path.
 	$effect(() => {
 		if (appConfig.loaded && !appConfig.allowRegistration && phase === 'choose') {
-			goto('/login', { replaceState: true });
+			goto(withNext('/login', page.url), { replaceState: true });
 		}
 	});
 	$effect(() => {
 		if (auth.initialized && auth.isAuthenticated && (phase === 'choose' || phase === 'form')) {
-			goto('/', { replaceState: true });
+			followNext(nextTarget(page.url), goto);
 		}
 	});
 
@@ -245,13 +249,13 @@
 
 	function finish() {
 		recoveryCodes = [];
-		goto('/', { replaceState: true });
+		followNext(nextTarget(page.url), goto);
 	}
 
 	/** Without an authenticator app the e-mail code is the 2nd factor: sign in again. */
 	async function skipTotp() {
 		await auth.logout();
-		goto('/login?registered=1', { replaceState: true });
+		goto(withNext('/login', page.url, { registered: '1' }), { replaceState: true });
 	}
 
 	async function cancel() {
@@ -305,7 +309,7 @@
 		</Button>
 		<p class="text-center text-muted small mt-3 mb-0">
 			{$_('register.have_account')}
-			<a href="/login" class="text-decoration-none">{$_('nav.login')}</a>
+			<a href={withNext('/login', page.url)} class="text-decoration-none">{$_('nav.login')}</a>
 		</p>
 	{:else if step === 'form'}
 		<Form onsubmit={handleSubmit}>

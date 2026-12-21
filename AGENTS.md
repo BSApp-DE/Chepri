@@ -71,7 +71,7 @@ docker build -t chepri .
 docker run -p 8000:8000 \
   -e SECRET_KEY=changeme \
   -e ALLOWED_HOSTS=localhost \
-  -e ALLOW_REGISTRATION=False \
+  -e ALLOW_REGISTRATION=True \
   chepri
 
 # Or with docker-compose:
@@ -80,14 +80,14 @@ docker compose up --build
 
 **Build flow:** Node (stage 1) builds the SvelteKit static files → Python image (stage 2) runs Django. The frontend `build/` directory is copied to `/app/frontend_build/` and served by whitenoise from the root URL. Django's catch-all view (`urls.py`) serves `index.html` for SPA routes. Django admin static files are served at `/static/` (collected on startup).
 
-**`ALLOW_REGISTRATION`** (default `False`) is read by Django at runtime and exposed via `GET /api/config` so the frontend can show/hide the Register link without a rebuild.
+**`ALLOW_REGISTRATION`** (default `True` since Issue #40 – `False` is the kill switch) is read by Django at runtime and exposed via `GET /api/config` so the frontend can show/hide the Register link without a rebuild.
 
 ## Environment
 
 Copy `.env.example` to `.env` in the repo root. Key variables:
 - `SECRET_KEY` — Django secret key
 - `DEBUG` — `True` in dev, `False` in prod
-- `ALLOW_REGISTRATION` — set to `False` to disable public sign-up
+- `ALLOW_REGISTRATION` — default `True` (registration open); `False` = kill switch
 - `ENABLE_DJANGO_ADMIN` — mounts `/django-admin/` only if `True` (default `False` → 404)
 - `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` — strictly from env, no wildcard defaults
 - `SECURE_SSL_REDIRECT` (default `True`), `SECURE_PROXY_SSL_HEADER` (e.g. `HTTP_X_FORWARDED_PROTO,https`) — only active when `DEBUG=False`
@@ -110,7 +110,7 @@ allauth (`account`, `mfa`, `usersessions`, `headless`) ist das einzige Auth-Fund
 
 **Regeln (`settings.py`, `accounts/adapters.py`, `accounts/auth.py`):**
 - Login mit E-Mail oder Benutzername; `ACCOUNT_EMAIL_VERIFICATION=mandatory` per Code; `ACCOUNT_PREVENT_ENUMERATION=True`; `ACCOUNT_REAUTHENTICATION_REQUIRED=True`.
-- Registrierung nur bei `ALLOW_REGISTRATION=True` (`AccountAdapter.is_open_for_signup`); `GET /api/config` liefert denselben Wert.
+- Registrierung standardmäßig offen (`ALLOW_REGISTRATION`, Default `True`; `False` = Notaus, geprüft in `AccountAdapter.is_open_for_signup`); `GET /api/config` liefert denselben Wert. Der CI-Smoke-Test startet bewusst mit `False` (prüft den Notaus).
 - MFA: TOTP, WebAuthn/Passkeys (User Verification **required**, RP-ID aus `WEBAUTHN_RP_ID`), Recovery-Codes (nur einmal anzeigen); `MFA_TRUST_ENABLED=False`.
 - **MFA ist Pflicht:** Passwort-Login ohne eingerichteten Faktor wird mit 403 `mfa_required` abgelehnt (Ausnahme: frisch registrierter Nutzer darf einmal eine Session starten, um einen Faktor einzurichten). Solange kein Faktor existiert, lehnt `session_auth` alle geschützten `/api/*`-Endpoints ab; nur `GET /api/auth/me` (liefert `mfa_enabled`) geht.
 - Sessions: 12 h (`SESSION_COOKIE_AGE`), nicht beim Schließen verwerfen, Session-Key rotiert beim Login (allauth), `usersessions` mit `USERSESSIONS_TRACK_ACTIVITY=True`.

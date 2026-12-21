@@ -11,7 +11,7 @@ services:
       ENABLE_DJANGO_ADMIN: "False"
       # lokal ohne TLS; hinter TLS-Proxy auf "True" lassen/entfernen
       SECURE_SSL_REDIRECT: "False"
-      ALLOW_REGISTRATION: "False"
+      ALLOW_REGISTRATION: "True"  # Notaus: "False"
       CHEPRI_ISSUER: ${CHEPRI_ISSUER:?CHEPRI_ISSUER must be set (https URL)}
       OIDC_PRIVATE_KEYS_FILE: /run/secrets/oidc_keys
       SQLITE_PATH: /app/data/db.sqlite3

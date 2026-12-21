@@ -28,6 +28,7 @@ Chepri ist der zentrale **Identity Provider (IdP)** für alle BSApp-Anwendungen.
 | 🔁 | OIDC-Übergabeseiten (Issue #12): Login-Weiterleitung mit App-Logo/-Name, Consent-, Logout-Bestätigungs- („Nur aus App“ / „Auch aus Chepri abmelden“) und Fehlerseite im Chepri-Design (hell/dunkel, DE/EN) |
 | 🔔 | OIDC Back-Channel Logout 1.0 (Issue #18): Chepri sendet signierte Logout-Tokens (`events`, `sub`, `sid`, `aud`, `iat`, `jti`, kein `nonce`) an die `backchannel_logout_uri` der betroffenen Apps – bei Logout, Sitzungs-Widerruf, App-Zugriff-Widerruf (nur diese App), Deaktivierung und MFA-Reset; asynchron mit Retries, https-only, SSRF-Schutz, Audit je Ergebnis |
 | 🤖 | Registrierungsschutz (Issue #42): selbst gehosteter Proof-of-Work (ALTCHA, kein externer Dienst, CSP unverändert) für Passwort- und Passkey-Signup, Honeypot, Limits gegen Mail-Bombing (je Ziel-Adresse/-Domain/gesamt), geteilter DB-Cache für alle Rate-Limits, automatisches Löschen unbestätigter Selbstregistrierungen, Audit `signup_blocked` |
+| 🚪 | Registrierung aus dem App-Login (Issue #40): Link „Konto erstellen“ trägt den Authorize-Request mit, nach Signup (E-Mail-Code, Passkey/TOTP) automatisch zurück zur App; OIDC-`login_hint` füllt die E-Mail auf Login und Signup vor; Registrierung standardmäßig offen (`ALLOW_REGISTRATION=False` = Notaus) |
 | 🛣️ | Roadmap: App-Portal, Audit-Log … |
 
 Roadmap und offene Tickets: [GitHub Issues](https://github.com/BSApp-DE/Chepri/issues).
@@ -118,7 +119,7 @@ Das Image `chepri` enthält Django (API + SPA via whitenoise). `compose` setzt `
 | `ALLOWED_HOSTS` | leer | Kommagetrennt, kein Wildcard-Default |
 | `CSRF_TRUSTED_ORIGINS` | leer | Kommagetrennt (inkl. Schema); keine IP-Wildcards – im LAN-Dev jede Origin (`http://10.0.1.4:5173`) auflisten |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Frontend-Origins |
-| `ALLOW_REGISTRATION` | `False` | Öffentliche Registrierung |
+| `ALLOW_REGISTRATION` | `True` | Öffentliche Registrierung (standardmäßig offen, auch aus dem OIDC-Flow einer App); `False` = Notaus |
 | `ALTCHA_HMAC_KEY` | leer (aus `SECRET_KEY` abgeleitet) | Optional eigener HMAC-Key für die Proof-of-Work-Challenges der Registrierung |
 | `SIGNUP_POW_COST`, `SIGNUP_POW_MIN_COUNTER`, `SIGNUP_POW_MAX_COUNTER` | `1000`, `1000`, `4000` | Rechenaufwand der Registrierungs-Challenge (PBKDF2-Iterationen je Versuch, Zähler-Spanne; ca. 0,5–2 s im Browser) |
 | `SIGNUP_CHALLENGE_LIMIT` | `30/m/ip` | Abruf von Challenges je IP |

@@ -1,5 +1,6 @@
 import json
 import base64
+import re
 import hashlib
 import secrets
 from datetime import timedelta
@@ -10,10 +11,12 @@ from accounts.auth import SECOND_FACTOR_SESSION_KEY
 from accounts.testing import force_login, fresh_login, mfa_user
 from allauth.idp.oidc.models import Client, Token
 from django.contrib.auth.models import Group
-from django.test import TestCase
+from django.core import mail
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from oidc.models import ConsentGrant
+from signup_protection.testing import protection_fields
 
 REDIRECT = 'https://app.example.com/callback'
 SECRET = 'client-secret-for-tests'
@@ -909,3 +912,53 @@ class AuthorizeViewProofTests(OIDCTestBase):
             r = self._authorize()
         self.assertEqual(r.status_code, 302)
         self.assertIn('code=', r['Location'])
+
+
+class SignupFromAppTests(OIDCTestBase):
+    """Issue #40: a user coming from an app can sign up and returns to the authorize request."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.logout()
+
+    def next_of(self, response):
+        self.assertEqual(response.status_code, 302, response.content)
+        location = urlparse(response['Location'])
+        self.assertEqual(location.path, '/login')
+        return parse_qs(location.query)['next'][0]
+
+    def test_login_hint_is_kept_in_next(self):
+        nxt = self.next_of(self.authorize(challenge=pkce_pair()[1], login_hint='new@x.de'))
+        self.assertTrue(nxt.startswith(AUTHORIZE))
+        self.assertEqual(parse_qs(urlparse(nxt).query)['login_hint'], ['new@x.de'])
+
+    def test_login_hint_survives_prompt_login(self):
+        nxt = self.next_of(
+            self.authorize(challenge=pkce_pair()[1], login_hint='new@x.de', prompt='login')
+        )
+        query = parse_qs(urlparse(nxt).query)
+        self.assertEqual(query['login_hint'], ['new@x.de'])
+        self.assertNotIn('prompt', query)
+
+    def test_fresh_signup_returns_to_authorize_with_code(self):
+        verifier, challenge = pkce_pair()
+        nxt = self.next_of(self.authorize(challenge=challenge, login_hint='new@x.de'))
+        api = '/api/_allauth/browser/v1'
+        with override_settings(ALLOW_REGISTRATION=True):
+            body = {'email': 'new@x.de', 'password': 'a-very-long-passphrase-42', **protection_fields()}
+            r = self.client.post(f'{api}/auth/signup', json.dumps(body), content_type='application/json')
+            self.assertEqual(r.status_code, 401, r.content)
+        code = re.search(r'\b([A-Z0-9]{4}-[A-Z0-9]{4})\b', mail.outbox[-1].body).group(1)
+        r = self.client.post(
+            f'{api}/auth/email/verify', json.dumps({'key': code}), content_type='application/json'
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        # The SPA now follows `next` (full page load): the authorize request completes.
+        response = self.client.get(nxt)
+        self.assertEqual(response.status_code, 302, response.content)
+        self.assertTrue(response['Location'].startswith(REDIRECT), response['Location'])
+        code = parse_qs(urlparse(response['Location']).query)['code'][0]
+        token = self.token(
+            grant_type='authorization_code', code=code, redirect_uri=REDIRECT, code_verifier=verifier
+        )
+        self.assertEqual(token.status_code, 200, token.content)

@@ -38,7 +38,8 @@ implementiert**, sondern über gut gewartete Bibliotheken umgesetzt:
 
 ## Registrierung
 
-- Offene Registrierung (per ENV `ALLOW_REGISTRATION` abschaltbar) mit **Pflicht-E-Mail-Verifizierung** (Code).
+- Offene Registrierung – **standardmäßig an**, weil Chepri der IdP aller Apps ist; `ALLOW_REGISTRATION=False` ist nur der Notaus – mit **Pflicht-E-Mail-Verifizierung** (Code).
+- **Registrierung aus einer App:** Kommt ein Nutzer über den OIDC-Login einer App, kann er sich direkt registrieren und landet danach wieder in der App; die App kann die E-Mail per `login_hint` vorschlagen (nur Vorbelegung, Zuordnung immer über `sub`).
 - **Schutz gegen Bots und Missbrauch:** selbst gehosteter Proof-of-Work (ALTCHA, ohne externe Dienste und Tracking), Honeypot, Limits je Ziel-Adresse/-Domain/gesamt (kein Mail-Bombing über Chepri); unbestätigte Selbstregistrierungen werden nach 24 h gelöscht.
 - Konto ist erst nach Verifizierung nutzbar.
 - Nutzer wählt seine Login-Methode frei (Passkey wird prominent empfohlen); jede Variante erfüllt MFA.

@@ -5,14 +5,49 @@ export function nextTarget(url: { searchParams: { get(name: string): string | nu
 	return safeNext(url.searchParams.get('next'));
 }
 
+type UrlLike = { searchParams: { get(name: string): string | null } };
+
+/**
+ * `path` with the (validated) `next` target of `url` appended; `extra` query params come first.
+ * Used to carry an OIDC authorize request through login, signup and their sub-steps.
+ */
+export function withNext(path: string, url: UrlLike, extra: Record<string, string> = {}): string {
+	const params = new URLSearchParams(extra);
+	const next = safeNext(url.searchParams.get('next'), '');
+	if (next) params.set('next', next);
+	const query = params.toString();
+	return query ? `${path}?${query}` : path;
+}
+
 /** Path for a login sub-step that keeps a (validated) `next` target. */
-export function loginStep(
-	path: string,
-	url: { searchParams: { get(name: string): string | null } }
-): string {
-	const raw = url.searchParams.get('next');
-	const next = safeNext(raw, '');
-	return next ? `${path}?next=${encodeURIComponent(next)}` : path;
+export function loginStep(path: string, url: UrlLike): string {
+	return withNext(path, url);
+}
+
+const MAX_EMAIL_LENGTH = 254;
+// One @, no whitespace/control characters, something on both sides, a dot in the domain.
+/* eslint-disable no-control-regex */
+const PLAUSIBLE_EMAIL =
+	/^[^\s@\u0000-\u001f\u007f]+@[^\s@\u0000-\u001f\u007f]+\.[^\s@\u0000-\u001f\u007f]+$/;
+/* eslint-enable no-control-regex */
+
+/**
+ * E-mail address suggested by the app via OIDC `login_hint` (only from an authorize URL in a
+ * validated `next`). Untrusted input: it only prefills an editable field, is never submitted
+ * automatically and never sent to any endpoint by itself. Anything implausible yields `''`.
+ */
+export function loginHintFromNext(target: string): string {
+	if (!target.startsWith('/identity/o/authorize')) return '';
+	let hint: string | null;
+	try {
+		hint = new URL(target, 'https://chepri.invalid').searchParams.get('login_hint');
+	} catch {
+		return '';
+	}
+	const value = (hint ?? '').trim();
+	if (!value || value.length > MAX_EMAIL_LENGTH) return '';
+	if (!PLAUSIBLE_EMAIL.test(value)) return '';
+	return value;
 }
 
 /** Backend-served paths (OIDC provider) that the SPA router must not handle. */

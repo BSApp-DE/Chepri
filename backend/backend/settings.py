@@ -34,7 +34,8 @@ if not _secret_key:
     else:
         raise ImproperlyConfigured('SECRET_KEY environment variable is required')
 SECRET_KEY = _secret_key
-ALLOW_REGISTRATION = os.getenv('ALLOW_REGISTRATION', 'False') == 'True'
+# Registration is open by default (Chepri is the IdP for all apps, Issue #40); 'False' = kill switch.
+ALLOW_REGISTRATION = os.getenv('ALLOW_REGISTRATION', 'True').lower() == 'true'
 
 # Django-Admin ist standardmäßig deaktiviert (urls.py mountet /django-admin/ nur bei True)
 ENABLE_DJANGO_ADMIN = os.getenv('ENABLE_DJANGO_ADMIN', 'False') == 'True'
