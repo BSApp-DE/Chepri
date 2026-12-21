@@ -204,6 +204,14 @@ jobs:
           "
           curl -sf "$base/.well-known/jwks.json" | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['keys'], d"
 
+          echo "Registrierungsschutz: Proof-of-Work-Challenge (ALTCHA, selbst gehostet)"
+          curl -sf "$base/api/signup/challenge" | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)
+          assert d['signature'] and d['parameters']['algorithm'] == 'PBKDF2/SHA-256', d
+          assert None not in d['parameters'].values(), d
+          "
+
           echo "Geschützte Endpunkte verlangen eine Anmeldung"
           [ "$(code "$base/api/auth/me")" = "401" ]
           [ "$(code "$base/api/users")" = "401" ]

@@ -13,6 +13,8 @@
 	import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
 	import { failureKey } from '#lib/utils/authResult';
 	import { createCredential, webauthnSupported } from '#lib/utils/webauthn';
+	import { signupProtection } from '#lib/utils/pow';
+	import { APIError } from '#lib/api/client';
 
 	const RESEND_COOLDOWN = 30;
 	const MIN_PASSWORD = 12;
@@ -27,6 +29,9 @@
 	let passwordConfirm = $state('');
 	let pin = $state('');
 	let busy = $state(false);
+	// Bot protection (Issue #42): proof of work runs right before the signup request.
+	let checking = $state(false);
+	let honeypot = $state('');
 	let errorKey = $state<string | null>(null);
 	let errorMessages = $state<string[]>([]);
 	let infoKey = $state<string | null>(null);
@@ -121,10 +126,23 @@
 		}
 		busy = true;
 		try {
+			checking = true;
+			let protection;
+			try {
+				protection = await signupProtection(honeypot);
+			} catch (err) {
+				errorKey =
+					err instanceof APIError && err.status === 429
+						? 'auth_error.rate_limit'
+						: 'auth_error.bot_check_unavailable';
+				return;
+			} finally {
+				checking = false;
+			}
 			const result =
 				method === 'passkey'
-					? await auth.signupWithPasskey(email)
-					: await auth.signup(email, password);
+					? await auth.signupWithPasskey(email, protection)
+					: await auth.signup(email, password, protection);
 			if (result.kind === 'pending' || result.kind === 'authenticated') {
 				phase = 'onboarding';
 				password = passwordConfirm = '';
@@ -327,9 +345,23 @@
 					icon="lock"
 				/>
 			{/if}
+			<!-- Honeypot (Issue #42): invisible for humans and screen readers, bots fill it in. -->
+			<div class="visually-hidden" aria-hidden="true">
+				<label for="website">{$_('signup.honeypot_label')}</label>
+				<input
+					id="website"
+					name="website"
+					type="text"
+					tabindex="-1"
+					autocomplete="off"
+					bind:value={honeypot}
+				/>
+			</div>
 			{@render errors()}
 			<Button type="submit" color="primary" class="w-100 mt-1" disabled={busy || auth.loading}>
-				{#if busy || auth.loading}
+				{#if checking}
+					<Spinner size="sm" class="me-2" />{$_('signup.checking_browser')}
+				{:else if busy || auth.loading}
 					<Spinner size="sm" class="me-2" />{$_('register.loading')}
 				{:else}
 					{$_('signup.continue')}

@@ -1,3 +1,4 @@
+import json
 import re
 import smtplib
 import tempfile
@@ -15,6 +16,7 @@ from django.utils import timezone
 from audit.models import AuditEvent
 from mailing import outbox, registry, service
 from mailing.models import OutboundMail
+from signup_protection.testing import protection_fields
 from users.models import User
 
 
@@ -238,7 +240,7 @@ class AccountMailVariantTests(TestCase):
         for lang, email, expected in (('en', 'e@x.de', 'en'), ('de', 'd@x.de', 'de'), ('fr', 'f@x.de', 'de')):
             self.client.post(
                 '/api/_allauth/browser/v1/auth/signup',
-                '{"email": "%s", "password": "a-very-long-passphrase-42"}' % email,
+                json.dumps({'email': email, 'password': 'a-very-long-passphrase-42', **protection_fields()}),
                 content_type='application/json',
                 HTTP_ACCEPT_LANGUAGE=lang,
             )

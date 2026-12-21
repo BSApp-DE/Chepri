@@ -63,6 +63,8 @@ class AuditEvent(models.Model):
         BACKCHANNEL_LOGOUT_SENT = 'backchannel_logout_sent'
         BACKCHANNEL_LOGOUT_FAILED = 'backchannel_logout_failed'
         MAIL_DELIVERY_FAILED = 'mail_delivery_failed'
+        SIGNUP_BLOCKED = 'signup_blocked'
+        UNVERIFIED_USERS_PRUNED = 'unverified_users_pruned'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     timestamp = models.DateTimeField(default=timezone.now, db_index=True, editable=False)

@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     'audit',
     'mailing',
     'backchannel',
+    'signup_protection',
 ]
 
 MIDDLEWARE = [
@@ -202,6 +203,9 @@ ACCOUNT_ADAPTER = 'accounts.adapters.AccountAdapter'
 MFA_ADAPTER = 'accounts.adapters.MFAAdapter'
 ACCOUNT_LOGIN_METHODS = {'email'}
 ACCOUNT_SIGNUP_FIELDS = ['email*', 'password1*']
+# Bot check (proof of work) + honeypot + anti-mail-bombing limits for password and passkey
+# signup (both headless inputs inherit from this form) – Issue #42.
+ACCOUNT_SIGNUP_FORM_CLASS = 'signup_protection.forms.ChepriSignupForm'
 ACCOUNT_EMAIL_VERIFICATION = 'mandatory'
 ACCOUNT_EMAIL_SUBJECT_PREFIX = ''  # no "[domain] " prefix (Issue #34)
 ACCOUNT_EMAIL_VERIFICATION_BY_CODE_ENABLED = True
@@ -332,6 +336,38 @@ BACKCHANNEL_ALLOW_PRIVATE_HOSTS = [
 # First delivery attempt in a background thread right after the request; retries need the
 # ``process_backchannel_logouts --loop`` worker (started by entrypoint.sh).
 BACKCHANNEL_INLINE_WORKER = os.getenv('BACKCHANNEL_INLINE_WORKER', 'True').lower() == 'true'
+
+# ── Shared cache (Issue #42) ─────────────────────────────────────────────────────
+# Rate limits (allauth + signup protection) and the ALTCHA replay guard must be shared by all
+# Gunicorn workers → database cache. The table is created by migration signup_protection.0001.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'chepri_cache',
+        'TIMEOUT': 300,
+        'OPTIONS': {'MAX_ENTRIES': 50000},
+    }
+}
+
+# ── Signup protection (Issue #42) ───────────────────────────────────────────────
+# Self-hosted ALTCHA proof of work (no external service). HMAC key derived from SECRET_KEY
+# unless ALTCHA_HMAC_KEY is set. Challenges expire after SIGNUP_POW_TTL_SECONDS.
+ALTCHA_HMAC_KEY = os.getenv('ALTCHA_HMAC_KEY', '')
+SIGNUP_POW_ALGORITHM = 'PBKDF2/SHA-256'
+SIGNUP_POW_COST = int(os.getenv('SIGNUP_POW_COST', '1000'))
+SIGNUP_POW_MIN_COUNTER = int(os.getenv('SIGNUP_POW_MIN_COUNTER', '1000'))
+SIGNUP_POW_MAX_COUNTER = int(os.getenv('SIGNUP_POW_MAX_COUNTER', '4000'))
+SIGNUP_POW_TTL_SECONDS = 600
+# Limits (allauth rate format amount/duration/per): challenge fetch per IP, signups per target
+# address / target domain / overall – against mail bombing through the verification mail.
+SIGNUP_RATE_LIMITS = {
+    'signup_challenge': os.getenv('SIGNUP_CHALLENGE_LIMIT', '30/m/ip'),
+    'signup_address': os.getenv('SIGNUP_ADDRESS_LIMIT', '3/h/key'),
+    'signup_domain': os.getenv('SIGNUP_DOMAIN_LIMIT', '100/h/key'),
+    'signup_global': os.getenv('SIGNUP_GLOBAL_LIMIT', '500/h/key'),
+}
+# Unverified accounts older than this are deleted by ``prune_unverified_users`` (entrypoint.sh).
+SIGNUP_UNVERIFIED_MAX_AGE_HOURS = int(os.getenv('SIGNUP_UNVERIFIED_MAX_AGE_HOURS', '24'))
 
 # ── Asynchronous mail delivery (Issue #38) ──────────────────────────────────────
 # Mails go to a DB outbox; the first attempt runs in a background thread after the request,

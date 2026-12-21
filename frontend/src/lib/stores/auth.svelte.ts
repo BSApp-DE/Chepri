@@ -1,6 +1,7 @@
 import { browser } from '$app/env';
 import { authApi, type User } from '#lib/api/auth';
 import { allauth, type AuthResult, type FlowId } from '#lib/api/allauth';
+import type { SignupProtection } from '#lib/utils/pow';
 
 /** Flows the UI can currently handle after the password step. */
 export type PendingFlow = Extract<
@@ -127,13 +128,14 @@ class AuthStore {
 		);
 	}
 
-	signup(email: string, password: string) {
-		return this.run(() => allauth.signup({ email, password }));
+	/** `protection`: proof-of-work payload + honeypot (`utils/pow.ts`). */
+	signup(email: string, password: string, protection: SignupProtection) {
+		return this.run(() => allauth.signup({ email, password, ...protection }));
 	}
 
 	/** Start a passkey signup; the next pending flow tells which step follows. */
-	signupWithPasskey(email: string) {
-		return this.run(() => allauth.webauthnSignup({ email }));
+	signupWithPasskey(email: string, protection: SignupProtection) {
+		return this.run(() => allauth.webauthnSignup({ email, ...protection }));
 	}
 
 	/** Finish the passkey signup with the created credential. */

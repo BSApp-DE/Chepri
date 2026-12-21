@@ -11,6 +11,7 @@ from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 
 from accounts.testing import force_login, mfa_user, verify_email
+from signup_protection.testing import protection_fields
 
 BASE = '/api/_allauth/browser/v1'
 SECRET = 'JBSWY3DPEHPK3PXP'
@@ -37,7 +38,7 @@ class Base(TestCase):
 @override_settings(ALLOW_REGISTRATION=True)
 class SignupTests(Base):
     def signup(self, email='new@x.de'):
-        return self.post('/auth/signup', {'email': email, 'password': PW})
+        return self.post('/auth/signup', {'email': email, 'password': PW, **protection_fields()})
 
     def test_signup_verify_by_code_and_no_token_in_response(self):
         r = self.signup()
@@ -100,7 +101,7 @@ class SignupTests(Base):
 class RegistrationToggleTests(Base):
     @override_settings(ALLOW_REGISTRATION=False)
     def test_signup_impossible_when_disabled(self):
-        r = self.post('/auth/signup', {'email': 'n@x.de', 'password': PW})
+        r = self.post('/auth/signup', {'email': 'n@x.de', 'password': PW, **protection_fields()})
         self.assertEqual(r.status_code, 403)
         self.assertEqual(len(mail.outbox), 0)
         self.assertEqual(Client().get('/api/config').json(), {'allow_registration': False})
@@ -328,7 +329,8 @@ class SessionAuthTests(TestCase):
                         public.add((router_prefix + path, tuple(sorted(op.methods))))
         self.assertEqual(
             {p for p, _ in public},
-            {'/config', '/users/{sub}/avatar', '/apps/{app_id}/logo', '/oidc/client-info'},
+            {'/config', '/users/{sub}/avatar', '/apps/{app_id}/logo', '/oidc/client-info',
+             '/signup/challenge'},
             public,
         )
 

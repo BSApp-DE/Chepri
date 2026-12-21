@@ -39,6 +39,7 @@ implementiert**, sondern über gut gewartete Bibliotheken umgesetzt:
 ## Registrierung
 
 - Offene Registrierung (per ENV `ALLOW_REGISTRATION` abschaltbar) mit **Pflicht-E-Mail-Verifizierung** (Code).
+- **Schutz gegen Bots und Missbrauch:** selbst gehosteter Proof-of-Work (ALTCHA, ohne externe Dienste und Tracking), Honeypot, Limits je Ziel-Adresse/-Domain/gesamt (kein Mail-Bombing über Chepri); unbestätigte Selbstregistrierungen werden nach 24 h gelöscht.
 - Konto ist erst nach Verifizierung nutzbar.
 - Nutzer wählt seine Login-Methode frei (Passkey wird prominent empfohlen); jede Variante erfüllt MFA.
 
