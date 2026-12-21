@@ -10,6 +10,12 @@ RUN npm run build
 FROM python:3.15-slim
 WORKDIR /app
 
+# Debian-Sicherheitsupdates einspielen: das Basis-Image hinkt den Fixes oft hinterher (z. B.
+# shadow-utils/login.defs/passwd, Trivy-Fund). Bei jedem Build neu, Paketlisten danach entfernt.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY backend/requirements.txt .
 # pip/setuptools stammen veraltet aus dem Basis-Image (setuptools CVE-2025-47273, pip vendort
 # eigene Paketkopien); zur Laufzeit werden sie nicht gebraucht. Nach dem requirements-Install
